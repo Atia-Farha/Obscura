@@ -1,2 +1,6 @@
 .codegraph
 .vscode
+.kilo
+.codex
+.agents
+.pnpm-store
