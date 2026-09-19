@@ -46,7 +46,6 @@ Every open question left in the SRS is **closed here**, in particular:
 | SRS Open Item | Resolved In |
 |---|---|
 | SC-06 / §28.3 — cryptographic key-delivery mechanism | [§7.3](#73-key-delivery-the-url-fragment) |
-| §28.3 — password protection model | [§7.5](#75-password-protection-model) |
 | §10 — chunk-based processing design | [§7.4](#74-content-encryption-format) and [§8.4](#84-the-processing-pipeline) |
 | §13.12 — how original files reach disk | [§8.6](#86-download-and-extraction-strategy) |
 | §23 — API endpoint design | [§12](#12-api-specification) |
@@ -84,7 +83,7 @@ Ordered. When two conflict, the higher one wins.
 | 3 | **Correctness of access control** | Expiry, usage limits, revocation, and ownership are enforced server-side, atomically. |
 | 4 | **Simplicity / low maintenance** | A single developer can hold the whole system in their head. |
 | 5 | **Bounded resource use** | Browser memory, R2 storage, and backend RAM stay bounded regardless of file size. |
-| 6 | **Usability** | Crypto is invisible. Recipient flow is: open link → maybe password → download. |
+| 6 | **Usability** | Crypto is invisible. Recipient flow is: open link → download. |
 | 7 | **Cost** | Free-tier-friendly infrastructure; zero egress cost via R2. |
 
 ### 2.2 Guiding Principles
@@ -183,7 +182,7 @@ flowchart TB
 |---|---|---|
 | Web app | **Next.js (App Router) + React 19 + JavaScript** | File routing, SSR for marketing pages, first-class Web Worker/WASM support. |
 | Styling | **Tailwind CSS v4 + shadcn/ui** | Copy-paste accessible components; no design system to build. |
-| Crypto | **libsodium-wrappers-sumo** | `secretstream` gives chunked authenticated encryption *for free*; Argon2id via `crypto_pwhash`. Sumo build is required for `crypto_pwhash`. |
+| Crypto | **libsodium-wrappers-sumo** | `secretstream` gives chunked authenticated encryption *for free*. |
 | ZIP | **fflate** | Streaming `Zip` / `Unzip` classes, tiny, no WASM. |
 | Forms | **React Hook Form + Zod resolver** | Shared runtime schemas give client and server the same validation rules; the JavaScript client does not use inferred types. |
 | Server state | **SWR** | Cache + revalidate for dashboard; no Redux. |
@@ -317,10 +316,9 @@ flowchart TB
 |---|---|
 | Account identity, email, subscription tier | Any plaintext file byte |
 | Share ID, created/expiry timestamps, status | The content encryption key (CEK) |
-| Encrypted object size and storage key | The link secret (LS) |
-| File **count** and configured limits | **File names or extensions** |
-| Usage count, access timestamps, coarse country | The share password |
-| Wrapped-key blob, KDF salt/params, verifier hash | Anything useful from the wrapped blob without LS |
+| Encrypted object size and storage key | **File names or extensions** |
+| File **count** and configured limits | Plaintext file contents |
+| Usage count, access timestamps, coarse country | The CEK in the URL fragment |
 
 ### 6.3 Defense in depth
 
@@ -331,7 +329,7 @@ flowchart TB
 | Browser | Strict CSP, SRI on any external script, Service Worker scoped to `/sw.js` |
 | Session | Host-only HttpOnly + Secure + SameSite=None cookies, rotation on login, server-side invalidation on logout |
 | API | Zod validation on every input, ownership checks on every share mutation, Helmet headers, strict credentialed CORS allowlist, Origin validation for CSRF protection |
-| Data | Ciphertext-only storage, no plaintext keys or passwords, no filenames |
+| Data | Ciphertext-only storage, no plaintext keys, no filenames |
 | Storage | Private bucket, no public access, short-lived presigned URLs only, CORS locked to app origin |
 | Lifecycle | Server-side status checks + app cleanup + R2 lifecycle backstop |
 
@@ -364,67 +362,32 @@ Mitigations adopted: strict CSP, no third-party scripts on crypto routes, immuta
 
 ## 7. Cryptographic Architecture (the core of the system)
 
-This section resolves SRS SC-06 and §28.3 — the mandatory pre-implementation decision.
+This section defines the simplified Zero-Knowledge cryptographic design.
 
 ### 7.1 Primitives
 
 | Purpose | Primitive | libsodium call |
 |---|---|---|
 | Content encryption | XChaCha20-Poly1305 **secretstream** | `crypto_secretstream_xchacha20poly1305_*` |
-| Key wrapping | XSalsa20-Poly1305 secretbox | `crypto_secretbox_easy` / `_open_easy` |
-| Password KDF | **Argon2id** | `crypto_pwhash` |
-| Subkey derivation | BLAKE2b KDF | `crypto_kdf_derive_from_key` |
-| Key mixing / hashing | BLAKE2b | `crypto_generichash` |
-| Random | CSPRNG | `randombytes_buf` |
-| Verifier hash (server) | SHA-256 + timing-safe compare | Node `crypto` |
+| Key generation | CSPRNG | `randombytes_buf` |
 
 No algorithm is implemented by hand. No mode is composed by hand.
 
-**Why `secretstream`:** it is purpose-built for exactly this problem — encrypting a stream in chunks with per-chunk authentication, automatic nonce management, and protection against reordering, duplication, and truncation (the final chunk carries `TAG_FINAL`). Using it means the chunked-processing requirement of SRS §10 costs roughly twenty lines of code instead of a bespoke construction.
+**Why `secretstream`:** it is purpose-built for encrypting a stream in chunks with per-chunk authentication, automatic nonce management, and protection against reordering, duplication, and truncation (the final chunk carries `TAG_FINAL`). Using it means chunked-processing costs roughly twenty lines of code instead of a bespoke construction.
 
-### 7.2 Key Hierarchy
+### 7.2 Key Delivery: the URL Fragment
 
-```mermaid
-flowchart TB
-    LS["Link Secret LS<br/>32 random bytes<br/>lives in the URL fragment"]
-    PW["Share password<br/>optional, user-chosen"]
-    Salt["KDF salt<br/>16 random bytes, stored server-side"]
-    MK["MK = Argon2id: password, salt"]
-    AT["authToken = KDF: MK, subkey 1<br/>sent to server"]
-    WP["wrapPart = KDF: MK, subkey 2<br/>never sent"]
-    WK["wrapKey = BLAKE2b: LS concat wrapPart"]
-    CEK["CEK<br/>32 random bytes<br/>encrypts the ZIP"]
-    Blob["keyWrap = secretbox: CEK, wrapKey<br/>stored server-side, useless alone"]
-    Hash["SHA-256 of authToken<br/>stored server-side"]
-
-    PW --> MK
-    Salt --> MK
-    MK --> AT --> Hash
-    MK --> WP --> WK
-    LS --> WK
-    CEK --> Blob
-    WK --> Blob
-```
-
-Rules that follow from this hierarchy:
-
-- The **CEK never appears in the URL**. Only LS does. This means the server's stored `keyWrap` is unopenable without the link, and the link alone is unopenable without the password (when one is set).
-- When **no password** is set, `wrapKey = BLAKE2b(LS)` — the identical code path with an empty `wrapPart`. One branch, not two implementations.
-- Because the CEK is wrapped rather than embedded, a future "change share password without re-uploading" feature is a pure re-wrap operation. No re-encryption of the object.
-
-### 7.3 Key Delivery: the URL Fragment
-
-**Decision:** the link secret travels in the URL **fragment**.
+The Content Encryption Key (**CEK**, 32 random bytes) travels directly in the URL **fragment**:
 
 ```
 https://<web-origin>/s/aK7xQ2mB9vL4pR1nTzYc8w#3mFq7Zt0Xv2bNhS5kLpWcJdRgAyU1eOi9QsHzM4TfVn0
-                      └────── share ID ──────┘ └──────── base64url(LS), 43 chars ────────┘
+                      └────── share ID ──────┘ └──────── base64url(CEK), 43 chars ────────┘
 ```
 
 | Property | Guarantee |
 |---|---|
 | Never transmitted | Browsers do not send the fragment in the HTTP request line |
-| Never in server logs | It never reaches any server, proxy, or CDN |
+| Never in server logs | It never reaches any server, proxy, CDN, or database |
 | Never in `Referer` | Fragments are stripped from referrers |
 | Available to JS | `window.location.hash` on the recipient page |
 
@@ -436,9 +399,7 @@ Client-side handling rules:
 4. Never render it into the DOM except inside the sender's "copy link" field.
 5. The share page must not load third-party scripts (§6.4).
 
-**Alternatives rejected:** server-held keys (breaks ZK entirely); password-only derived keys (weak entropy, offline attack on a stolen blob); out-of-band key exchange (unusable for anonymous recipients); public-key exchange with recipients (requires recipient accounts, violates BR-04).
-
-### 7.4 Content Encryption Format
+### 7.3 Content Encryption Format
 
 The R2 object is a self-describing binary stream:
 
@@ -458,74 +419,19 @@ The R2 object is a self-describing binary stream:
 
 - **Plaintext chunk size:** 1 MiB. Ciphertext chunk: 1 MiB + 17 bytes (`ABYTES`).
 - Because the chunk size is fixed and recorded, the recipient can parse the stream with a trivial fixed-size reader — no length prefixes, no framing bugs.
-- The 8-byte preamble makes the format versionable and makes a wrong-format object fail fast and loudly.
 - Overhead for a 5 GB share: ~85 MB of Poly1305 tags (0.0017%). Acceptable.
 
-**Integrity (FR-29, FR-30, FR-57, FR-58, BR-13):** each chunk is independently authenticated. A modified, reordered, duplicated, or truncated stream fails `crypto_secretstream_..._pull`, which throws. The pipeline **aborts immediately**, the partially written output is discarded, and the UI shows an integrity-failure state. No partially decrypted data is ever surfaced as a download.
+**Integrity:** each chunk is independently authenticated. A modified, reordered, duplicated, or truncated stream fails `crypto_secretstream_..._pull`, which throws. The pipeline **aborts immediately**, the partially written output is discarded, and the UI shows an integrity-failure state. No partially decrypted data is ever surfaced as a download.
 
-### 7.5 Password Protection Model
-
-Password protection is an **additional factor**, layered on top of the link secret — it never replaces it (BR-24).
-
-**Sender, when enabling a password:**
-
-```
-salt      = randombytes(16)
-MK        = crypto_pwhash(32, password, salt, OPS=3, MEM=64 MiB, ALG=ARGON2ID13)
-authToken = crypto_kdf_derive_from_key(32, 1, "obscAUTH", MK)
-wrapPart  = crypto_kdf_derive_from_key(32, 2, "obscWRAP", MK)
-wrapKey   = crypto_generichash(32, LS || wrapPart)
-keyWrap   = crypto_secretbox_easy(CEK, nonce, wrapKey)
-→ POST to server: { salt, kdfParams, nonce, keyWrap, authToken }
-   Server stores: salt, kdfParams, nonce, keyWrap, sha256(authToken)
-```
-
-**Recipient:**
-
-```mermaid
-sequenceDiagram
-    participant R as Recipient browser
-    participant A as Express API
-    participant DB as PostgreSQL
-
-    R->>A: GET /shares/:id/public
-    A->>DB: status, hasPassword, kdfSalt, kdfParams
-    A-->>R: metadata (no keyWrap yet)
-    Note over R: user enters password<br/>MK = Argon2id(password, salt)<br/>authToken = KDF(MK,1)
-    R->>A: POST /shares/:id/authorize { authToken }
-    A->>DB: timing-safe compare sha256(authToken)
-    alt mismatch
-        A-->>R: 401 invalid password — no usage consumed
-    else match
-        A->>DB: atomic consume-one-use
-        A-->>R: { keyWrap, nonce, downloadUrl, grantToken }
-        Note over R: wrapKey = BLAKE2b(LS || KDF(MK,2))<br/>CEK = secretbox_open(keyWrap, wrapKey)
-    end
-```
-
-Three properties worth noting:
-
-1. **`keyWrap` is released only after successful password verification.** An attacker who holds the link but not the password cannot download the blob and brute-force it offline; they must attack online, where rate limiting applies.
-2. Even if the database leaks, `keyWrap` is useless — the attacker lacks LS, which exists only inside links.
-3. `authToken` is a 256-bit high-entropy value, so the server's SHA-256 storage is sufficient; there is no need for a second slow hash server-side. Argon2id has already done the expensive work on the client.
-
-**Argon2id parameters:** `opslimit = 3`, `memlimit = 64 MiB`, `ALG_ARGON2ID13`. Mobile-safe (≈300–600 ms). Parameters are stored per share so they can be raised later without breaking existing shares.
-
-**Password rules:** minimum 10 characters, checked against a short common-password list client-side, empty rejected, never logged, never returned by any API (SRS §29.7). Argon2id runs inside the Web Worker to avoid blocking the UI.
-
-### 7.6 Cryptographic Operation Map
+### 7.4 Cryptographic Operation Map
 
 | Operation | Where | Input | Output |
 |---|---|---|---|
-| Generate CEK, LS, salt, nonce | Sender browser | CSPRNG | 32/32/16/24 bytes |
-| Derive MK | Sender + recipient browser | password + salt | 32 bytes |
-| Wrap CEK | Sender browser | CEK, wrapKey | `keyWrap` blob |
+| Generate CEK | Sender browser | CSPRNG | 32 bytes |
 | Encrypt chunk | Sender Web Worker | ZIP chunk, CEK | ciphertext chunk |
-| Verify password | Server | `authToken` | boolean |
-| Unwrap CEK | Recipient browser | `keyWrap`, LS, MK | CEK |
 | Decrypt + verify chunk | Recipient Web Worker | ciphertext chunk, CEK | plaintext chunk or **abort** |
 
-The server appears exactly once in this table, and only for a boolean.
+The server never participates in any cryptographic operation or key verification.
 
 ---
 
@@ -565,7 +471,7 @@ src/
 │   ├── auth-client.js    Better Auth React client
 │   ├── crypto/
 │   │   ├── sodium.js     Lazy singleton init of libsodium
-│   │   ├── keys.js       CEK/LS generation, wrap, unwrap, Argon2id
+│   │   ├── keys.js       CEK generation and format helpers
 │   │   └── format.js     Object header encode/decode, chunk constants
 │   ├── pipeline/
 │   │   ├── worker.js     THE Web Worker: zip→encrypt→emit / fetch→decrypt→unzip
@@ -656,7 +562,7 @@ sequenceDiagram
     UI->>API: POST /shares/:id/complete {parts, objectSize}
     API->>R2: CompleteMultipartUpload + HeadObject
     API-->>UI: status ACTIVE
-    UI->>UI: build link = /s/{id}#{base64url(LS)}
+    UI->>UI: build link = /s/{id}#{base64url(CEK)}
 ```
 
 **Retry policy:** each part is retried up to 3 times with exponential backoff (1s, 3s, 9s). A part failure never restarts the whole upload — this is resumability for free (SRS §31). If a presigned part URL has expired, the client requests a fresh URL for that specific part number and retries.
@@ -692,7 +598,7 @@ flowchart TB
 A single `phase` enum drives all UI (SRS §69):
 
 **Sender:** `selecting → validating → preparing → zip+encrypt (fused, % of bytes) → uploading (% of parts) → finalizing → ready`
-**Recipient:** `checking → password → authorizing → downloading (% of bytes) → decrypting (fused with download) → extracting → saving → done`
+**Recipient:** `checking → downloading (% of bytes) → decrypting (fused with download) → extracting → saving → done`
 
 Because zip/encrypt/upload are a single fused stream, progress is reported once, by bytes processed, rather than as three misleading sequential bars.
 
@@ -708,7 +614,6 @@ Client validation exists for UX only; the server re-validates everything (P4).
 | File count | ≤ 500 files per share (browser practicality) |
 | Expiry | `<= tier.maxExpiryHours`, chosen from a preset list |
 | Usage limit | integer `>= 1`, or "unlimited" |
-| Password | length ≥ 10 if enabled |
 
 ---
 
@@ -788,7 +693,7 @@ class AppError extends Error {
 
 Every response failure is `{ error: { code, message } }`. Stack traces, Prisma errors, SQL, storage credentials, and internal paths are logged but never returned (SRS §28.10). Unknown exceptions become `500 INTERNAL_ERROR` with a correlation id the user can quote to support.
 
-Canonical codes: `SHARE_NOT_FOUND`, `SHARE_EXPIRED`, `SHARE_REVOKED`, `SHARE_USAGE_EXHAUSTED`, `SHARE_PASSWORD_REQUIRED`, `SHARE_PASSWORD_INVALID`, `TIER_SIZE_EXCEEDED`, `TIER_EXPIRY_EXCEEDED`, `TIER_ACTIVE_SHARES_EXCEEDED`, `UPLOAD_INCOMPLETE`, `RATE_LIMITED`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_FAILED`.
+Canonical codes: `SHARE_NOT_FOUND`, `SHARE_EXPIRED`, `SHARE_REVOKED`, `SHARE_USAGE_EXHAUSTED`, `TIER_SIZE_EXCEEDED`, `TIER_EXPIRY_EXCEEDED`, `TIER_ACTIVE_SHARES_EXCEEDED`, `UPLOAD_INCOMPLETE`, `RATE_LIMITED`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_FAILED`.
 
 **Important enumeration defence:** the public share endpoint returns the *same* `404 SHARE_NOT_FOUND` shape and timing for non-existent, deleted, and cleaned-up shares. Expired and revoked shares return their specific codes only because the sender's recipient needs an accurate message — and those states are not secret.
 
@@ -799,7 +704,7 @@ Canonical codes: `SHARE_NOT_FOUND`, `SHARE_EXPIRED`, `SHARE_REVOKED`, `SHARE_USA
 | Authenticate and authorize | Receive plaintext files |
 | Validate share settings against tiers | ZIP, encrypt, or decrypt |
 | Create/complete/abort uploads (presign only) | Proxy file bytes |
-| Enforce expiry, usage, revocation atomically | Store plaintext keys or passwords |
+| Enforce expiry, usage, revocation atomically | Store plaintext keys |
 | Record access events | Store filenames |
 | Sync subscriptions with Stripe | Hold long-lived storage credentials in the browser |
 | Schedule cleanup | Trust any client-supplied limit |
@@ -845,12 +750,6 @@ erDiagram
         int maxUses "nullable = unlimited"
         int usedCount
         datetime expiresAt
-        bytes keyWrap
-        bytes keyNonce
-        boolean hasPassword
-        bytes kdfSalt "nullable"
-        json kdfParams "nullable"
-        string authTokenHash "nullable"
         string tierAtCreation
         datetime createdAt
         datetime activatedAt
@@ -880,9 +779,6 @@ erDiagram
 | `fileCount` | Recipient UI ("3 files") | **Names deliberately absent** |
 | `maxUses` / `usedCount` | Usage enforcement | `NULL` = unlimited |
 | `expiresAt` | Expiry enforcement + job scheduling | |
-| `keyWrap`, `keyNonce` | Wrapped CEK | Opaque without LS |
-| `hasPassword`, `kdfSalt`, `kdfParams` | Lets recipient derive MK | Salt is not secret |
-| `authTokenHash` | Server-side password gate | SHA-256 of a 256-bit token |
 | `tierAtCreation` | Audit + downgrade policy | |
 
 **No `fileName`, `mimeType`, `plaintextSize`, `senderIp`, or `recipientIp` columns exist anywhere.** This is a deliberate architectural property (P6, BR-14).
@@ -930,7 +826,7 @@ UPDATE "Share"
    AND "status" = 'ACTIVE'
    AND "expiresAt" > now()
    AND ("maxUses" IS NULL OR "usedCount" < "maxUses")
-RETURNING "id", "usedCount", "maxUses", "objectKey", "keyWrap", "keyNonce";
+RETURNING "id", "usedCount", "maxUses", "objectKey";
 ```
 
 Zero rows returned ⇒ denied, and the handler then reads the share once more to produce the precise reason. One row returned ⇒ authorized. Because the predicate and the increment are in a single statement, PostgreSQL's row-level locking makes the "usage limit 1, two simultaneous requests" case impossible to bypass.
@@ -1051,7 +947,7 @@ Mounted entirely by Better Auth's Express handler. No hand-written routes.
 
 | Method | Path | Body / Notes |
 |---|---|---|
-| `POST` | `/shares` | `{ fileCount, expectedSize, expiryHours, maxUses|null, hasPassword, keyWrap, keyNonce, kdfSalt?, kdfParams?, authToken? }` → `{ shareId, uploadId, partSize, partUrls[], expiresAt }` |
+| `POST` | `/shares` | `{ fileCount, expectedSize, expiryHours, maxUses|null }` → `{ shareId, uploadId, partSize, partUrls[], expiresAt }` |
 | `POST` | `/shares/:id/parts` | `{ from, count }` → `{ partUrls[] }` |
 | `POST` | `/shares/:id/complete` | `{ parts: [{partNumber, etag}], objectSize }` → `{ status: "ACTIVE", shareId }` |
 | `POST` | `/shares/:id/abort` | → `{ status: "FAILED" }` |
@@ -1062,19 +958,18 @@ Mounted entirely by Better Auth's Express handler. No hand-written routes.
 
 All `/shares/:id/*` routes pass through `requireOwner`, which loads the share and rejects with `404 SHARE_NOT_FOUND` (not `403`) when the caller is not the owner — non-owners learn nothing.
 
-**Server-side validation at `POST /shares`:** tier expiry cap, tier size cap on `expectedSize`, active-share count, `maxUses >= 1` or null, password fields present iff `hasPassword`. All from `@obscura/shared/tiers` — never from the request.
+**Server-side validation at `POST /shares`:** tier expiry cap, tier size cap on `expectedSize`, active-share count, `maxUses >= 1` or null. All from `@obscura/shared/tiers` — never from the request.
 
 ### 12.3 Public Share Access (recipient, unauthenticated)
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `/shares/:id/public` | `{ status, hasPassword, fileCount, objectSize, expiresAt, remainingUses|null, kdfSalt?, kdfParams? }` — **no `keyWrap`** |
-| `POST` | `/shares/:id/authorize` | `{ authToken? }` → `{ downloadUrl, keyWrap, keyNonce, objectSize, grantToken, expiresIn }` — **consumes one use** |
+| `GET` | `/shares/:id/public` | `{ status, fileCount, objectSize, expiresAt, remainingUses|null, downloadUrl, grantToken }` — **consumes one use** |
 | `POST` | `/shares/:id/download-url` | `{ grantToken }` → fresh `downloadUrl` — **does not consume a use** |
 
 ### 12.4 The `grantToken`
 
-A short-lived (30 min) opaque token, stored in-memory or as a signed JWT, that proves "this browser already legitimately consumed a use for this share". It exists to solve one real problem: a 5 GB download that drops at 80% must be resumable without burning a second use or re-entering the password. It carries `{ shareId, accessId, exp }` and nothing else.
+A short-lived (30 min) opaque token, stored in-memory or as a signed JWT, that proves "this browser already legitimately consumed a use for this share". It exists to solve one real problem: a 5 GB download that drops at 80% must be resumable without burning a second use. It carries `{ shareId, accessId, exp }` and nothing else.
 
 ### 12.5 Subscriptions
 
@@ -1111,17 +1006,16 @@ sequenceDiagram
     participant DB as Postgres
     participant R2
 
-    S->>W: select files, set expiry / uses / password
+    S->>W: select files, set expiry / uses
     W->>W: validate against tier (UX only)
-    W->>W: CEK, LS, salt, nonce = CSPRNG
-    W->>W: wrapKey = BLAKE2b(LS || wrapPart); keyWrap = secretbox(CEK)
-    W->>A: POST /shares (metadata + keyWrap + authToken)
+    W->>W: CEK = CSPRNG (32 bytes)
+    W->>A: POST /shares (fileCount, expectedSize, expiryHours, maxUses)
     A->>A: Zod + tier + active-share checks
     A->>R2: CreateMultipartUpload
     A->>DB: INSERT Share (DRAFT → UPLOADING)
     A-->>W: shareId, uploadId, presigned part URLs
     loop streaming
-        W->>W: fflate ZIP (STORE) → 1 MiB chunk → secretstream push
+        W->>W: fflate ZIP (STORE) → 1 MiB chunk → secretstream push(CEK)
         W->>R2: PUT 16 MiB part (presigned)
         R2-->>W: ETag
     end
@@ -1130,7 +1024,7 @@ sequenceDiagram
     A->>DB: UPDATE status = ACTIVE, activatedAt = now()
     A->>A: pg-boss.send('share.expire', { id }, { startAfter: expiresAt })
     A-->>W: ACTIVE
-    W-->>S: {NEXT_PUBLIC_APP_URL}/s/{id}#{LS}
+    W-->>S: {NEXT_PUBLIC_APP_URL}/s/{id}#{base64url(CEK)}
 ```
 
 ### 13.2 Recipient Download
@@ -1144,25 +1038,17 @@ sequenceDiagram
     participant DB as Postgres
     participant R2
 
-    R->>W: opens /s/{id}#{LS}
-    W->>W: read LS from fragment (memory only)
+    R->>W: opens /s/{id}#{CEK}
+    W->>W: read CEK from fragment (memory only)
     W->>A: GET /shares/:id/public
-    A->>DB: status check
-    A-->>W: status, hasPassword, fileCount, size, kdfSalt
-    alt password required
-        R->>W: enters password
-        W->>W: MK = Argon2id(pw, salt) in worker
-    end
-    W->>A: POST /shares/:id/authorize { authToken? }
-    A->>DB: timing-safe verify, then ATOMIC consume-one-use
+    A->>DB: status check + ATOMIC consume-one-use
     A->>R2: presign GET (15 min)
     A->>DB: INSERT ShareAccess (AUTHORIZED)
-    A-->>W: downloadUrl, keyWrap, keyNonce, grantToken
-    W->>W: CEK = secretbox_open(keyWrap, BLAKE2b(LS || wrapPart))
+    A-->>W: fileCount, objectSize, downloadUrl, grantToken
     W->>R2: GET object (streamed)
     loop per chunk
         R2-->>W: ciphertext chunk
-        W->>W: secretstream pull + verify → plaintext
+        W->>W: secretstream pull(CEK) + verify → plaintext
         W->>W: pipe to sink (FSA handle or Service Worker)
     end
     alt integrity failure
@@ -1318,12 +1204,9 @@ flowchart TB
 | `POST /shares` | 30 / hour | user id |
 | `POST /shares/:id/parts` | 600 / hour | user id |
 | `GET /shares/:id/public` | 60 / 10 min | IP + share id |
-| `POST /shares/:id/authorize` | **10 / hour** | IP + share id |
 | All others | 300 / 15 min | IP or user id |
 
-The authorize limit is the important one: it converts an offline password-guessing problem into an online one bounded at ten attempts per hour per IP per share.
-
-**Failed attempts never consume a share use** (SRS §55) — invalid passwords, expired shares, revoked shares, rate-limit rejections, and malformed requests all short-circuit before the atomic increment.
+**Failed attempts never consume a share use** (SRS §55) — expired shares, revoked shares, rate-limit rejections, and malformed requests all short-circuit before the atomic increment.
 
 ### 17.3 Scaling note
 
@@ -1336,12 +1219,12 @@ The authorize limit is the important one: it converts an offline password-guessi
 | Concern | Tool | Detail |
 |---|---|---|
 | Structured logs | **pino** + `pino-http` | JSON, request id, user id, route, duration |
-| Log redaction | pino `redact` | `password`, `authToken`, `keyWrap`, `hash`, `cookie`, `authorization`, `*.url` for presigned URLs |
+| Log redaction | pino `redact` | `cookie`, `authorization`, `*.url` for presigned URLs |
 | Uptime | **Better Stack / UptimeRobot** on `/health` | DB + R2 reachability |
 | Metrics | Postgres queries on a weekly dashboard | Active shares, cleanup backlog, failed jobs, upload failure rate |
 | Job health | pg-boss `job` table | Alert when `failed` count > 0 for `share.cleanup` |
 
-**Absolute logging prohibitions (SRS §60):** no plaintext bytes, no CEK/LS, no share passwords, no `authToken`, no presigned URLs, no full share links, no recipient IP addresses. `ShareAccess` records a coarse `countryCode` from the `CF-IPCountry` header and nothing more (SRS §26.2).
+**Absolute logging prohibitions (SRS §60):** no plaintext bytes, no CEK, no presigned URLs, no full share links, no recipient IP addresses. `ShareAccess` records a coarse `countryCode` from the `CF-IPCountry` header and nothing more (SRS §26.2).
 
 ---
 
@@ -1355,7 +1238,6 @@ The authorize limit is the important one: it converts an offline password-guessi
 | Expired | "This link expired on {date}." | "Ask the sender for a new link" |
 | Revoked | "The sender disabled this link." | Same |
 | Usage exhausted | "This link has reached its download limit." | Same |
-| Wrong password | "Incorrect password." + attempts remaining | Retry |
 | Missing fragment | "This link is incomplete — copy the full link including everything after the #." | — |
 | Integrity failure | "This file failed its security check and was not saved." | "Try again" (fresh URL via grantToken) |
 | Network drop mid-download | "Download interrupted." | **"Resume"** — reuses grantToken, no extra use consumed |
@@ -1455,16 +1337,15 @@ Ordered so that each phase produces something demonstrable and nothing is built 
 |---|---|---|
 | **0 — Skeleton** | Monorepo, shared package, Docker Postgres, Prisma, Express boot, Next.js shell, env validation | `/health` green locally |
 | **1 — Identity** | Better Auth (register, login, sessions, verify, reset), Brevo, guarded layout | A user can register, verify, log in, log out |
-| **2 — Crypto core** | `crypto/` module + Web Worker: key generation, wrap/unwrap, secretstream encrypt/decrypt, object format, fflate zip/unzip — no UI | Round-trip a 1 GB file in-browser with bounded memory |
+| **2 — Crypto core** | `crypto/` module + Web Worker: key generation, secretstream encrypt/decrypt, object format, fflate zip/unzip — no UI | Round-trip a 1 GB file in-browser with bounded memory |
 | **3 — Storage** | R2 bucket, CORS, presign endpoints, multipart create/part/complete/abort, reaper job | A file is uploaded to R2 from the browser and verified opaque |
-| **4 — Sharing** | Share model, create/complete, link generation with fragment, public metadata, authorize with atomic usage, presigned GET | Full sender→recipient round trip, no password |
+| **4 — Sharing** | Share model, create/complete, link generation with fragment, public metadata, atomic usage, presigned GET | Full sender→recipient round trip |
 | **5 — Recipient UX** | Streaming download sinks, integrity abort handling, archive listing, progress, error states | Round trip works on Chrome, Firefox, Safari |
-| **6 — Password layer** | Argon2id, authToken gate, gated `keyWrap` release, attempt limiting | Password protection is integrated |
-| **7 — Lifecycle** | Revoke, expiry job, sweep, cleanup, idempotency, R2 lifecycle rule | Lifecycle controls are integrated |
-| **8 — Dashboard** | Share list, detail, status, revoke, Recharts analytics, settings | Sender can fully manage shares |
-| **9 — Subscriptions** | Stripe products, Checkout, Portal, Better Auth Stripe plugin, tier enforcement, downgrade policy | Upgrade and downgrade flows are integrated |
-| **10 — Hardening** | Helmet, CSP, rate limits, log redaction, OpenAPI docs | Security controls are integrated |
-| **11 — Release** | Production deployment and security page | Acceptance criteria (SRS §82) fully met |
+| **6 — Lifecycle** | Revoke, expiry job, sweep, cleanup, idempotency, R2 lifecycle rule | Lifecycle controls are integrated |
+| **7 — Dashboard** | Share list, detail, status, revoke, Recharts analytics, settings | Sender can fully manage shares |
+| **8 — Subscriptions** | Stripe products, Checkout, Portal, Better Auth Stripe plugin, tier enforcement, downgrade policy | Upgrade and downgrade flows are integrated |
+| **9 — Hardening** | Helmet, CSP, rate limits, log redaction, OpenAPI docs | Security controls are integrated |
+| **10 — Release** | Production deployment and security page | Acceptance criteria (SRS §82) fully met |
 
 **Phase 2 before any UI is the single most important sequencing decision in this document.** The crypto pipeline is the only genuinely hard part; building it in isolation avoids discovering a memory or streaming problem after the UI is built around it.
 
@@ -1480,8 +1361,7 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 |---|---|---|---|
 | **ADR-01** | Key delivered in the **URL fragment** | Server-held key (breaks ZK); password-derived key (low entropy); recipient keypairs (needs accounts) | Link possession = decryption capability; link hygiene must be communicated to users |
 | **ADR-02** | **libsodium `secretstream`** for content | Manual AES-GCM chunking; Web Crypto per-chunk | Chunking, nonces, ordering, and truncation protection come free |
-| **ADR-03** | **Wrap the CEK**; fragment carries a link secret, not the CEK | Fragment = CEK directly | Server blob is useless alone; password is a true second factor; future password change without re-upload |
-| **ADR-04** | `keyWrap` released **only after** password verification | Return it with public metadata | Offline password cracking is impossible; costs one extra round trip |
+| **ADR-03** | **Direct CEK delivery in URL fragment** | Key-wrapping with optional password layer | Simplest zero-knowledge implementation; zero key material stored on backend |
 | **ADR-05** | ZIP uses **STORE**, no compression | Deflate | Predictable size, no CPU cost, simpler planning; slightly larger transfers for text |
 | **ADR-06** | **R2 multipart** with presigned part URLs | Single presigned PUT; backend proxy | 5 GB support, bounded memory, free resumability; ~150 LOC of orchestration |
 | **ADR-07** | Multi-file shares download as the **decrypted ZIP**; single-file shares as the original file | Extract N files to disk individually | One stream, all names preserved, far less code and risk; per-file extraction offered under 150 MB |
@@ -1503,14 +1383,13 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 | Risk | Impact | Likelihood | Mitigation |
 |---|---|---|---|
 | Server-delivered JS could exfiltrate the key | Breaks the ZK claim | Low | Strict CSP, no third-party scripts on `/s/*`, documented honestly (§6.5), reviewable builds |
-| User shares the link over an insecure channel | Content exposed | **High** | This is the primary residual risk: educate in-product, promote password protection, short expiries, and low use limits |
+| User shares the link over an insecure channel | Content exposed | **High** | Primary residual risk: educate in-product, recommend short expiries and low use limits |
 | Browser lacks File System Access **and** Service Workers | Large downloads fail | Low | 150 MB Blob fallback + explicit unsupported-browser message |
 | Mobile memory pressure on 5 GB shares | Tab crash | Medium | Adaptive part size/concurrency; clear device-limit warning above 2 GB on mobile |
 | R2 CORS or ETag exposure misconfigured | Uploads silently fail | Medium | Configuration is reviewed during deployment |
 | R2 free-tier storage exhausted | Uploads blocked | Medium | Aggressive cleanup, lifecycle backstop, storage alert at 80% |
 | Cleanup job persistently failing | Stale ciphertext retained | Low | Retries to 1h, alerting on the pg-boss failed count, R2 lifecycle as final backstop |
 | User loses the link | Content unrecoverable | Medium | By design and stated plainly at creation time; sender can always re-share from their own copy |
-| Argon2id too slow on old mobiles | Password UX degraded | Medium | Interactive parameters (64 MiB / ops 3), run in a worker, progress indicator |
 | Stripe webhook missed | Tier lag | Low | Plugin re-syncs on session read; never auto-downgrades active shares |
 
 ---
@@ -1526,11 +1405,10 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 | BR-05…BR-07 | File selection + ZIP pipeline (§8.4) |
 | BR-08 | Tier validation at `POST /shares` (§12.2, §15.2) |
 | BR-09…BR-11 | Client crypto pipeline (§7, §8.4, §8.6) |
-| BR-12 | Fragment key delivery + key wrapping (§7.2, §7.3) |
-| BR-13 | secretstream per-chunk authentication (§7.4) |
+| BR-12 | Fragment key delivery (§7.2) |
+| BR-13 | secretstream per-chunk authentication (§7.3) |
 | BR-14 | Metadata minimalism (§6.2, §10.2) |
 | BR-15…BR-21 | Share model, state machine, atomic access (§10.4, §10.5) |
-| BR-22…BR-24 | Password model (§7.5) |
 | BR-25…BR-29 | Dashboard + analytics + active-share limit (§8.1, §10.5) |
 | BR-30…BR-34 | Stripe + Better Auth plugin (§15) |
 | BR-35…BR-38 | Lifecycle + pg-boss + R2 lifecycle (§14) |
@@ -1544,12 +1422,12 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 | FR-01…FR-12 (accounts, auth) | §12.1 Better Auth; §16 Brevo |
 | FR-13…FR-19 (file selection) | §8.8 client validation; §12.2 server re-validation |
 | FR-20…FR-25 (ZIP) | §8.4 fflate STORE pipeline |
-| FR-26…FR-31 (encryption) | §7.1–§7.4 |
+| FR-26…FR-31 (encryption) | §7.1–§7.3 |
 | FR-32…FR-39 (share creation) | §12.2 `POST /shares`; §10.2 model |
-| FR-40…FR-43 (share link) | §7.3 fragment; ADR-14 nanoid; §9.4 uniform 404 |
+| FR-40…FR-43 (share link) | §7.2 fragment; ADR-14 nanoid; §9.4 uniform 404 |
 | FR-44…FR-50 (recipient access) | §12.3; §13.2; §10.5 |
-| FR-51…FR-54 (retrieval) | §11.2 presigned GET; §12.3 authorize |
-| FR-55…FR-59 (decryption) | §7.4 integrity gate; §8.6 abort handling |
+| FR-51…FR-54 (retrieval) | §11.2 presigned GET |
+| FR-55…FR-59 (decryption) | §7.3 integrity gate; §8.6 abort handling |
 | FR-60…FR-66 (extraction, download) | §8.6 sink strategy and archive listing |
 | FR-67…FR-70 (revocation) | §13.3; §10.4 |
 | FR-71…FR-74 (expiration) | §14.1; §10.5 runtime predicate |
@@ -1566,7 +1444,7 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 | SC-03 No folder upload | §8.8 validation; no `webkitdirectory` attribute exists in the codebase |
 | SC-04 R2 limits | §11.4, §11.5, §24 storage alerting |
 | SC-05 No server plaintext | §6.1, §9.5 — structurally enforced by a 64 KB JSON cap |
-| **SC-06 Key delivery — mandatory decision** | **CLOSED: §7.2, §7.3, §7.5** |
+| **SC-06 Key delivery — mandatory decision** | **CLOSED: §7.2** |
 | SC-07 Network dependency | §19 resume via multipart parts and `grantToken` |
 | SC-08 Subscription limits | §15.2, §12.2 |
 | SC-09…SC-11 Provider dependencies | §19.2 failure matrix; health checks |
@@ -1623,11 +1501,7 @@ export const HEADER_SIZE         = 8 + 24;         // preamble + stream header
 export const PART_SIZE           = 16 * (1 << 20); // R2 multipart, uniform
 export const PART_SIZE_LOW_MEM   = 8  * (1 << 20);
 export const UPLOAD_CONCURRENCY  = 3;
-export const LINK_SECRET_BYTES   = 32;
 export const CEK_BYTES           = 32;
-export const KDF_SALT_BYTES      = 16;
-export const ARGON2_OPSLIMIT     = 3;
-export const ARGON2_MEMLIMIT     = 64 * (1 << 20);
 export const BLOB_FALLBACK_MAX   = 150 * (1 << 20);
 export const MAX_FILES_PER_SHARE = 500;
 ```
@@ -1654,9 +1528,9 @@ A build ships when a single uninterrupted run passes:
 
 1. Register → verify email → log in
 2. Select 3 files including one > 100 MB; folder selection is impossible
-3. Configure 6-hour expiry, 2 uses, password on
+3. Configure 6-hour expiry and 2 uses limit
 4. Watch one fused progress bar to completion; copy the link
-5. In a clean browser profile, open the link, enter the password, download, and verify byte-identical files with original names
+5. In a clean browser profile, open the link, download, and verify byte-identical files with original names
 6. Second download succeeds; third is refused with `SHARE_USAGE_EXHAUSTED`
 7. A different share is revoked and immediately refuses access
 8. An expired share refuses access and its R2 object is gone within 15 minutes
