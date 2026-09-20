@@ -366,7 +366,7 @@ The Content Encryption Key (**CEK**, 32 random bytes) travels directly in the UR
 
 ```
 https://<web-origin>/s/aK7xQ2mB9vL4pR1nTzYc8w#3mFq7Zt0Xv2bNhS5kLpWcJdRgAyU1eOi9QsHzM4TfVn0
-                      └────── share ID ──────┘ └──────── base64url(CEK), 43 chars ────────┘
+                       └───── share ID ─────┘ └──────── base64url(CEK), 43 chars ────────┘
 ```
 
 | Property | Guarantee |
@@ -390,15 +390,15 @@ The R2 object is a self-describing binary stream:
 
 ```
 ┌──────────────────────── Obscura Encrypted Object v1 ─────────────────────────┐
-│ offset 0   : magic          "OBSC"           4 bytes                          │
-│ offset 4   : version        0x01             1 byte                           │
-│ offset 5   : flags          0x00             1 byte   (reserved)              │
-│ offset 6   : chunkSizeLog2  0x14 = 1 MiB     1 byte                           │
-│ offset 7   : reserved       0x00             1 byte                           │
-│ offset 8   : secretstream header             24 bytes                         │
-│ offset 32  : chunk 0        (plaintext chunk + 17 bytes overhead)             │
-│             chunk 1 ... chunk n-1                                             │
-│             final chunk carries TAG_FINAL                                     │
+│ offset 0   : magic          "OBSC"           4 bytes                         │
+│ offset 4   : version        0x01             1 byte                          │
+│ offset 5   : flags          0x00             1 byte   (reserved)             │
+│ offset 6   : chunkSizeLog2  0x14 = 1 MiB     1 byte                          │
+│ offset 7   : reserved       0x00             1 byte                          │
+│ offset 8   : secretstream header             24 bytes                        │
+│ offset 32  : chunk 0        (plaintext chunk + 17 bytes overhead)            │
+│             chunk 1 ... chunk n-1                                            │
+│             final chunk carries TAG_FINAL                                    │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -451,22 +451,22 @@ app/
 
 All page rendering strategies are optimized for **Cloudflare Pages Free Tier** (0 serverless compute execution overhead for dynamic/crypto routes, unlimited static CDN caching for marketing routes).
 
-| Route | Page Name | Rendering Strategy | Rationale & Mechanics | Cloudflare Free Tier Support |
+| Route | Page Name | Rendering Strategy | Rationale & Mechanics |
 |---|---|---|---|---|
-| `/` | Landing Page | **SSG** | Public SEO landing page. Pre-rendered at build time. | ✅ 100% Free (Unlimited Edge CDN requests) |
-| `/pricing` | Pricing Page | **SSG** | Static subscription tier limits from `@obscura/shared/tiers`. | ✅ 100% Free |
-| `/security` | Security / ZK Page | **SSG** | Static documentation page explaining the zero-knowledge model. | ✅ 100% Free |
-| `/s/[shareId]` | Public Recipient Download | **CSR** (`'use client'`) | **Zero-Knowledge Requirement:** Key `#<CEK>` lives in `window.location.hash`, which never hits the server. Decryption & SW streaming run in browser JS. | ✅ 100% Free (Browser-side crypto execution) |
-| `/share/new` | Create Share Wizard | **CSR** (`'use client'`) | Handles local file selection, `fflate` ZIP streaming, Web Worker spawning, and libsodium encryption. | ✅ 100% Free |
-| `/login` | Login Page | **CSR** (`'use client'`) | Form handled by React Hook Form + Better Auth client SDK. | ✅ 100% Free |
-| `/register` | Register Page | **CSR** (`'use client'`) | Registration form + Better Auth client. | ✅ 100% Free |
-| `/forgot-password` | Forgot Password | **CSR** (`'use client'`) | Password reset request form. | ✅ 100% Free |
-| `/reset-password` | Reset Password | **CSR** (`'use client'`) | Password reset completion form. | ✅ 100% Free |
-| `/verify-email` | Verify Email | **CSR** (`'use client'`) | Email verification status screen. | ✅ 100% Free |
-| `/dashboard` | Sender Dashboard | **CSR + SWR** | Static page shell loaded from CDN; fetches active share list and analytics over REST API with SWR caching. | ✅ 100% Free |
-| `/share/[id]` | Share Details & Revoke | **CSR + SWR** | Static page shell; fetches share access statistics & handles link revocation. | ✅ 100% Free |
-| `/billing` | Billing & Subscription | **CSR + SWR** | Displays current plan status & launches Stripe Customer Portal. | ✅ 100% Free |
-| `/settings` | Account Settings | **CSR + SWR** | User profile & settings UI. | ✅ 100% Free |
+| `/` | Landing Page | **SSG** | Public SEO landing page. Pre-rendered at build time. |
+| `/pricing` | Pricing Page | **SSG** | Static subscription tier limits from `@obscura/shared/tiers`. |
+| `/security` | Security / ZK Page | **SSG** | Static documentation page explaining the zero-knowledge model. |
+| `/s/[shareId]` | Public Recipient Download | **CSR** (`'use client'`) | **Zero-Knowledge Requirement:** Key `#<CEK>` lives in `window.location.hash`, which never hits the server. Decryption & SW streaming run in browser JS. |
+| `/share/new` | Create Share Wizard | **CSR** (`'use client'`) | Handles local file selection, `fflate` ZIP streaming, Web Worker spawning, and libsodium encryption. |
+| `/login` | Login Page | **CSR** (`'use client'`) | Form handled by React Hook Form + Better Auth client SDK. |
+| `/register` | Register Page | **CSR** (`'use client'`) | Registration form + Better Auth client. |
+| `/forgot-password` | Forgot Password | **CSR** (`'use client'`) | Password reset request form. |
+| `/reset-password` | Reset Password | **CSR** (`'use client'`) | Password reset completion form. |
+| `/verify-email` | Verify Email | **CSR** (`'use client'`) | Email verification status screen. |
+| `/dashboard` | Sender Dashboard | **CSR + SWR** | Static page shell loaded from CDN; fetches active share list and analytics over REST API with SWR caching. |
+| `/share/[id]` | Share Details & Revoke | **CSR + SWR** | Static page shell; fetches share access statistics & handles link revocation. |
+| `/billing` | Billing & Subscription | **CSR + SWR** | Displays current plan status & launches Stripe Customer Portal. |
+| `/settings` | Account Settings | **CSR + SWR** | User profile & settings UI. |
 
 ### 8.2 Component and Module Layout
 
@@ -1055,7 +1055,7 @@ sequenceDiagram
     end
     alt integrity failure
         W-->>R: abort, delete partial output, show tamper error
-    else success
+    else download complete
         W-->>R: file(s) saved; archive contents listed
     end
 ```
