@@ -79,7 +79,7 @@ Ordered. When two conflict, the higher one wins.
 - **P4 — The frontend is never authoritative.** Every limit is re-validated server-side with Zod.
 - **P5 — Streaming by default.** No operation may require memory proportional to file size.
 - **P6 — Metadata minimalism.** If the server does not need a field to operate, it is not stored. Filenames are *not* stored server-side.
-- **P7 — One source of truth per concept.** Tier limits, crypto constants, and DTO shapes live in one shared package used by both client and server.
+- **P7 — Strict separation & server authority.** Client handles UI validation with React Hook Form; server handles authoritative request validation with Zod.
 - **P8 — Fail closed.** Any ambiguity in authorization, integrity, or lifecycle resolves to "denied".
 
 ---
@@ -169,14 +169,14 @@ flowchart TB
 | Styling | **Tailwind CSS v4 + shadcn/ui** | Copy-paste accessible components; no design system to build. |
 | Crypto | **libsodium-wrappers-sumo** | `secretstream` gives chunked authenticated encryption *for free*. |
 | ZIP | **fflate** | Streaming `Zip` / `Unzip` classes, tiny, no WASM. |
-| Forms | **React Hook Form + Zod resolver** | Shared runtime schemas give client and server the same validation rules; the JavaScript client does not use inferred types. |
+| Forms | **React Hook Form (Native Validation)** | Clean, dependency-free client-side form validation. Server handles authoritative validation using Zod. |
 | Server state | **SWR** | Cache + revalidate for dashboard; no Redux. |
 | Client state | **useState** default / React Context | Zero global state libraries; local component state for forms and progress. |
 | Charts | **Recharts** | Dashboard analytics. |
 | Toasts | **Sonner** | One-line notifications. |
 | HTTP | **Axios** single instance | Base URL, `withCredentials`, error normalization in one place. |
 | API | **Express 5 + TypeScript** | Mandated; small and boring. |
-| Validation | **Zod** | Shared runtime schemas and OpenAPI generation; the TypeScript API may infer types locally. |
+| Validation (API) | **Zod** | Express server request payload and environment validation + OpenAPI schema generation. |
 | ORM | **Prisma** | Type-safe, migrations, and Better Auth has a first-party adapter. |
 | Auth | **Better Auth** + email-verification + **Stripe plugin** | Sessions, hashing (scrypt), verification, reset, and subscription sync — all configuration, not code. |
 | Billing | **Stripe Checkout + Customer Portal** | Zero billing UI to build. Portal handles upgrades, downgrades, invoices, cards. |
@@ -452,9 +452,9 @@ app/
 All page rendering strategies are optimized for **Cloudflare Pages Free Tier** (0 serverless compute execution overhead for dynamic/crypto routes, unlimited static CDN caching for marketing routes).
 
 | Route | Page Name | Rendering Strategy | Rationale & Mechanics |
-|---|---|---|---|---|
+|---|---|---|---|
 | `/` | Landing Page | **SSG** | Public SEO landing page. Pre-rendered at build time. |
-| `/pricing` | Pricing Page | **SSG** | Static subscription tier limits from `@obscura/shared/tiers`. |
+| `/pricing` | Pricing Page | **SSG** | Static subscription tier limits configuration. |
 | `/security` | Security / ZK Page | **SSG** | Static documentation page explaining the zero-knowledge model. |
 | `/s/[shareId]` | Public Recipient Download | **CSR** (`'use client'`) | **Zero-Knowledge Requirement:** Key `#<CEK>` lives in `window.location.hash`, which never hits the server. Decryption & SW streaming run in browser JS. |
 | `/share/new` | Create Share Wizard | **CSR** (`'use client'`) | Handles local file selection, `fflate` ZIP streaming, Web Worker spawning, and libsodium encryption. |
@@ -485,7 +485,7 @@ src/
 │   │   └── uploader.js   Multipart part scheduler with retries
 │   ├── download/
 │   │   └── sw-client.js  Service-worker streaming download helper
-│   └── tiers.js          Re-export from @obscura/shared
+│   └── tiers.js          Tier definitions & limit constants
 └── components/...
 public/sw.js                  Service worker (streaming download)
 ```
@@ -674,7 +674,7 @@ src/
 │   ├── subscriptions/     tier lookup, checkout, portal, webhook glue
 │   └── analytics/         access events + aggregates
 ├── jobs/                  expire.ts, cleanup.ts, sweep.ts, boss.ts
-├── lib/                   tiers.ts (from shared), errors.ts, logger.ts, ids.ts
+├── lib/                   tiers.ts, errors.ts, logger.ts, ids.ts
 └── openapi.ts             zod-to-openapi registry + Swagger UI
 ```
 
@@ -937,8 +937,8 @@ Mounted entirely by Better Auth's Express handler. No hand-written routes.
 
 | Route | Purpose |
 |---|---|
-| `POST /api/auth/sign-up/email` | Register |
-| `POST /api/auth/sign-in/email` | Login |
+| `POST /api/auth/sign-up` | Register |
+| `POST /api/auth/sign-in` | Login |
 | `POST /api/auth/sign-out` | Logout |
 | `POST /api/auth/forget-password` | Request reset |
 | `POST /api/auth/reset-password` | Complete reset |
@@ -949,7 +949,7 @@ Mounted entirely by Better Auth's Express handler. No hand-written routes.
 
 | Method | Path | Body / Notes |
 |---|---|---|
-| `POST` | `/shares` | `{ fileCount, expectedSize, expiryHours, maxUses|null }` → `{ shareId, uploadId, partSize, partUrls[], expiresAt }` |
+| `POST` | `/shares` | `{ fileCount, expectedSize, expiryHours, maxUses\|null }` → `{ shareId, uploadId, partSize, partUrls[], expiresAt }` |
 | `POST` | `/shares/:id/parts` | `{ from, count }` → `{ partUrls[] }` |
 | `POST` | `/shares/:id/complete` | `{ parts: [{partNumber, etag}], objectSize }` → `{ status: "ACTIVE", shareId }` |
 | `POST` | `/shares/:id/abort` | → `{ status: "FAILED" }` |
@@ -960,13 +960,13 @@ Mounted entirely by Better Auth's Express handler. No hand-written routes.
 
 All `/shares/:id/*` routes pass through `requireOwner`, which loads the share and rejects with `404 SHARE_NOT_FOUND` (not `403`) when the caller is not the owner — non-owners learn nothing.
 
-**Server-side validation at `POST /shares`:** tier expiry cap, tier size cap on `expectedSize`, active-share count, `maxUses >= 1` or null. All from `@obscura/shared/tiers` — never from the request.
+**Server-side validation at `POST /shares`:** tier expiry cap, tier size cap on `expectedSize`, active-share count, `maxUses >= 1` or null. Validated using server-side config/Zod schemas — never trusting client requests.
 
 ### 12.3 Public Share Access (recipient, unauthenticated)
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `/shares/:id/public` | `{ status, fileCount, objectSize, expiresAt, remainingUses|null, downloadUrl, grantToken }` — **consumes one use** |
+| `GET` | `/shares/:id/public` | `{ status, fileCount, objectSize, expiresAt, remainingUses\|null, downloadUrl, grantToken }` — **consumes one use** |
 | `POST` | `/shares/:id/download-url` | `{ grantToken }` → fresh `downloadUrl` — **does not consume a use** |
 
 ### 12.4 The `grantToken`
@@ -1056,7 +1056,7 @@ sequenceDiagram
     alt integrity failure
         W-->>R: abort, delete partial output, show tamper error
     else download complete
-        W-->>R: file(s) saved; archive contents listed
+        W-->>R: file(s) saved, archive contents listed
     end
 ```
 
@@ -1145,9 +1145,9 @@ flowchart LR
 
 Upgrades, downgrades, proration, failed payments, invoices, and card updates are all handled by the Stripe Portal — no UI to build (FR-88 through FR-91, BR-34).
 
-### 15.2 Tier Definitions — single source of truth
+### 15.2 Tier Definitions
 
-`packages/shared/src/tiers.js`, imported by the web app, the API, and the Zod schemas:
+Tier limit configuration defined for application enforcement:
 
 | Tier | Max share size | Max expiry | Max active shares | Max link uses | Price |
 |---|---|---|---|---|---|
@@ -1200,8 +1200,8 @@ flowchart TB
 
 | Endpoint | Limit | Key |
 |---|---|---|
-| `POST /api/auth/sign-in/email` | 10 / 15 min | IP + email |
-| `POST /api/auth/sign-up/email` | 5 / hour | IP |
+| `POST /api/auth/sign-in` | 10 / 15 min | IP + email |
+| `POST /api/auth/sign-up` | 5 / hour | IP |
 | `POST /api/auth/forget-password` | 3 / hour | IP + email |
 | `POST /shares` | 30 / hour | user id |
 | `POST /shares/:id/parts` | 600 / hour | user id |
@@ -1300,33 +1300,24 @@ Upload speed is bounded by the client's uplink and crypto throughput. XChaCha20-
 
 ## 21. Repository Structure and Tooling
 
-A **pnpm workspace monorepo** — one repo, one install, one lint config, shared types across the wire.
+Repository containing independent `client` (frontend) and `server` (backend) applications.
 
 ```
 obscura/
-├── apps/
-│   ├── web/                     Next.js
-│   │   ├── src/app/ ...
-│   │   ├── src/lib/crypto/      the differentiated code
-│   │   ├── src/lib/pipeline/
-│   │   └── public/sw.js
-│   └── api/                     Express
-│       ├── src/modules/
-│       ├── src/jobs/
-│       └── prisma/schema.prisma
-├── packages/
-│   └── shared/                  THE contract
-│       ├── src/tiers.js         limits — one source of truth
-│       ├── src/schemas.js       Zod schemas used by both sides
-│       └── src/crypto-consts.js chunk size, header layout, versions
+├── client/                      Next.js (Frontend)
+│   ├── app/ ...
+│   ├── lib/
+│   ├── components/
+│   └── public/sw.js
+├── server/                      Express (Backend)
+│   ├── src/modules/
+│   ├── src/jobs/
+│   └── prisma/schema.prisma
 ├── docker-compose.yml           local Postgres
-├── pnpm-workspace.yaml
-└── turbo.json                   optional, caches builds
+└── README.md
 ```
 
-**Why the `shared` package matters for "least code":** the tier table, the request schemas, and the binary format constants exist exactly once. Changing the Pro tier's size limit is a one-line edit that simultaneously updates client validation, server validation, the OpenAPI document, and the pricing page.
-
-Tooling: JavaScript for the web app; TypeScript strict mode for the API; ESLint + Prettier; and `t3-env`-style Zod env validation that fails the boot on a missing variable. Shared schemas provide runtime validation rather than frontend type inference.
+Tooling: JavaScript for the Next.js client; TypeScript strict mode for the Express API; ESLint + Prettier; and Zod env validation that fails the boot on a missing variable. Server uses Zod for API request validation, while client uses React Hook Form for native form validation.
 
 ---
 
@@ -1336,7 +1327,7 @@ Ordered so that each phase produces something demonstrable and nothing is built 
 
 | Phase | Deliverable | Exit criterion |
 |---|---|---|
-| **0 — Skeleton** | Monorepo, shared package, Docker Postgres, Prisma, Express boot, Next.js shell, env validation | `/health` green locally |
+| **0 — Skeleton** | Client and server project setup, Docker Postgres, Prisma, Express boot, Next.js shell, env validation | `/health` green locally |
 | **1 — Identity** | Better Auth (register, login, sessions, verify, reset), Brevo, guarded layout | A user can register, verify, log in, log out |
 | **2 — Crypto core** | `crypto/` module + Web Worker: key generation, secretstream encrypt/decrypt, object format, fflate zip/unzip — no UI | Round-trip a 1 GB file in-browser with bounded memory |
 | **3 — Storage** | R2 bucket, CORS, presign endpoints, multipart create/part/complete/abort, reaper job | A file is uploaded to R2 from the browser and verified opaque |
@@ -1374,7 +1365,7 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 | **ADR-13** | **No filenames stored server-side** | Store for nicer dashboard UX | Stronger ZK claim; dashboard shows counts and sizes only |
 | **ADR-14** | Share IDs are **`nanoid(22)`** | UUIDv4; sequential ids | 131 bits of entropy, URL-safe, short, non-enumerable |
 | **ADR-15** | **Better Auth + Stripe plugin** over custom auth/billing | Hand-rolled auth; raw Stripe integration | Thousands of lines and a class of vulnerabilities avoided |
-| **ADR-16** | **Monorepo with a shared contract package** | Two repos; duplicated types | Tier limits and schemas exist once |
+| **ADR-16** | **Independent Client & Server Applications** | Shared monorepo package | Client uses React Hook Form native validation; server uses Zod for API validation |
 | **ADR-17** | **`grantToken`** for download resumption | Re-authorize (consumes a use); long presigned TTLs | Resumable downloads without weakening usage limits |
 
 ---
@@ -1399,7 +1390,7 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 
 ### Appendix A — Environment Variables
 
-**API (`apps/api`)**
+**API (`server`)**
 
 ```
 DATABASE_URL=postgresql://...
@@ -1424,7 +1415,7 @@ NODE_ENV=production
 PORT=4000
 ```
 
-**Web (`apps/web`)**
+**Web (`client`)**
 
 ```
 NEXT_PUBLIC_API_URL=<API_ORIGIN>
@@ -1436,7 +1427,7 @@ All are validated by a Zod schema at boot. A missing or malformed variable stops
 ### Appendix B — Shared Constants
 
 ```js
-// packages/shared/src/crypto-consts.js
+// Crypto Constants
 export const OBJECT_MAGIC        = new Uint8Array([0x4f,0x42,0x53,0x43]); // "OBSC"
 export const OBJECT_VERSION      = 1;
 export const CHUNK_SIZE          = 1 << 20;        // 1 MiB plaintext
