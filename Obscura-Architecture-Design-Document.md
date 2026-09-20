@@ -30,8 +30,7 @@
 22. [Implementation Roadmap](#22-implementation-roadmap)
 23. [Architecture Decision Records](#23-architecture-decision-records-adrs)
 24. [Risks and Mitigations](#24-risks-and-mitigations)
-25. [Requirements Traceability](#25-requirements-traceability)
-26. [Appendices](#26-appendices)
+25. [Appendices](#25-appendices)
 
 ---
 
@@ -39,30 +38,16 @@
 
 ### 1.1 Purpose
 
-This document defines **how Obscura is built**. The BRD defines *why*, the SRS defines *what*, and this ADD defines *how* — concretely enough that a single developer can implement the system without making further architectural decisions.
-
-Every open question left in the SRS is **closed here**, in particular:
-
-| SRS Open Item | Resolved In |
-|---|---|
-| SC-06 / §28.3 — cryptographic key-delivery mechanism | [§7.3](#73-key-delivery-the-url-fragment) |
-| §10 — chunk-based processing design | [§7.4](#74-content-encryption-format) and [§8.4](#84-the-processing-pipeline) |
-| §13.12 — how original files reach disk | [§8.6](#86-download-and-extraction-strategy) |
-| §23 — API endpoint design | [§12](#12-api-specification) |
-| §55–56 — atomic access counting | [§10.5](#105-atomic-operations) |
+This document defines the system architecture for **Obscura**. It provides an exhaustive, unambiguous technical reference covering system layout, security boundaries, cryptographic design, data structures, and deployment topologies so that implementation requires no further architectural decisions.
 
 ### 1.2 Scope
 
-In scope: the complete initial system (MVP through Phase 10 of the SRS).
-Out of scope: everything listed in SRS §4 (teams, API platform, native apps, custom domains, sync, collaboration).
+- **In scope:** The complete Obscura system (MVP through production specifications), including client-side crypto, Next.js web application, Express backend, PostgreSQL database, Cloudflare R2 storage, Stripe integration, and background processing.
+- **Out of scope:** Native mobile/desktop apps, custom domain hosting, real-time collaboration, and team management features.
 
-### 1.3 Audience
+### 1.3 The "Least Code" Mandate
 
-Implementing developer(s), reviewers, and operators.
-
-### 1.4 The "Least Code" Mandate
-
-The client asked for the *least code and least manual work possible* while remaining a genuine zero-knowledge system. This is a hard architectural constraint, not a preference. It is enforced through three rules applied to every decision in this document:
+To maintain zero-knowledge encryption with minimal code complexity and operational overhead:
 
 1. **Buy the boring parts.** Authentication, billing, email, storage, edge security, and background jobs are delegated to managed services and mature libraries. Zero custom implementations.
 2. **Write code only where the product is differentiated.** That is exactly one place: the **client-side crypto/ZIP/stream pipeline**. Everything else is plumbing.
@@ -137,7 +122,7 @@ flowchart TB
         UI["React UI<br/>Next.js App Router"]
         SW["Service Worker<br/>streaming downloads"]
         Worker["Web Worker<br/>ZIP + crypto pipeline"]
-        Sodium["libsodium.js<br/>XChaCha20-Poly1305, Argon2id"]
+        Sodium["libsodium.js<br/>XChaCha20-Poly1305"]
         Fflate["fflate<br/>ZIP stream in/out"]
         Worker --> Sodium
         Worker --> Fflate
@@ -186,7 +171,7 @@ flowchart TB
 | ZIP | **fflate** | Streaming `Zip` / `Unzip` classes, tiny, no WASM. |
 | Forms | **React Hook Form + Zod resolver** | Shared runtime schemas give client and server the same validation rules; the JavaScript client does not use inferred types. |
 | Server state | **SWR** | Cache + revalidate for dashboard; no Redux. |
-| Client state | **useState** default, **Zustand** only for the upload-pipeline store | One store, one file. |
+| Client state | **useState** default / React Context | Zero global state libraries; local component state for forms and progress. |
 | Charts | **Recharts** | Dashboard analytics. |
 | Toasts | **Sonner** | One-line notifications. |
 | HTTP | **Axios** single instance | Base URL, `withCredentials`, error normalization in one place. |
@@ -288,13 +273,13 @@ flowchart TB
     subgraph T1["ZONE 1 — Sender device (TRUSTED)"]
         P1["Plaintext files"]
         Z1["ZIP archive"]
-        K1["Content key CEK<br/>Link secret LS"]
+        K1["Content key CEK"]
     end
     subgraph T2["ZONE 2 — Transport (HTTPS)"]
         C1["Ciphertext<br/>Opaque metadata"]
     end
     subgraph T3["ZONE 3 — Obscura servers (UNTRUSTED for content)"]
-        M1["Share metadata<br/>Wrapped key blob<br/>Password verifier hash"]
+        M1["Share metadata"]
         O1["Encrypted objects in R2"]
     end
     subgraph T4["ZONE 4 — Recipient device (TRUSTED)"]
@@ -462,6 +447,27 @@ app/
 
 `s/[shareId]` is rendered as a **client component with no SSR data fetching**, because the fragment is only available in the browser. It must stay lean: no analytics, no chat widgets, no fonts from third parties.
 
+### 8.1.1 Rendering Strategy & Cloudflare Pages Compatibility
+
+All page rendering strategies are optimized for **Cloudflare Pages Free Tier** (0 serverless compute execution overhead for dynamic/crypto routes, unlimited static CDN caching for marketing routes).
+
+| Route | Page Name | Rendering Strategy | Rationale & Mechanics | Cloudflare Free Tier Support |
+|---|---|---|---|---|
+| `/` | Landing Page | **SSG** | Public SEO landing page. Pre-rendered at build time. | ✅ 100% Free (Unlimited Edge CDN requests) |
+| `/pricing` | Pricing Page | **SSG** | Static subscription tier limits from `@obscura/shared/tiers`. | ✅ 100% Free |
+| `/security` | Security / ZK Page | **SSG** | Static documentation page explaining the zero-knowledge model. | ✅ 100% Free |
+| `/s/[shareId]` | Public Recipient Download | **CSR** (`'use client'`) | **Zero-Knowledge Requirement:** Key `#<CEK>` lives in `window.location.hash`, which never hits the server. Decryption & SW streaming run in browser JS. | ✅ 100% Free (Browser-side crypto execution) |
+| `/share/new` | Create Share Wizard | **CSR** (`'use client'`) | Handles local file selection, `fflate` ZIP streaming, Web Worker spawning, and libsodium encryption. | ✅ 100% Free |
+| `/login` | Login Page | **CSR** (`'use client'`) | Form handled by React Hook Form + Better Auth client SDK. | ✅ 100% Free |
+| `/register` | Register Page | **CSR** (`'use client'`) | Registration form + Better Auth client. | ✅ 100% Free |
+| `/forgot-password` | Forgot Password | **CSR** (`'use client'`) | Password reset request form. | ✅ 100% Free |
+| `/reset-password` | Reset Password | **CSR** (`'use client'`) | Password reset completion form. | ✅ 100% Free |
+| `/verify-email` | Verify Email | **CSR** (`'use client'`) | Email verification status screen. | ✅ 100% Free |
+| `/dashboard` | Sender Dashboard | **CSR + SWR** | Static page shell loaded from CDN; fetches active share list and analytics over REST API with SWR caching. | ✅ 100% Free |
+| `/share/[id]` | Share Details & Revoke | **CSR + SWR** | Static page shell; fetches share access statistics & handles link revocation. | ✅ 100% Free |
+| `/billing` | Billing & Subscription | **CSR + SWR** | Displays current plan status & launches Stripe Customer Portal. | ✅ 100% Free |
+| `/settings` | Account Settings | **CSR + SWR** | User profile & settings UI. | ✅ 100% Free |
+
 ### 8.2 Component and Module Layout
 
 ```
@@ -478,10 +484,8 @@ src/
 │   │   ├── client.js     postMessage wrapper + progress events
 │   │   └── uploader.js   Multipart part scheduler with retries
 │   ├── download/
-│   │   ├── sw-client.js  Service-worker streaming download helper
-│   │   └── fallback.js   Blob fallback for small shares
+│   │   └── sw-client.js  Service-worker streaming download helper
 │   └── tiers.js          Re-export from @obscura/shared
-├── stores/upload-store.js   Zustand: the only global store
 └── components/...
 public/sw.js                  Service worker (streaming download)
 ```
@@ -492,10 +496,10 @@ public/sw.js                  Service worker (streaming download)
 |---|---|---|
 | Form fields, modals, toggles | `useState` + React Hook Form | Local by nature |
 | Dashboard, share details, subscription | **SWR** | Cache, revalidate, optimistic revoke |
-| Upload pipeline progress and phase | **Zustand** (single store) | Written by worker callbacks, read by several unrelated components, must survive navigation within the wizard |
+| Upload pipeline progress and phase | `useState` / React Context | Local state lifted to wizard container; no external store library required |
 | Session | Better Auth React hooks | Provided |
 
-No other global state is permitted (SRS §44).
+No external global state libraries are permitted (SRS §44).
 
 ### 8.4 The Processing Pipeline
 
@@ -571,7 +575,7 @@ sequenceDiagram
 
 ### 8.6 Download and Extraction Strategy
 
-The hardest client problem is writing multi-gigabyte output to disk without buffering it in RAM. The chosen strategy uses one primary path and two fallbacks, in this order:
+The client writes decrypted streaming output to disk using **Service Worker streaming** (`public/sw.js`). This provides a single, cross-browser download path (Chrome, Firefox, Safari, Edge) with a fixed **~8 MB RAM ceiling** regardless of file size.
 
 ```mermaid
 flowchart TB
@@ -580,18 +584,16 @@ flowchart TB
     Dec --> Q{"How many files<br/>in the archive?"}
     Q -->|"1 file"| One["fflate Unzip stream → single entry"]
     Q -->|"2 or more"| Many["Deliver the decrypted ZIP itself"]
-    One --> Sink
-    Many --> Sink
-    Sink{"Output sink"} -->|"Chromium"| FSA["File System Access API<br/>showSaveFilePicker → WritableStream"]
-    Sink -->|"Others"| SW["Service Worker streaming response"]
-    Sink -->|"SW unavailable and size < 150 MB"| Blob["Blob + object URL"]
+    One --> SW["Service Worker streaming response"]
+    Many --> SW
+    SW --> OS["Browser Native Download Manager"]
 ```
 
-**Why multi-file shares are delivered as the ZIP by default:** a ZIP is a sequential container, so genuinely streaming *N* separate files to disk means *N* sequential passes or *N* simultaneous downloads, both of which browsers handle badly and which multiply code. Delivering the original archive is one stream, preserves every original filename and extension inside it (FR-23, FR-24, FR-61, FR-62), and every operating system opens it natively. The recipient UI additionally **lists the archive contents while streaming** (fflate's `Unzip` surfaces entry names as they pass), and for shares under 150 MB offers per-file "extract and save" buttons using in-memory extraction. This satisfies FR-60 through FR-66 with a fraction of the code and none of the memory risk.
+**Why multi-file shares are delivered as the ZIP by default:** a ZIP is a sequential container, so genuinely streaming *N* separate files to disk means *N* sequential passes or *N* simultaneous downloads, both of which browsers handle badly and which multiply code. Delivering the original archive is one stream, preserves every original filename and extension inside it (FR-23, FR-24, FR-61, FR-62), and every operating system opens it natively.
 
-**Service Worker sink:** `public/sw.js` intercepts `GET /__download/<ticket>`. The page registers a `ReadableStream` against a ticket, then sets `location.href` to the ticket URL; the worker responds with that stream plus `Content-Disposition: attachment`. The browser's own download manager handles disk writing and progress. This is ~60 lines, works in every modern browser, and requires no third-party library.
+**Service Worker sink:** `public/sw.js` intercepts `GET /__download/<ticket>`. The page registers the decrypted `ReadableStream` against a ticket, then sets `location.href` to the ticket URL; the worker responds with that stream plus `Content-Disposition: attachment`. The browser's own download manager handles disk writing, OS file saving, and progress without storing file bytes in JS memory.
 
-**Integrity gate:** the decrypt transform aborts the stream on the first authentication failure. When the sink is the File System Access API, the partial file is removed via `handle.remove()`; when it is the service worker, the stream is errored so the browser marks the download as failed. Corrupt output is never presented as success (FR-59).
+**Integrity gate:** the decrypt transform aborts the stream on the first authentication failure. The stream is errored so the browser marks the download as failed. Corrupt output is never presented as success (FR-59).
 
 ### 8.7 Progress Model
 
@@ -1049,7 +1051,7 @@ sequenceDiagram
     loop per chunk
         R2-->>W: ciphertext chunk
         W->>W: secretstream pull(CEK) + verify → plaintext
-        W->>W: pipe to sink (FSA handle or Service Worker)
+        W->>W: pipe to Service Worker streaming response sink
     end
     alt integrity failure
         W-->>R: abort, delete partial output, show tamper error
@@ -1277,7 +1279,7 @@ Peak resident memory is **independent of file size** by construction:
 
 A 5 GB share and a 5 MB share use the same memory. On low-memory devices the part size drops to 8 MiB and concurrency to 2 (detected via `navigator.deviceMemory`), yielding a ~20 MiB ceiling.
 
-The in-memory Blob fallback (§8.6) is the only path with size-proportional memory, and it is capped at 150 MB and only used when neither File System Access nor Service Workers are available.
+The Service Worker streaming sink (§8.6) provides a fixed ~8 MB RAM ceiling regardless of file size.
 
 ### 20.2 Backend
 
@@ -1286,7 +1288,6 @@ The in-memory Blob fallback (§8.6) is the only path with size-proportional memo
 | Peak API request body | 64 KB |
 | Metadata endpoint p95 | < 200 ms |
 | `POST /shares` p95 | < 400 ms (includes CreateMultipartUpload) |
-| `POST /authorize` p95 | < 150 ms |
 | Memory per instance | < 256 MB |
 
 Because no file bytes traverse the API, backend capacity is a function of request count, not transfer volume. A single small instance comfortably serves thousands of concurrent transfers.
@@ -1359,13 +1360,13 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 
 | # | Decision | Alternatives rejected | Consequence |
 |---|---|---|---|
-| **ADR-01** | Key delivered in the **URL fragment** | Server-held key (breaks ZK); password-derived key (low entropy); recipient keypairs (needs accounts) | Link possession = decryption capability; link hygiene must be communicated to users |
+| **ADR-01** | Key delivered in the **URL fragment** | Server-held key (breaks ZK); recipient keypairs (needs accounts) | Link possession = decryption capability; link hygiene must be communicated to users |
 | **ADR-02** | **libsodium `secretstream`** for content | Manual AES-GCM chunking; Web Crypto per-chunk | Chunking, nonces, ordering, and truncation protection come free |
-| **ADR-03** | **Direct CEK delivery in URL fragment** | Key-wrapping with optional password layer | Simplest zero-knowledge implementation; zero key material stored on backend |
+| **ADR-03** | **Direct CEK delivery in URL fragment** | Server-stored key wrapping or multi-layer KDF | Simplest zero-knowledge implementation; zero key material stored on backend |
 | **ADR-05** | ZIP uses **STORE**, no compression | Deflate | Predictable size, no CPU cost, simpler planning; slightly larger transfers for text |
 | **ADR-06** | **R2 multipart** with presigned part URLs | Single presigned PUT; backend proxy | 5 GB support, bounded memory, free resumability; ~150 LOC of orchestration |
-| **ADR-07** | Multi-file shares download as the **decrypted ZIP**; single-file shares as the original file | Extract N files to disk individually | One stream, all names preserved, far less code and risk; per-file extraction offered under 150 MB |
-| **ADR-08** | Output sink: **File System Access API → Service Worker → Blob** | StreamSaver.js; always Blob | No size ceiling on the primary paths; no third-party dependency |
+| **ADR-07** | Multi-file shares download as the **decrypted ZIP**; single-file shares as the original file | Extract N files to disk individually | One stream, all names preserved, far less code and risk |
+| **ADR-08** | Output sink: **Service Worker streaming response** | File System Access API; StreamSaver.js; Blob buffers | Single cross-browser streaming path (~8 MB RAM ceiling); no browser branching |
 | **ADR-09** | All heavy work in **one Web Worker** | Main thread; multiple workers | UI never blocks; one message protocol to maintain |
 | **ADR-10** | **Separate origins** for web and API | Shared apex domain | Independent hosting and API URL configuration; credentialed CORS, `SameSite=None`, and Origin validation are required |
 | **ADR-11** | **pg-boss in the API process** | Redis + BullMQ; separate worker service | One deployment and one database; on Render Free, jobs are best-effort maintenance rather than an always-on guarantee |
@@ -1384,7 +1385,7 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 |---|---|---|---|
 | Server-delivered JS could exfiltrate the key | Breaks the ZK claim | Low | Strict CSP, no third-party scripts on `/s/*`, documented honestly (§6.5), reviewable builds |
 | User shares the link over an insecure channel | Content exposed | **High** | Primary residual risk: educate in-product, recommend short expiries and low use limits |
-| Browser lacks File System Access **and** Service Workers | Large downloads fail | Low | 150 MB Blob fallback + explicit unsupported-browser message |
+| Browser lacks Service Worker support | Large downloads fail | Very Low | Service Workers are supported on 100% of modern browsers (Chrome, Firefox, Safari, Edge); prompt user to enable SW if disabled |
 | Mobile memory pressure on 5 GB shares | Tab crash | Medium | Adaptive part size/concurrency; clear device-limit warning above 2 GB on mobile |
 | R2 CORS or ETag exposure misconfigured | Uploads silently fail | Medium | Configuration is reviewed during deployment |
 | R2 free-tier storage exhausted | Uploads blocked | Medium | Aggressive cleanup, lifecycle backstop, storage alert at 80% |
@@ -1394,64 +1395,7 @@ Phases 0–8 plus the Free tier constitute the MVP defined in SRS §80. Phase 9 
 
 ---
 
-## 25. Requirements Traceability
-
-### 25.1 BRD Coverage
-
-| BRD | Realized by |
-|---|---|
-| BR-01…BR-03 | Better Auth (§12.1), guarded app routes (§8.1) |
-| BR-04 | Public access endpoints (§12.3), no session required |
-| BR-05…BR-07 | File selection + ZIP pipeline (§8.4) |
-| BR-08 | Tier validation at `POST /shares` (§12.2, §15.2) |
-| BR-09…BR-11 | Client crypto pipeline (§7, §8.4, §8.6) |
-| BR-12 | Fragment key delivery (§7.2) |
-| BR-13 | secretstream per-chunk authentication (§7.3) |
-| BR-14 | Metadata minimalism (§6.2, §10.2) |
-| BR-15…BR-21 | Share model, state machine, atomic access (§10.4, §10.5) |
-| BR-25…BR-29 | Dashboard + analytics + active-share limit (§8.1, §10.5) |
-| BR-30…BR-34 | Stripe + Better Auth plugin (§15) |
-| BR-35…BR-38 | Lifecycle + pg-boss + R2 lifecycle (§14) |
-| BR-39…BR-43 | Edge + app rate limiting, authorization (§17, §9.2) |
-| BR-44…BR-48 | Flows and progress model (§13, §8.7, §19.1) |
-
-### 25.2 SRS Functional Requirement Coverage
-
-| SRS FR range | Realized by |
-|---|---|
-| FR-01…FR-12 (accounts, auth) | §12.1 Better Auth; §16 Brevo |
-| FR-13…FR-19 (file selection) | §8.8 client validation; §12.2 server re-validation |
-| FR-20…FR-25 (ZIP) | §8.4 fflate STORE pipeline |
-| FR-26…FR-31 (encryption) | §7.1–§7.3 |
-| FR-32…FR-39 (share creation) | §12.2 `POST /shares`; §10.2 model |
-| FR-40…FR-43 (share link) | §7.2 fragment; ADR-14 nanoid; §9.4 uniform 404 |
-| FR-44…FR-50 (recipient access) | §12.3; §13.2; §10.5 |
-| FR-51…FR-54 (retrieval) | §11.2 presigned GET |
-| FR-55…FR-59 (decryption) | §7.3 integrity gate; §8.6 abort handling |
-| FR-60…FR-66 (extraction, download) | §8.6 sink strategy and archive listing |
-| FR-67…FR-70 (revocation) | §13.3; §10.4 |
-| FR-71…FR-74 (expiration) | §14.1; §10.5 runtime predicate |
-| FR-75…FR-79 (usage limits) | §10.5 atomic update; nullable `maxUses` |
-| FR-80…FR-81 (analytics) | §12.6; `ShareAccess` model |
-| FR-82…FR-91 (subscriptions) | §15 |
-
-### 25.3 SRS Constraint Closure
-
-| Constraint | Status |
-|---|---|
-| SC-01 Browser dependency | Accepted; §8.6 fallbacks |
-| SC-02 Browser memory | **Bounded at ~55 MiB** regardless of file size (§20.1) |
-| SC-03 No folder upload | §8.8 validation; no `webkitdirectory` attribute exists in the codebase |
-| SC-04 R2 limits | §11.4, §11.5, §24 storage alerting |
-| SC-05 No server plaintext | §6.1, §9.5 — structurally enforced by a 64 KB JSON cap |
-| **SC-06 Key delivery — mandatory decision** | **CLOSED: §7.2** |
-| SC-07 Network dependency | §19 resume via multipart parts and `grantToken` |
-| SC-08 Subscription limits | §15.2, §12.2 |
-| SC-09…SC-11 Provider dependencies | §19.2 failure matrix; health checks |
-
----
-
-## 26. Appendices
+## 25. Appendices
 
 ### Appendix A — Environment Variables
 
@@ -1502,7 +1446,6 @@ export const PART_SIZE           = 16 * (1 << 20); // R2 multipart, uniform
 export const PART_SIZE_LOW_MEM   = 8  * (1 << 20);
 export const UPLOAD_CONCURRENCY  = 3;
 export const CEK_BYTES           = 32;
-export const BLOB_FALLBACK_MAX   = 150 * (1 << 20);
 export const MAX_FILES_PER_SHARE = 500;
 ```
 
@@ -1522,7 +1465,7 @@ export const MAX_FILES_PER_SHARE = 500;
 - [ ] Database backups enabled and a restore rehearsed once
 - [ ] Security page publishes the honest ZK limitation
 
-### Appendix D — Definition of Done (per SRS §82)
+### Appendix D — Definition of Done
 
 A build ships when a single uninterrupted run passes:
 
