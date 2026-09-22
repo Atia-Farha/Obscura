@@ -468,6 +468,28 @@ All page rendering strategies are optimized for **Cloudflare Pages Free Tier** (
 | `/billing` | Billing & Subscription | **CSR + SWR** | Displays current plan status & launches Stripe Customer Portal. |
 | `/settings` | Account Settings | **CSR + SWR** | User profile & settings UI. |
 
+### 8.1.2 Dashboard Share Display & Identification Specification
+
+Because the server strictly adheres to **Principle P6 (Metadata Minimalism)** and **ADR-13 (No filenames stored server-side)**, the database does not store plaintext filenames or extensions. The dashboard UI presents shares using metadata-driven identifiers and status indicators.
+
+| UI Element | Source / Value | Purpose |
+|---|---|---|
+| **Title / Display Identifier** | `Share #<short-id>` (e.g., `Share #aK7xQ2mB`) | Human-readable title using the truncated 8-character prefix of the NanoID for UI scannability. |
+| **Full Identifier** | `id` (e.g., `aK7xQ2mB9vL4pR1nTzYc8w`) | Full 22-character `nanoid(22)` (131 bits entropy) used for API queries, full share links, and clipboard actions. |
+| **File Summary** | `fileCount` (e.g., `"3 files"`) | Shows how many files are contained in the encrypted archive. |
+| **Size** | `objectSize` (e.g., `"12.4 MB"`) | Formatted size of the encrypted ciphertext payload stored in R2. |
+| **Status Tag** | `status` (`ACTIVE`, `EXPIRED`, `EXHAUSTED`, `REVOKED`, `UPLOADING`) | Real-time visual status badge. |
+| **Usage Counter** | `usedCount` / `maxUses` (e.g., `3 / 10` or `14 / ∞`) | Tracks download consumption progress. |
+| **Actions** | Copy Link, View Analytics, Revoke, Delete | Direct share management controls. |
+
+#### Why Truncate the Share ID for Display Titles?
+
+1. **UI Cleanliness & Scannability:** Full 22-character NanoIDs (`aK7xQ2mB9vL4pR1nTzYc8w`) create visual clutter in table layouts, card titles, and mobile screens. Displaying a truncated prefix (e.g., `Share #aK7xQ2mB`) keeps dashboard lists clean and readable.
+2. **Distinct Contexts (Display vs Security):**
+   * **Truncated Prefix (`#aK7xQ2mB`):** Used strictly as a visually friendly label/heading in the sender's private UI dashboard.
+   * **Full NanoID (`aK7xQ2mB9vL4pR1nTzYc8w`):** Retained under the hood for API calls, route navigation (`/share/aK7xQ2mB9vL4pR1nTzYc8w`), and generated public links. Full 131-bit entropy is required for public links to guarantee unguessable brute-force protection against unauthorized link enumeration.
+
+
 ### 8.2 Component and Module Layout
 
 ```
