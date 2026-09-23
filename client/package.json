@@ -18,9 +18,9 @@
 		"fflate": "^0.8.3",
 		"libsodium-wrappers-sumo": "^0.8.4",
 		"lucide-react": "^1.47.0",
-		"next": "16.3.5",
-		"react": "19.2.8",
-		"react-dom": "19.2.8",
+		"next": "^16.3.5",
+		"react": "^19.3.0",
+		"react-dom": "^19.3.0",
 		"react-hook-form": "^7.88.0",
 		"recharts": "^3.10.1",
 		"shadcn": "^4.21.0",
@@ -30,14 +30,10 @@
 	},
 	"devDependencies": {
 		"@tailwindcss/postcss": "^4.3.3",
-		"@types/node": "^20",
-		"@types/react": "^19",
-		"@types/react-dom": "^19",
 		"eslint": "^9.39.5",
 		"eslint-config-next": "16.3.5",
 		"prettier": "^3.9.6",
-		"tailwindcss": "^4.3.3",
-		"typescript": "^5"
+		"tailwindcss": "^4.3.3"
 	},
 	"packageManager": "pnpm@12.4.2"
 }
