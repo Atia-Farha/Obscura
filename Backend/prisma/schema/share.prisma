@@ -1,0 +1,21 @@
+model Share {
+    id          String        @id // 22-char nanoid
+    userId      String
+    user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+    objectKey   String // objects/{id}
+    uploadId    String? // Multipart upload ID
+    status      ShareStatus   @default(DRAFT)
+    objectSize  BigInt // Ciphertext size in bytes
+    fileCount   Int // Number of files inside ZIP
+    maxUses     Int? 
+    usedCount   Int           @default(0)
+    expiresAt   DateTime
+    createdAt   DateTime      @default(now())
+    activatedAt DateTime?
+    revokedAt   DateTime?
+    cleanedAt   DateTime?
+    accessLogs  ShareAccess[]
+
+    @@index([userId, status, createdAt(sort: Desc)], name: "idx_share_owner_status")
+    @@index([expiresAt], name: "idx_share_expiry_sweep")
+}

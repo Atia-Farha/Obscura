@@ -1,0 +1,9 @@
+model ShareAccess {
+    id        String        @id @default(uuid())
+    shareId   String
+    share     Share         @relation(fields: [shareId], references: [id], onDelete: Cascade)
+    outcome   AccessOutcome
+    createdAt DateTime      @default(now())
+
+    @@index([shareId, createdAt(sort: Desc)], name: "idx_access_share_time")
+}
