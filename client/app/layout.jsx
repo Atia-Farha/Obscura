@@ -1,34 +1,26 @@
-import {
-  Bricolage_Grotesque,
-  Instrument_Sans,
-} from "next/font/google";
-import "./globals.css";
+import { Bricolage_Grotesque, Instrument_Sans } from 'next/font/google';
+import './globals.css';
 
 const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
+	variable: '--font-bricolage',
+	subsets: ['latin'],
 });
 
 const instrument = Instrument_Sans({
-  variable: "--font-instrument",
-  subsets: ["latin"],
-  weight: "400",
+	variable: '--font-instrument',
+	subsets: ['latin'],
+	weight: '400',
 });
 
 export const metadata = {
-  title: 'Obscura',
-  description: 'Zero-Knowledge-Oriented Encrypted File Sharing via Secure Temporary Links',
+	title: 'Obscura',
+	description: 'Zero-Knowledge-Oriented Encrypted File Sharing via Secure Temporary Links',
 };
 
 export default function RootLayout({ children }) {
-  return (
-    <html
-      lang="en"
-      className={`${bricolage.variable} ${instrument.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        {children}
-      </body>
-    </html>
-  );
+	return (
+		<html lang="en" className={`${bricolage.variable} ${instrument.variable} h-full antialiased`}>
+			<body className="min-h-full flex flex-col">{children}</body>
+		</html>
+	);
 }
