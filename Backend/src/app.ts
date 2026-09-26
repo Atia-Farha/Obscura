@@ -8,6 +8,10 @@ import express, {
 import helmet from "helmet";
 import httpStatus from "http-status";
 import config from "./config";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./lib/auth";
+import { setupSwagger } from "./lib/swagger";
+
 
 
 const app: Application = express();
@@ -23,7 +27,13 @@ app.use(
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+
+setupSwagger(app as any);
+
 app.use(cookieParser());
+
+app.all("/api/auth/*", toNodeHandler(auth));
+
 
 
 
