@@ -12,6 +12,7 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth";
 import { setupSwagger } from "./lib/swagger";
 import { shareRouter } from "./modules/shares/shares.route";
+import { userRouter } from "./modules/user/user.route";
 
 
 
@@ -34,6 +35,9 @@ setupSwagger(app as any);
 app.use(cookieParser());
 
 app.all("/api/auth/*", toNodeHandler(auth));
+
+app.use("/api/v1/user", userRouter);
+
 
 app.use("/api/v1/shares", shareRouter);
 
