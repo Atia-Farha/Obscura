@@ -34,6 +34,7 @@
     sans-serif;
 }
 
+
 html {
   color-scheme: dark;
   scroll-padding-top: env(safe-area-inset-top, 0px);
