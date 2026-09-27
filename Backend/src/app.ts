@@ -13,6 +13,7 @@ import { auth } from "./lib/auth";
 import { setupSwagger } from "./lib/swagger";
 import { shareRouter } from "./modules/shares/shares.route";
 import { userRouter } from "./modules/user/user.route";
+import { accessRouter } from "./modules/access/access.route";
 
 
 
@@ -40,6 +41,9 @@ app.use("/api/v1/user", userRouter);
 
 
 app.use("/api/v1/shares", shareRouter);
+
+app.use("/api/v1/public", accessRouter);
+
 
 
 
