@@ -3,23 +3,23 @@ import path from "path";
 
 dotenv.config({ path: path.join(process.cwd(), ".env") });
 
-export default {
-  node_env: process.env.NODE_ENV,
-  port: process.env.PORT,
-  database_url: process.env.DATABASE_URL,
-  bak_url: process.env.APP_URL,
-  frontend_url: process.env.FRONTEND_URL,
-  bcrypt_salt_rounds: process.env.BCRYPT_SALT_ROUNDS,
-  jwt_access_secret: process.env.JWT_ACCESS_SECRET!,
-  jwt_refresh_secret: process.env.JWT_REFRESH_SECRET!,
-  jwt_access_expires_in: process.env.JWT_ACCESS_EXPIRES_IN!,
-  jwt_refresh_expires_in: process.env.JWT_REFRESH_EXPIRES_IN!,
+export const config = {
+  // Server & Environment
+  node_env: process.env.NODE_ENV || "development",
+  port: process.env.PORT || 4000,
+  database_url: process.env.DATABASE_URL!,
+  app_url: process.env.APP_URL || "http://localhost:3000",
 
-  admin_name: process.env.ADMIN_NAME!,
-  admin_email: process.env.ADMIN_EMAIL!,
-  admin_password: process.env.ADMIN_PASSWORD!,
+  bcrypt_salt_rounds: Number(process.env.BCRYPT_SALT_ROUNDS) || 12,
 
-  staff_name: process.env.STAFF_NAME!,
-  staff_email: process.env.STAFF_EMAIL!,
-  staff_password: process.env.STAFF_PASSWORD!,
+  // Stripe Billing & Subscription
+  stripe_secret_key: process.env.STRIPE_SECRET_KEY!,
+  stripe_product_key: process.env.STRIPE_PRO_PRICE_ID!,
+  stripe_webhook_secret: process.env.STRIPE_WEBHOOK_SECRET!,
+
+  // Cloudflare R2 Storage
+  r2_account_id: process.env.R2_ACCOUNT_ID!,
+  r2_access_key_id: process.env.R2_ACCESS_KEY_ID!,
+  r2_secret_access_key: process.env.R2_SECRET_ACCESS_KEY!,
+  r2_bucket: process.env.R2_BUCKET!,
 };

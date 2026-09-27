@@ -7,13 +7,13 @@ import express, {
 } from "express";
 import helmet from "helmet";
 import httpStatus from "http-status";
-import config from "./config";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth";
 import { setupSwagger } from "./lib/swagger";
 import { shareRouter } from "./modules/shares/shares.route";
 import { userRouter } from "./modules/user/user.route";
 import { accessRouter } from "./modules/access/access.route";
+import { config } from "./config";
 
 
 
@@ -23,7 +23,7 @@ app.use(helmet());
 
 app.use(
 	cors({
-		origin: config.frontend_url || true,
+		origin: config.app_url || true,
 		credentials: true,
 	}),
 );
