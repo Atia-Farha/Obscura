@@ -25,13 +25,17 @@ export const auth = (...requiredRoles: string[]) => {
     });
 
     if (!session || !session.user) {
-      throw new Error("You are not logged in. Please log in to access this resource.");
+      const error: any = new Error("You are not logged in. Please log in to access this resource.");
+      error.statusCode = 401;
+      throw error;
     }
 
     const user = session.user as any;
 
     if (requiredRoles.length && !requiredRoles.includes(user.role || "USER")) {
-      throw new Error("Forbidden. You don't have permission to access this resource.");
+      const error: any = new Error("Forbidden. You don't have permission to access this resource.");
+      error.statusCode = 403;
+      throw error;
     }
 
     // ৩. req.user এ আইডি ও ইমেইল যুক্ত করা

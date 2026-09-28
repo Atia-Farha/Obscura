@@ -49,6 +49,9 @@ app.use("/api/v1/public", accessRouter);
 
 
 
+import { globalErrorHandler } from "./middleware/globalErrorHandler";
+import { notFound } from "./middleware/notFound";
+
 app.get("/", async (req: Request, res: Response) => {
 	res.status(httpStatus.OK).json({
 		success: true,
@@ -57,7 +60,7 @@ app.get("/", async (req: Request, res: Response) => {
 });
 
 // 6. Error Handling Middlewares
-// app.use(globalErrorHandler);
-// app.use(notFound);
+app.use(globalErrorHandler);
+app.use(notFound);
 
 export default app;
