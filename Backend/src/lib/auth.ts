@@ -4,6 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "../lib/prisma";
 
 export const auth = betterAuth({
+  baseURL: process.env.APP_URL || "http://localhost:4000",
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
