@@ -11,8 +11,6 @@
 	--color-tertiary: var(--tertiary);
 	--color-quaternary: var(--quaternary);
 	--color-background: var(--background);
-	--font-manrope-custom: 'Manrope', sans-serif;
-	--font-space-grotesk-custom: 'Space Grotesk', sans-serif;
 }
 
 @theme {
@@ -21,15 +19,12 @@
 	--color-tertiary: var(--color-tertiary);
 	--color-background: var(--color-background);
 	--color-quaternary: var(--color-quaternary);
-	--font-manrope: var(--font-manrope);
-	--font-space-grotesk: var(--font-space-grotesk);
 }
 
 @theme inline {
 	--font-bricolage: var(--font-bricolage), 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
 	--font-sans: var(--font-instrument), 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
-
 
 html {
 	color-scheme: dark;

@@ -23,7 +23,7 @@ const SignUp = () => {
 	return (
 		<section className="bg-background">
 			<Container>
-				<div className="bg-background/50 backdrop-blur-3xl shadow-2xl">
+				<div className="bg-background/50 ">
 					<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
 						{/* ================= LEFT SIDE ================= */}
 

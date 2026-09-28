@@ -206,55 +206,11 @@ export default function CobeSection() {
 	return (
 		<section className="relative w-full overflow-hidden">
 			{/* Top subtle line */}
-			<div className="absolute left-0 right-0 top-0 h-px bg-primary/10" />
+			<div className="absolute left-0 right-0 top-0 h-px " />
 
 			<div className="relative w-full overflow-hidden">
 				{/* Heading */}
 				<div className="mx-auto mt-3 w-full px-4 text-center">
-					<div
-						className="
-              mb-1
-              inline-flex
-              items-center
-              gap-2
-              rounded-full
-              border
-              border-white/10
-              bg-white/[0.04]
-              px-1
-              py-1
-              text-xs
-              text-primary/60
-              backdrop-blur
-            ">
-						<span className="relative flex h-2 w-2">
-							<span
-								className="
-                  absolute
-                  inline-flex
-                  h-full
-                  w-full
-                  animate-ping
-                  rounded-full
-                  bg-blue-400
-                  opacity-75
-                "
-							/>
-
-							<span
-								className="
-                  relative
-                  inline-flex
-                  h-2
-                  w-2
-                  rounded-full
-                  bg-blue-400
-                "
-							/>
-						</span>
-						Secure global file sharing
-					</div>
-
 					<h2
 						className="
               text-[14px]
@@ -405,21 +361,6 @@ export default function CobeSection() {
 							</div>
 						</div>
 					</div>
-				</div>
-
-				{/* Bottom text */}
-				<div className="border-t border-primary/10">
-					<p
-						className="
-              mt-2
-              text-center
-              text-[10px]
-              text-primary/30
-              md:text-[12px]
-              lg:text-[14px]
-            ">
-						Drag the globe to explore
-					</p>
 				</div>
 			</div>
 		</section>
