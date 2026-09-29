@@ -1,3 +1,4 @@
+// File dropzone component
 'use client';
 
 import { useId, useRef, useState } from 'react';
@@ -83,7 +84,6 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 
 	return (
 		<div className="space-y-4">
-			{/* Drop zone */}
 			<div
 				role="button"
 				tabIndex={0}
@@ -98,58 +98,13 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 				onDragEnter={handleDragOver}
 				onDragLeave={handleDragLeave}
 				onDrop={handleDrop}
-				className={`
-          group
-          relative
-          cursor-pointer
-          overflow-hidden
-          rounded-xl
-          border-2
-          border-dashed
-          px-6
-          py-12
-          text-center
-          transition-all
-          duration-200
-          ${dragActive ? 'border-tertiary bg-tertiary/8 shadow-[0_0_0_4px_rgba(242,174,112,0.08)]' : 'border-quaternary/80 bg-quaternary/15 hover:border-tertiary/50 hover:bg-quaternary/25'}
-        `}>
+				className={`group relative cursor-pointer overflow-hidden rounded-xl border-2 border-dashed px-6 py-12 text-center transition-all duration-200 ${dragActive ? 'border-tertiary bg-tertiary/8 shadow-[0_0_0_4px_rgba(242,174,112,0.08)]' : 'border-quaternary/80 bg-quaternary/15 hover:border-tertiary/50 hover:bg-quaternary/25'}`}>
 				<input ref={inputRef} id={inputId} type="file" multiple className="sr-only" onChange={handleInputChange} />
 
-				{/* Soft radial accent behind icon */}
-				<div
-					aria-hidden="true"
-					className={`
-            pointer-events-none
-            absolute
-            left-1/2
-            top-8
-            h-32
-            w-32
-            -translate-x-1/2
-            rounded-full
-            bg-tertiary/15
-            blur-2xl
-            transition-opacity
-            duration-300
-            ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}
-          `}
-				/>
+				<div aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-8 h-32 w-32 -translate-x-1/2 rounded-full bg-tertiary/15 blur-2xl transition-opacity duration-300 ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}`} />
 
 				<div className="relative flex flex-col items-center gap-4">
-					<div
-						className={`
-              relative
-              flex
-              h-14
-              w-14
-              items-center
-              justify-center
-              rounded-2xl
-              border
-              transition-all
-              duration-200
-              ${dragActive ? 'border-tertiary/60 bg-tertiary/15 text-tertiary shadow-[0_0_24px_rgba(242,174,112,0.25)]' : 'border-quaternary bg-quaternary/40 text-secondary group-hover:border-tertiary/40 group-hover:text-tertiary'}
-            `}>
+					<div className={`relative flex h-14 w-14 items-center justify-center rounded-2xl border transition-all duration-200 ${dragActive ? 'border-tertiary/60 bg-tertiary/15 text-tertiary shadow-[0_0_24px_rgba(242,174,112,0.25)]' : 'border-quaternary bg-quaternary/40 text-secondary group-hover:border-tertiary/40 group-hover:text-tertiary'}`}>
 						<UploadCloud size={22} strokeWidth={1.5} />
 					</div>
 
@@ -160,39 +115,11 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 				</div>
 			</div>
 
-			{/* File list */}
 			{files.length > 0 && (
 				<ul className="overflow-hidden rounded-xl border border-quaternary/80 bg-quaternary/15">
 					{files.map((entry, idx) => (
-						<li
-							key={entry.id}
-							className={`
-                group/item
-                flex
-                items-center
-                gap-3
-                px-3.5
-                py-2.5
-                transition-colors
-                hover:bg-quaternary/30
-                ${idx !== files.length - 1 ? 'border-b border-quaternary/60' : ''}
-              `}>
-							<div
-								className="
-                  flex
-                  h-9
-                  w-9
-                  shrink-0
-                  items-center
-                  justify-center
-                  rounded-lg
-                  border
-                  border-quaternary
-                  bg-quaternary/30
-                  text-secondary
-                  transition-colors
-                  group-hover/item:text-primary
-                ">
+						<li key={entry.id} className={`group/item flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-quaternary/30 ${idx !== files.length - 1 ? 'border-b border-quaternary/60' : ''}`}>
+							<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors group-hover/item:text-primary">
 								<FileText size={15} strokeWidth={1.5} />
 							</div>
 
@@ -201,25 +128,7 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 								<p className="mt-0.5 text-[10.5px] text-secondary sm:text-[11px]">{formatBytes(entry.size)}</p>
 							</div>
 
-							<button
-								type="button"
-								onClick={() => onRemove?.(entry.id)}
-								className="
-                  flex
-                  h-7
-                  w-7
-                  shrink-0
-                  items-center
-                  justify-center
-                  rounded-md
-                  text-secondary
-                  opacity-60
-                  transition-all
-                  hover:bg-quaternary/60
-                  hover:text-primary
-                  hover:opacity-100
-                "
-								aria-label={`Remove ${entry.name}`}>
+							<button type="button" onClick={() => onRemove?.(entry.id)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary opacity-60 transition-all hover:bg-quaternary/60 hover:text-primary hover:opacity-100" aria-label={`Remove ${entry.name}`}>
 								<X size={14} strokeWidth={1.75} />
 							</button>
 						</li>
@@ -227,7 +136,6 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 				</ul>
 			)}
 
-			{/* Total size footer */}
 			<div className="space-y-2">
 				<div className="flex items-center justify-between text-[11px] sm:text-xs">
 					<span className="text-secondary">

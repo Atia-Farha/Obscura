@@ -1,3 +1,4 @@
+// Shared links page
 export const metadata = {
 	title: 'Shared · Obscura',
 };

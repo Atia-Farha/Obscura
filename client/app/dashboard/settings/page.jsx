@@ -1,3 +1,4 @@
+// Settings page
 export const metadata = {
 	title: 'Settings · Obscura',
 };

@@ -1,3 +1,4 @@
+// Root layout
 import { Bricolage_Grotesque, Instrument_Sans } from 'next/font/google';
 import './globals.css';
 
