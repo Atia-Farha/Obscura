@@ -6,216 +6,307 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { GuestGuard } from '../../components/auth/GuestGuard';
-import Container from '../../components/layouts/Container';
+import CobeGlobe from '../../components/layouts/CobeGlobe';
 import { authClient, signIn } from '../../lib/auth-client';
 
-const SignIn = () => {
-	const router = useRouter();
-	const [showPassword, setShowPassword] = useState(false);
-	const [showForgotModal, setShowForgotModal] = useState(false);
+const inputClass =
+'h-10 w-full rounded-lg border border-quaternary/80 bg-[#1a182a] px-3.5 text-[13px] text-primary outline-none placeholder:text-secondary/40 transition focus:border-secondary/60 focus:ring-2 focus:ring-secondary/20';
 
-	// password management
-	const [email, setEmail] = useState('');
-	const [password, setPassword] = useState('');
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [formError, setFormError] = useState('');
+const labelClass =
+'mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px]';
 
-	// forgot-password modal state
-	const [forgotEmail, setForgotEmail] = useState('');
-	const [forgotSubmitting, setForgotSubmitting] = useState(false);
-	const [forgotSent, setForgotSent] = useState(false);
+export default function SignIn() {
+const router = useRouter();
 
-	const hasMinLength = password.length >= 8;
-	const hasNumber = /\d/.test(password);
-	const hasUpperLower = /[a-z]/.test(password) && /[A-Z]/.test(password);
 
-	const isPasswordValid = hasMinLength && hasNumber && hasUpperLower;
+const [showPassword, setShowPassword] = useState(false);
+const [showForgotModal, setShowForgotModal] = useState(false);
 
-	async function handleSubmit(e) {
-		e.preventDefault();
-		setFormError('');
-		setIsSubmitting(true);
+const [email, setEmail] = useState('');
+const [password, setPassword] = useState('');
+const [isSubmitting, setIsSubmitting] = useState(false);
+const [formError, setFormError] = useState('');
 
-		const { error } = await signIn.email({ email, password });
+const [forgotEmail, setForgotEmail] = useState('');
+const [forgotSubmitting, setForgotSubmitting] = useState(false);
+const [forgotSent, setForgotSent] = useState(false);
 
-		setIsSubmitting(false);
+async function handleSubmit(e) {
+	e.preventDefault();
 
-		if (error) {
-			setFormError(error.message ?? 'Incorrect email or password.');
-			return;
-		}
+	setFormError('');
+	setIsSubmitting(true);
 
-		const redirectTo = new URLSearchParams(window.location.search).get('redirectTo') || '/dashboard';
-		router.push(redirectTo);
+	const { error } = await signIn.email({
+		email,
+		password,
+	});
+
+	setIsSubmitting(false);
+
+	if (error) {
+		setFormError(error.message ?? 'Incorrect email or password.');
+		return;
 	}
 
-	async function handleForgotSubmit() {
-		if (!forgotEmail) return;
-		setForgotSubmitting(true);
+	const redirectTo =
+		new URLSearchParams(window.location.search).get('redirectTo') ||
+		'/dashboard';
 
-		const { error } = await authClient.forgetPassword({
-			email: forgotEmail,
-			redirectTo: '/reset-password',
-		});
+	router.push(redirectTo);
+}
 
-		setForgotSubmitting(false);
+async function handleForgotSubmit() {
+	if (!forgotEmail) return;
 
-		if (error && error.status === undefined) {
-			toast.error('Something went wrong. Try again.');
-			return;
-		}
+	setForgotSubmitting(true);
 
-		setForgotSent(true);
+	const { error } = await authClient.forgetPassword({
+		email: forgotEmail,
+		redirectTo: '/reset-password',
+	});
+
+	setForgotSubmitting(false);
+
+	if (error && error.status === undefined) {
+		toast.error('Something went wrong. Try again.');
+		return;
 	}
 
-	return (
-		<GuestGuard>
-			<section className="bg-[#0f0e17]">
-				<Container>
-					<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
-						{/* ================= LEFT SIDE ================= */}
+	setForgotSent(true);
+}
 
-						<div className="relative hidden border-r border-[#302e40] bg-background px-6 py-6 sm:px-8 sm:py-8 lg:flex lg:min-h-screen lg:flex-col">
-							{/* Logo */}
-							<div className="flex items-center gap-2">
-								<div className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-tertiary">
-									<div className="h-1.5 w-1.5 rounded-full bg-tertiary" />
-								</div>
+return (
+	<GuestGuard>
+		<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
+			{/* LEFT: branding + globe */}
+			<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
+				<Logo />
 
-								<span className="font-bricolage text-[15px] font-semibold text-primary">OBSCURA</span>
-							</div>
+				<div className="flex flex-1 items-center justify-center">
+					<CobeGlobe />
+				</div>
+			</div>
 
-							{/* Left Content */}
-							<div className="mt-12 sm:mt-16 lg:mt-20">
-								<h1 className="max-w-[390px] text-[32px] font-bricolage font-bold leading-[1.05] tracking-[-1.5px] text-primary sm:text-[36px] lg:text-[42px]">Welcome back. Let&apos;s continue where you left off.</h1>
+			{/* RIGHT: sign-in form */}
+			<div className="flex min-h-screen flex-col bg-background">
+				{/* Mobile logo */}
+				<div className="flex items-center px-5 pt-6 lg:hidden">
+					<Logo />
+				</div>
 
-								{/* Dot Grid */}
-								<div className="mt-5 grid w-[220px] grid-cols-10 gap-[6px] sm:mt-6 sm:w-[240px] sm:gap-[7px] lg:mt-8 lg:w-[260px] lg:gap-[8px]">
-									{Array.from({ length: 60 }).map((_, index) => (
-										<div key={index} className={`h-[15px] w-[15px] rounded-full transition-colors duration-200 sm:h-[16px] sm:w-[16px] lg:h-[18px] lg:w-[18px] ${index < Math.ceil((Math.min(password.length, 8) / 8) * 60) ? 'bg-tertiary' : 'bg-quaternary'}`} />
-									))}
-								</div>
+				<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
+					<div className="w-full max-w-[400px]">
+						<div className="mb-7">
+							<h1 className="text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">
+								Welcome back
+							</h1>
 
-								<p className="mt-2 text-[13px] text-secondary font-bricolage sm:text-[14px] lg:mt-3 lg:text-[16px]">Welcome to OBSCURA.</p>
-							</div>
+							<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">
+								Sign in to your account to continue.
+							</p>
 						</div>
 
-						{/* ================= RIGHT SIDE ================= */}
+						<form
+							className="space-y-4"
+							onSubmit={handleSubmit}
+							noValidate
+						>
+							{/* Email */}
+							<div>
+								<label htmlFor="email" className={labelClass}>
+									Email
+								</label>
 
-						<div className="flex min-h-screen items-center justify-center bg-background px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10 lg:py-6">
-							<div className="w-full max-w-[500px] px-2 sm:px-4 md:px-6">
-								{/* Heading */}
-								<div className="mb-5 sm:mb-6">
-									<h2 className="text-[25px] font-bold tracking-[-0.8px] text-primary sm:text-[28px] lg:text-[32px]">Welcome back</h2>
+								<input
+									id="email"
+									type="email"
+									required
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+									placeholder="name@example.com"
+									autoComplete="email"
+									className={inputClass}
+								/>
+							</div>
 
-									<p className="mt-1 text-[12px] text-secondary sm:text-[14px] lg:text-[16px]">Sign in to your account to continue.</p>
-								</div>
+							{/* Password */}
+							<div>
+								<div className="mb-1.5 flex items-center justify-between">
+									<label
+										htmlFor="password"
+										className={labelClass.replace('mb-1.5 ', '')}
+									>
+										Password
+									</label>
 
-								<form className="space-y-4" onSubmit={handleSubmit} noValidate>
-									{/* ================= EMAIL ================= */}
-
-									<div>
-										<label htmlFor="email" className="mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px] lg:mb-2 lg:text-[14px]">
-											Email
-										</label>
-
-										<input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="h-[37px] w-full rounded-md border border-[#343145] bg-[#211f30] px-3 text-[12px] text-primary outline-none placeholder:text-[#67637d] transition focus:border-[#817a9e] focus:ring-1 focus:ring-[#817a9e] sm:text-[13px] lg:text-[14px]" />
-									</div>
-
-									{/* ================= PASSWORD ================= */}
-
-									<div>
-										<div className="mb-1.5 flex items-center justify-between lg:mb-2">
-											<label htmlFor="password" className="text-[12px] font-semibold text-primary sm:text-[13px] lg:text-[14px]">
-												Password
-											</label>
-
-											<button type="button" onClick={() => setShowForgotModal(true)} className="text-[10px] text-secondary underline underline-offset-2 transition hover:text-primary sm:text-[12px] lg:text-[14px]">
-												Forgot Password?
-											</button>
-										</div>
-
-										<div className="relative">
-											<input id="password" value={password} onChange={(e) => setPassword(e.target.value)} required type={showPassword ? 'text' : 'password'} placeholder="Enter your password" className="h-[37px] w-full rounded-md border border-[#343145] bg-[#211f30] px-3 pr-10 text-[12px] text-primary outline-none placeholder:text-[#67637d] focus:border-[#817a9e] focus:ring-1 focus:ring-[#817a9e] sm:text-[13px] lg:text-[14px]" />
-
-											<button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#858198]">
-												{showPassword ? <EyeOff size={16} /> : <Eye size={15} />}
-											</button>
-										</div>
-									</div>
-
-									{formError && <p className="text-[12px] text-red-400">{formError}</p>}
-
-									{/* ================= SIGN IN ================= */}
-
-									<button type="submit" disabled={isSubmitting} className="h-[38px] w-full rounded-md bg-tertiary text-[12px] font-medium text-black transition hover:bg-[#f5b77d] active:scale-[0.99] disabled:opacity-50 sm:text-[13px] lg:text-[14px]">
-										{isSubmitting ? 'Signing in…' : 'Sign in'}
+									<button
+										type="button"
+										onClick={() => setShowForgotModal(true)}
+										className="text-[11px] text-secondary underline underline-offset-2 transition hover:text-primary sm:text-[12px]"
+									>
+										Forgot password?
 									</button>
+								</div>
 
-									{/* ================= CREATE ACCOUNT ================= */}
+								<div className="relative">
+									<input
+										id="password"
+										type={showPassword ? 'text' : 'password'}
+										required
+										value={password}
+										onChange={(e) =>
+											setPassword(e.target.value)
+										}
+										placeholder="Enter your password"
+										autoComplete="current-password"
+										className={`${inputClass} pr-10`}
+									/>
 
-									<p className="text-center text-[11px] text-secondary sm:text-[12px] lg:text-[14px]">
-										Don&apos;t have an account?{' '}
-										<Link href="/signup" className="text-primary underline underline-offset-2">
-											Create account
-										</Link>
-									</p>
-								</form>
+									<button
+										type="button"
+										onClick={() =>
+											setShowPassword((v) => !v)
+										}
+										aria-label={
+											showPassword
+												? 'Hide password'
+												: 'Show password'
+										}
+										className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary transition hover:text-primary"
+									>
+										{showPassword ? (
+											<EyeOff size={16} />
+										) : (
+											<Eye size={16} />
+										)}
+									</button>
+								</div>
 							</div>
-						</div>
-					</div>
-				</Container>
 
-				{/* ================= FORGOT PASSWORD MODAL ================= */}
+							{formError && (
+								<p className="text-[12px] text-red-400">
+									{formError}
+								</p>
+							)}
 
-				{showForgotModal && (
-					<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
-						<div className="relative w-full max-w-[420px] rounded-lg border border-[#343145] bg-background p-5 sm:p-6">
-							{/* Close Button */}
+							{/* Submit */}
 							<button
-								type="button"
-								onClick={() => {
-									setShowForgotModal(false);
-									setForgotSent(false);
-									setForgotEmail('');
-								}}
-								className="absolute right-4 top-4 text-secondary transition hover:text-primary"
+								type="submit"
+								disabled={isSubmitting}
+								className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background transition hover:bg-tertiary/85 active:scale-[0.99] disabled:opacity-50"
 							>
-								<X size={18} />
+								{isSubmitting ? 'Signing in…' : 'Sign in'}
 							</button>
 
-							{/* Modal Heading */}
-							<div className="mb-5 pr-6">
-								<h3 className="text-[20px] font-bold text-primary sm:text-[22px]">Forgot Password?</h3>
+							{/* Create account */}
+							<p className="pt-1 text-center text-[12px] text-secondary">
+								Don&apos;t have an account?{' '}
+								<Link
+									href="/signup"
+									className="font-medium text-primary underline underline-offset-2"
+								>
+									Create account
+								</Link>
+							</p>
+						</form>
+					</div>
+				</div>
+			</div>
+		</div>
 
-								<p className="mt-1 text-[11px] text-secondary sm:text-[12px]">Enter your email and we&apos;ll send you a verification code.</p>
+		{/* Forgot password modal */}
+		{showForgotModal && (
+			<div
+				className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+				onClick={(e) => {
+					if (e.target === e.currentTarget) {
+						setShowForgotModal(false);
+					}
+				}}
+			>
+				<div className="relative w-full max-w-[400px] rounded-2xl border border-quaternary/80 bg-background p-6 shadow-xl">
+					<button
+						type="button"
+						onClick={() => {
+							setShowForgotModal(false);
+							setForgotSent(false);
+							setForgotEmail('');
+						}}
+						aria-label="Close"
+						className="absolute right-4 top-4 text-secondary transition hover:text-primary"
+					>
+						<X size={17} />
+					</button>
+
+					<div className="mb-5 pr-6">
+						<h2 className="text-[20px] font-bold text-primary sm:text-[22px]">
+							Forgot password?
+						</h2>
+
+						<p className="mt-1 text-[12px] text-secondary sm:text-[13px]">
+							Enter your email and we&apos;ll send you a reset link.
+						</p>
+					</div>
+
+					{forgotSent ? (
+						<p className="text-[12px] text-secondary sm:text-[13px]">
+							If an account exists for that email, a reset link is on
+							its way.
+						</p>
+					) : (
+						<>
+							<div>
+								<label
+									htmlFor="forgotEmail"
+									className={labelClass}
+								>
+									Email
+								</label>
+
+								<input
+									id="forgotEmail"
+									type="email"
+									required
+									value={forgotEmail}
+									onChange={(e) =>
+										setForgotEmail(e.target.value)
+									}
+									placeholder="name@example.com"
+									autoComplete="email"
+									className={inputClass}
+								/>
 							</div>
 
-							{forgotSent ? (
-								<p className="text-[12px] text-secondary sm:text-[13px]">If an account exists for that email, a reset link is on its way.</p>
-							) : (
-								<>
-									{/* Email */}
-									<div>
-										<label htmlFor="forgotEmail" className="mb-2 block text-[12px] font-semibold text-primary sm:text-[13px]">
-											Email
-										</label>
+							<button
+								type="button"
+								onClick={handleForgotSubmit}
+								disabled={forgotSubmitting}
+								className="mt-4 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background transition hover:bg-tertiary/85 active:scale-[0.99] disabled:opacity-50"
+							>
+								{forgotSubmitting
+									? 'Sending…'
+									: 'Send reset link'}
+							</button>
+						</>
+					)}
+				</div>
+			</div>
+		)}
+	</GuestGuard>
+);
 
-										<input id="forgotEmail" type="email" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} placeholder="name@example.com" className="h-[38px] w-full rounded-md border border-[#343145] bg-[#211f30] px-3 text-[12px] text-primary outline-none placeholder:text-[#67637d] transition focus:border-[#817a9e] focus:ring-1 focus:ring-[#817a9e] sm:text-[13px]" />
-									</div>
 
-									{/* Submit */}
-									<button type="button" onClick={handleForgotSubmit} disabled={forgotSubmitting} className="mt-4 h-[38px] w-full rounded-md bg-tertiary text-[12px] font-medium text-black transition hover:bg-[#f5b77d] active:scale-[0.99] disabled:opacity-50 sm:text-[13px] cursor-pointer">
-										{forgotSubmitting ? 'Sending…' : 'Send Code'}
-									</button>
-								</>
-							)}
-						</div>
-					</div>
-				)}
-			</section>
-		</GuestGuard>
-	);
-};
+}
 
-export default SignIn;
+function Logo() {
+return ( <div className="flex items-center gap-2"> <div className="flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-tertiary"> <div className="h-1.5 w-1.5 rounded-full bg-tertiary shadow-[0_0_6px_rgba(242,174,112,0.8)]" /> </div>
+
+
+		<span className="font-bricolage text-[15px] font-semibold tracking-[0.14em] text-primary">
+			OBSCURA
+		</span>
+	</div>
+);
+
+}

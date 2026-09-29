@@ -11,8 +11,6 @@
 	--color-tertiary: var(--tertiary);
 	--color-quaternary: var(--quaternary);
 	--color-background: var(--background);
-	--font-manrope-custom: 'Manrope', sans-serif;
-	--font-space-grotesk-custom: 'Space Grotesk', sans-serif;
 }
 
 @theme {
@@ -21,8 +19,6 @@
 	--color-tertiary: var(--color-tertiary);
 	--color-background: var(--color-background);
 	--color-quaternary: var(--color-quaternary);
-	--font-manrope: var(--font-manrope);
-	--font-space-grotesk: var(--font-space-grotesk);
 }
 
 @theme inline {
@@ -33,4 +29,11 @@
 html {
 	color-scheme: dark;
 	scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Defensive: prevent any descendant from forcing the page wider than the viewport without breaking position: sticky */
+html,
+body {
+	overflow-x: clip;
+	max-width: 100vw;
 }
