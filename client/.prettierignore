@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+dist
+build
+coverage
+
+.env
+.env.*
+!.env.example
+
+*.lock
+pnpm-lock.yaml
+
+public
