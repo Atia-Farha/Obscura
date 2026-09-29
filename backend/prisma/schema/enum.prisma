@@ -1,0 +1,20 @@
+enum ShareStatus {
+    DRAFT
+    UPLOADING
+    ACTIVE
+    EXPIRED
+    EXHAUSTED
+    REVOKED
+    FAILED
+    CLEANUP_PENDING
+    DELETED
+}
+
+enum AccessOutcome {
+    AUTHORIZED
+    EXPIRED
+    EXHAUSTED
+    REVOKED
+    NOT_FOUND
+    RATE_LIMITED
+}

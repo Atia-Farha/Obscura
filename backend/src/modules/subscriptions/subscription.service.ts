@@ -1,0 +1,185 @@
+import { prisma } from "../../lib/prisma";
+import { config } from "../../config";
+import { TIER_LIMITS } from "../../lib/tiers";
+import {
+  ICheckoutSessionResponse,
+  IPortalSessionResponse,
+  ITierInfoResponse,
+} from "./subscription.interface";
+import { AppError } from "../../utils/AppError";
+import { stripe } from "../../lib/stripe";
+
+const getTierLimits = async (userId: string): Promise<ITierInfoResponse> => {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    include: { subscription: true },
+  });
+
+  const sub = user.subscription;
+  const isPro =
+    sub?.plan === "PRO" &&
+    sub?.status === "active" &&
+    (!sub?.periodEnd || sub?.periodEnd > new Date());
+  const activeTier = isPro ? "PRO" : "FREE";
+  const limits = TIER_LIMITS[activeTier]!;
+
+  return {
+    tier: activeTier,
+    expiresAt: sub?.periodEnd || null,
+    limits: {
+      maxShareSize: limits.maxShareSize,
+      maxActiveShares: limits.maxActiveShares,
+      maxExpiryHours: limits.maxExpiryHours,
+    },
+  };
+};
+
+const createCheckOutSession = async (
+  userId: string,
+): Promise<ICheckoutSessionResponse> => {
+  return await prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      include: { subscription: true },
+    });
+
+    const sub = user.subscription;
+    if (
+      sub?.plan === "PRO" &&
+      sub?.status === "active" &&
+      (!sub?.periodEnd || sub?.periodEnd > new Date())
+    ) {
+      throw new AppError(400, "You already have an active PRO subscription!");
+    }
+
+    let customerId = sub?.stripeCustomerId;
+
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: user.name || undefined,
+        metadata: { userId: user.id },
+      });
+      customerId = customer.id;
+
+      await tx.subscription.upsert({
+        where: { userId: user.id },
+        create: {
+          userId: user.id,
+          stripeCustomerId: customerId,
+          plan: "FREE",
+          status: "active",
+        },
+        update: {
+          stripeCustomerId: customerId,
+        },
+      });
+    }
+
+    const session = await stripe.checkout.sessions.create({
+      customer: customerId,
+      mode: "subscription",
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          price: config.stripe_product_key,
+          quantity: 1,
+        },
+      ],
+      success_url: `${config.app_url}/dashboard?payment=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${config.app_url}/pricing?payment=cancelled`,
+      metadata: {
+        userId: user.id,
+      },
+    });
+
+    if (!session.url) {
+      throw new AppError(500, "Failed to create Stripe checkout session");
+    }
+
+    return {
+      sessionId: session.id,
+      url: session.url,
+    };
+  });
+};
+
+const createCustomerPortalSession = async (
+  userId: string,
+): Promise<IPortalSessionResponse> => {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    include: { subscription: true },
+  });
+
+  const customerId = user.subscription?.stripeCustomerId;
+
+  if (!customerId) {
+    throw new AppError(400, "You do not have an active billing profile!");
+  }
+
+  const portalSession = await stripe.billingPortal.sessions.create({
+    customer: customerId,
+    return_url: `${config.app_url}/dashboard`,
+  });
+
+  return {
+    url: portalSession.url,
+  };
+};
+
+const handleStripeWebhook = async (event: any) => {
+  switch (event.type) {
+    case "checkout.session.completed": {
+      const session = event.data.object;
+      const userId = session.metadata?.userId;
+      const customerId = session.customer as string;
+      const subscriptionId = session.subscription as string;
+
+      if (userId) {
+        await prisma.subscription.upsert({
+          where: { userId },
+          create: {
+            userId,
+            plan: "PRO",
+            status: "active",
+            stripeCustomerId: customerId,
+            stripeSubscriptionId: subscriptionId,
+            periodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          },
+          update: {
+            plan: "PRO",
+            status: "active",
+            stripeCustomerId: customerId,
+            stripeSubscriptionId: subscriptionId,
+            periodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          },
+        });
+      }
+      break;
+    }
+
+    case "customer.subscription.deleted": {
+      const subscription = event.data.object;
+      const customerId = subscription.customer as string;
+
+      await prisma.subscription.updateMany({
+        where: { stripeCustomerId: customerId },
+        data: {
+          plan: "FREE",
+          status: "canceled",
+          stripeSubscriptionId: null,
+          periodEnd: null,
+        },
+      });
+      break;
+    }
+  }
+};
+
+export const subscriptionService = {
+  getTierLimits,
+  createCheckOutSession,
+  createCustomerPortalSession,
+  handleStripeWebhook,
+};
