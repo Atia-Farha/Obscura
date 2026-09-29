@@ -1,12 +1,17 @@
 model Account {
-    id           String    @id @default(uuid())
-    userId       String
-    user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-    accountId    String
-    providerId   String
-    accessToken  String?
-    refreshToken String?
-    expiresAt    DateTime?
-    createdAt    DateTime  @default(now())
-    updatedAt    DateTime  @updatedAt
+    id                    String    @id @default(uuid())
+    userId                String
+    user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    accountId             String
+    providerId            String
+    accessToken           String?
+    refreshToken          String?
+    idToken               String?
+    accessTokenExpiresAt  DateTime?
+    refreshTokenExpiresAt DateTime?
+    scope                 String?
+    password              String?
+    expiresAt             DateTime?
+    createdAt             DateTime  @default(now())
+    updatedAt             DateTime  @updatedAt
 }
