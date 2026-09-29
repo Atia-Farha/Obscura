@@ -11,10 +11,22 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-// Cloudflare R2 S3 Client
+// Cloudflare R2 / S3 Client
+const getEndpoint = () => {
+  const endpointEnv = process.env.R2_ENDPOINT;
+  if (endpointEnv && endpointEnv.startsWith("http")) {
+    return endpointEnv;
+  }
+  const accountId = (process.env.R2_ACCOUNT_ID || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (accountId) {
+    return `https://${accountId}.r2.cloudflarestorage.com`;
+  }
+  return undefined;
+};
+
 export const r2Client = new S3Client({
   region: "auto",
-  endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  endpoint: getEndpoint(),
   credentials: {
     accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
