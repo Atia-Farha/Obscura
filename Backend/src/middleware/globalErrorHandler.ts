@@ -12,7 +12,7 @@ export const globalErrorHandler = async (
 ) => {
   console.log("Error from Global Error Handler", err);
 
-  let statusCode: number = err.statusCode || httpStatus.INTERNAL_SERVER_ERROR;
+  let statusCode: number = err.statusCode || err.status || httpStatus.INTERNAL_SERVER_ERROR;
   let errorMessage = err.message || "Internal Server Error";
   let errorName = err.name || "Internal Server Error";
   // let errorDetails = err.stack

@@ -13,6 +13,7 @@ import { setupSwagger } from "./lib/swagger";
 import { shareRouter } from "./modules/shares/shares.route";
 import { userRouter } from "./modules/user/user.route";
 import { accessRouter } from "./modules/access/access.route";
+import { subscriptionRouter } from "./modules/subscriptions/subscription.route";
 import { config } from "./config";
 
 
@@ -43,19 +44,25 @@ app.use("/api/v1/user", userRouter);
 app.use("/api/v1/shares", shareRouter);
 
 app.use("/api/v1/public", accessRouter);
+app.use("/api/v1/subscriptions", subscriptionRouter);
 
 
 
-
+app.get("/health", async (req: Request, res: Response) => {
+  res.status(200).json({
+    status: "ok",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
+});
 
 
 import { globalErrorHandler } from "./middleware/globalErrorHandler";
 import { notFound } from "./middleware/notFound";
-
 app.get("/", async (req: Request, res: Response) => {
 	res.status(httpStatus.OK).json({
 		success: true,
-		message: "Welcome to Project Management SaaS System Backend",
+		message: "Welcome to Obscura Backend API Services",
 	});
 });
 
