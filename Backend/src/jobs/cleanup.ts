@@ -3,7 +3,7 @@ import { deleteObjectFromR2 } from "../lib/r2";
 import { boss } from "./boss";
 
 export const registerCleanupJobs = async () => {
-  await boss.createQueue("expire-shares-job");
+  
 
   await boss.schedule("expire-shares-job", "*/10 * * * *");
 
