@@ -31,14 +31,12 @@ html {
 	scroll-padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Defensive: prevent any descendant from forcing the page wider than the viewport without breaking position: sticky */
 html,
 body {
 	overflow-x: clip;
 	max-width: 100vw;
 }
 
-/* Global pointer cursor for all buttons, links, and clickable elements */
 button,
 a,
 [role='button'],

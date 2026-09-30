@@ -1,5 +1,3 @@
-// Reusable password input with a built-in show/hide toggle. Spread
-// `...register(...)` as `registration` to wire react-hook-form.
 'use client';
 
 import { forwardRef, useState } from 'react';

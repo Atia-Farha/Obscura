@@ -1,4 +1,3 @@
-// Shared Obscura brand mark
 export default function Logo({ className = '' }) {
 	return (
 		<div className={`flex items-center gap-2 ${className}`}>

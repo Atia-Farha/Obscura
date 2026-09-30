@@ -1,5 +1,3 @@
-// Single source of truth for all API requests. `withCredentials` is mandatory
-// for the cross-origin HttpOnly session cookie.
 import axios from 'axios';
 
 const api = axios.create({
@@ -10,8 +8,6 @@ const api = axios.create({
 	},
 });
 
-// Normalise errors to plain Error instances matching the server's
-// { error: { code, message } } envelope.
 api.interceptors.response.use(
 	(response) => response,
 	(error) => {

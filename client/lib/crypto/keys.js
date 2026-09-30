@@ -1,4 +1,3 @@
-// CEK is 32 bytes of CSPRNG-generated entropy.
 import { getSodium } from './sodium.js';
 
 export const CEK_BYTES = 32;

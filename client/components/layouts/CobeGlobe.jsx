@@ -14,9 +14,7 @@ const LOCATIONS = [
 	{ id: 'dhaka', name: 'Dhaka', location: [23.81, 90.41] },
 ];
 
-const FILE_POOL = ['design.fig', 'report.pdf', 'contract.docx', 'launch.zip', 'demo.mp4', 'invoice.pdf', 'prototype.sketch', 'photos.raw', 'presentation.key', 'dataset.csv', 'specs.md', 'build.apk'];
-
-const TRANSFER_DURATION = 2600;
+const TRANSFER_DURATION = 3000;
 const BROADCAST_GAP_MIN = 400;
 const BROADCAST_GAP_MAX = 1400;
 
@@ -37,7 +35,6 @@ function generateBroadcast(id) {
 		LOCATIONS.filter((l) => l.id !== sender.id),
 		receiverCount,
 	);
-	const file = FILE_POOL[Math.floor(Math.random() * FILE_POOL.length)];
 
 	return {
 		id,

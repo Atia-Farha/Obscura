@@ -1,5 +1,3 @@
-// Lists the authenticated user's shares (GET /api/v1/shares) and allows
-// revoking an active share (POST /api/v1/shares/:id/revoke).
 'use client';
 
 import { useState } from 'react';
@@ -12,9 +10,6 @@ import { fetchShares, revokeShare } from '../../../lib/shares';
 const APP_BASE = process.env.NEXT_PUBLIC_APP_URL ?? '';
 
 function buildShareLink(shareId) {
-	// The CEK fragment is not stored server-side; this link will only work if
-	// the user still has the original link with the fragment from the share page.
-	// We display the share path so users can find their link in their browser history.
 	return `${APP_BASE}/s/${shareId}`;
 }
 
@@ -131,7 +126,6 @@ export default function SharedPage() {
 	const handleRevoke = async (shareId) => {
 		setRevokingId(shareId);
 		try {
-			// Optimistic update: mark the share as REVOKED locally before the API call
 			await mutate(
 				async (current) => {
 					await revokeShare(shareId);

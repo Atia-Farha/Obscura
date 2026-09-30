@@ -251,11 +251,7 @@ function SessionCard() {
 }
 
 function DeleteCard() {
-	const {
-		register,
-		handleSubmit,
-		watch,
-	} = useFormContext();
+	const { register, handleSubmit, watch } = useFormContext();
 
 	const deleteConfirm = watch('deleteConfirm');
 

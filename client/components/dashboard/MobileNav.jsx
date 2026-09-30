@@ -11,7 +11,6 @@ export default function MobileNav({ open, onClose }) {
 
 	useEffect(() => {
 		onClose?.();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [pathname]);
 
 	useEffect(() => {

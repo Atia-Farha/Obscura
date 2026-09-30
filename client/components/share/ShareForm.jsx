@@ -192,7 +192,6 @@ export default function ShareForm() {
 						return;
 					}
 
-					// Retry up to 3 times with exponential back-off (§8.5)
 					let etag = null;
 					for (let attempt = 0; attempt < 3; attempt++) {
 						try {
@@ -256,13 +255,11 @@ export default function ShareForm() {
 	const handleAbort = async () => {
 		abortedRef.current = true;
 		pipelineRef.current?.abort();
-		// If we already have a share registered with the backend, abort it.
+
 		if (shareIdRef.current) {
 			try {
 				await api.post(`/api/v1/shares/${shareIdRef.current}/abort`);
-			} catch {
-				// best-effort; the backend has a 24-hour safety-net job (§8.5)
-			}
+			} catch {}
 		}
 		resetToIdle();
 		toast.info('Upload cancelled.');
