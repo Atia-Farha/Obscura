@@ -1,4 +1,3 @@
-// Share page
 import ShareForm from '../../../components/share/ShareForm';
 
 export const metadata = {

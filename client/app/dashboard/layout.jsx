@@ -1,4 +1,3 @@
-// Dashboard layout
 import { Toaster } from 'sonner';
 import Sidebar from '../../components/dashboard/Sidebar';
 import DashboardShell from '../../components/dashboard/DashboardShell';

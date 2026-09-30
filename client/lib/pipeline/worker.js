@@ -1,4 +1,3 @@
-// Pipeline Web Worker
 import { Zip, ZipPassThrough } from 'fflate';
 import { getSodium } from '../crypto/sodium.js';
 import { PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, PART_SIZE, SECRETSTREAM_HEADER_BYTES, encodeObjectHeader } from '../crypto/format.js';

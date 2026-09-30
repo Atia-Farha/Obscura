@@ -1,4 +1,3 @@
-// Cobe globe component
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -53,7 +52,7 @@ function generateBroadcast(id) {
 	};
 }
 
-export default function CobeSection() {
+export default function CobeGlobe() {
 	const canvasRef = useRef(null);
 	const globeRef = useRef(null);
 	const animationRef = useRef(null);

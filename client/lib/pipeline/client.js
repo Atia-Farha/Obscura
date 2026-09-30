@@ -1,4 +1,3 @@
-// Pipeline worker client
 export function createPipeline({ onProgress, onPart, onDone, onError }) {
 	const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 

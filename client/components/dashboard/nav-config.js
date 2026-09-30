@@ -1,4 +1,3 @@
-// Dashboard navigation config
 import { FolderClock, LayoutDashboard, Share2 } from 'lucide-react';
 
 export const NAV_ITEMS = [

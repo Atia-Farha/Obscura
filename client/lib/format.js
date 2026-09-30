@@ -1,4 +1,3 @@
-// Format utilities
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 const UNIT_SIZE = 1024;
 
@@ -24,11 +23,4 @@ export function formatDuration(hours, minutes) {
 	if (h === 0) return `${m}m`;
 	if (m === 0) return `${h}h`;
 	return `${h}h ${m}m`;
-}
-
-const BASE62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
-export function generateToken(len = 10) {
-	const bytes = crypto.getRandomValues(new Uint8Array(Math.max(1, len)));
-	return Array.from(bytes, (b) => BASE62[b % 62]).join('');
 }

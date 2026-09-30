@@ -1,11 +1,10 @@
-// Sodium initializer
-let ready = null;
+import sodium from 'libsodium-wrappers-sumo';
 
-export async function getSodium() {
-	if (!ready) {
-		const sodium = (await import('libsodium-wrappers-sumo')).default;
-		await sodium.ready;
-		ready = sodium;
+let readyPromise = null;
+
+export function getSodium() {
+	if (!readyPromise) {
+		readyPromise = sodium.ready.then(() => sodium);
 	}
-	return ready;
+	return readyPromise;
 }

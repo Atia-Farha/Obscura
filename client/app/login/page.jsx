@@ -1,18 +1,39 @@
-// Sign in page
 'use client';
 
 import { useState } from 'react';
-import { Eye, EyeOff, X } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { X } from 'lucide-react';
 import Link from 'next/link';
 import CobeGlobe from '../../components/layouts/CobeGlobe';
-
-const inputClass = 'h-10 w-full rounded-lg border border-quaternary bg-[#1d1b2c]/80 px-3.5 text-[13px] text-primary outline-none transition-all placeholder:text-secondary/50 hover:border-quaternary/80 focus:border-tertiary/60 focus:bg-[#1d1b2c] focus:shadow-[0_0_0_3px_rgba(242,174,112,0.15)]';
-const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary';
+import Logo from '../../components/ui/Logo';
+import PasswordInput from '../../components/ui/PasswordInput';
+import { fieldClass, labelClass } from '../../lib/fieldClasses';
 
 export default function SignIn() {
-	const [showPassword, setShowPassword] = useState(false);
 	const [showForgotModal, setShowForgotModal] = useState(false);
-	const [password, setPassword] = useState('');
+
+	const {
+		register,
+		handleSubmit,
+		formState: { errors },
+	} = useForm();
+
+	const {
+		register: registerForgot,
+		handleSubmit: handleSubmitForgot,
+		formState: { errors: forgotErrors },
+		reset: resetForgot,
+	} = useForm();
+
+	const onSignIn = () => {
+		// TODO: hook up to auth provider
+	};
+
+	const onForgotPassword = () => {
+		// TODO: hook up to password reset API
+		resetForgot();
+		setShowForgotModal(false);
+	};
 
 	return (
 		<>
@@ -36,12 +57,26 @@ export default function SignIn() {
 								<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">Sign in to your account to continue.</p>
 							</div>
 
-							<form className="space-y-4">
+							<form className="space-y-4" onSubmit={handleSubmit(onSignIn)} noValidate>
 								<div>
 									<label htmlFor="email" className={labelClass}>
 										Email
 									</label>
-									<input id="email" type="email" placeholder="name@example.com" autoComplete="email" className={inputClass} />
+									<input
+										id="email"
+										type="email"
+										placeholder="name@example.com"
+										autoComplete="email"
+										className={fieldClass(errors.email)}
+										{...register('email', {
+											required: 'Email is required.',
+											pattern: {
+												value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+												message: 'Enter a valid email address.',
+											},
+										})}
+									/>
+									{errors.email && <p className="mt-1.5 text-[11px] text-red-400">{errors.email.message}</p>}
 								</div>
 
 								<div>
@@ -53,12 +88,8 @@ export default function SignIn() {
 											Forgot password?
 										</button>
 									</div>
-									<div className="relative">
-										<input id="password" type={showPassword ? 'text' : 'password'} placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className={`${inputClass} pr-10`} />
-										<button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary transition hover:text-primary">
-											{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-										</button>
-									</div>
+									<PasswordInput id="password" placeholder="Enter your password" autoComplete="current-password" hasError={errors.password} registration={register('password', { required: 'Password is required.' })} />
+									{errors.password && <p className="mt-1.5 text-[11px] text-red-400">{errors.password.message}</p>}
 								</div>
 
 								<button type="submit" className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]">
@@ -89,30 +120,35 @@ export default function SignIn() {
 							<p className="mt-1 text-[12px] text-secondary sm:text-[13px]">Enter your email and we&apos;ll send you a reset link.</p>
 						</div>
 
-						<div>
-							<label htmlFor="forgotEmail" className={labelClass}>
-								Email
-							</label>
-							<input id="forgotEmail" type="email" placeholder="name@example.com" autoComplete="email" className={inputClass} />
-						</div>
+						<form onSubmit={handleSubmitForgot(onForgotPassword)} noValidate>
+							<div>
+								<label htmlFor="forgotEmail" className={labelClass}>
+									Email
+								</label>
+								<input
+									id="forgotEmail"
+									type="email"
+									placeholder="name@example.com"
+									autoComplete="email"
+									className={fieldClass(forgotErrors.forgotEmail)}
+									{...registerForgot('forgotEmail', {
+										required: 'Email is required.',
+										pattern: {
+											value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+											message: 'Enter a valid email address.',
+										},
+									})}
+								/>
+								{forgotErrors.forgotEmail && <p className="mt-1.5 text-[11px] text-red-400">{forgotErrors.forgotEmail.message}</p>}
+							</div>
 
-						<button type="button" className="mt-4 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]">
-							Send reset link
-						</button>
+							<button type="submit" className="mt-4 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]">
+								Send reset link
+							</button>
+						</form>
 					</div>
 				</div>
 			)}
 		</>
-	);
-}
-
-function Logo() {
-	return (
-		<div className="flex items-center gap-2">
-			<div className="flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-tertiary">
-				<div className="h-1.5 w-1.5 rounded-full bg-tertiary shadow-[0_0_6px_rgba(242,174,112,0.8)]" />
-			</div>
-			<span className="font-bricolage text-[15px] font-semibold tracking-[0.14em] text-primary">OBSCURA</span>
-		</div>
 	);
 }
