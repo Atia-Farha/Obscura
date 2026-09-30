@@ -61,7 +61,7 @@ async function handleForgotSubmit() {
 
 	setForgotSubmitting(true);
 
-	const { error } = await authClient.forgetPassword({
+	const { error } = await authClient.requestPasswordReset({
 		email: forgotEmail,
 		redirectTo: '/reset-password',
 	});

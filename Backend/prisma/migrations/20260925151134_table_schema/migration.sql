@@ -29,7 +29,7 @@ CREATE TABLE "Session" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
-);
+); 
 
 -- CreateTable
 CREATE TABLE "Share" (
