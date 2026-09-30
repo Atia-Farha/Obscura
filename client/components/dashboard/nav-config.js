@@ -1,4 +1,4 @@
-import { FolderClock, LayoutDashboard, Settings as SettingsIcon, Share2 } from 'lucide-react';
+import { FolderClock, LayoutDashboard, Share2 } from 'lucide-react';
 
 export const NAV_ITEMS = [
 	{

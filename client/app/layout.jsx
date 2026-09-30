@@ -1,5 +1,5 @@
 import { Bricolage_Grotesque, Instrument_Sans } from 'next/font/google';
-import { Toaster } from 'sonner';
+import { SWRProvider } from '../components/providers/SWRProvider';
 import './globals.css';
 
 const bricolage = Bricolage_Grotesque({
@@ -22,8 +22,10 @@ export default function RootLayout({ children }) {
 	return (
 		<html lang="en" className={`${bricolage.variable} ${instrument.variable} h-full antialiased`}>
 			<body className="min-h-full flex flex-col">
-				{children}
-				<Toaster richColors position="top-center" theme="dark" />
+
+
+				<SWRProvider>{children}</SWRProvider>
+
 			</body>
 		</html>
 	);

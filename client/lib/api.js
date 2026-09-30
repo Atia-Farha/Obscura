@@ -1,18 +1,26 @@
-import axios from "axios";
+import axios from 'axios';
 
-export const api = axios.create({
-	baseURL: process.env.NEXT_PUBLIC_API_URL,
+const api = axios.create({
+	baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000',
 	withCredentials: true,
+	headers: {
+		'Content-Type': 'application/json',
+	},
 });
 
 api.interceptors.response.use(
 	(response) => response,
 	(error) => {
-		const normalized = {
-			code: error?.response?.data?.error?.code ?? "UNKNOWN_ERROR",
-			message: error?.response?.data?.error?.message ?? "Something went wrong.",
-			status: error?.response?.status,
-		};
-		return Promise.reject(normalized);
-	}
+		const serverMessage = error?.response?.data?.error?.message;
+		const serverCode = error?.response?.data?.error?.code;
+		if (serverMessage) {
+			const normalised = new Error(serverMessage);
+			normalised.code = serverCode ?? 'UNKNOWN';
+			normalised.status = error.response.status;
+			return Promise.reject(normalised);
+		}
+		return Promise.reject(error);
+	},
 );
+
+export default api;

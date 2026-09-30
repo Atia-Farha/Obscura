@@ -1,220 +1,214 @@
 'use client';
 
-import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { GuestGuard } from '../../components/auth/GuestGuard';
 import CobeGlobe from '../../components/layouts/CobeGlobe';
+import Logo from '../../components/ui/Logo';
+import PasswordInput from '../../components/ui/PasswordInput';
 import { signUp } from '../../lib/auth-client';
-
-const inputClass =
-'h-10 w-full rounded-lg border border-quaternary/80 bg-[#1a182a] px-3.5 text-[13px] text-primary outline-none placeholder:text-secondary/40 transition focus:border-secondary/60 focus:ring-2 focus:ring-secondary/20';
-
-const labelClass =
-'mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px]';
+import { fieldClass, labelClass } from '../../lib/fieldClasses';
 
 const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Strong'];
 
 export default function SignUp() {
-const router = useRouter();
+	const router = useRouter();
 
+	const {
+		register,
+		handleSubmit,
+		watch,
+		formState: { errors },
+	} = useForm();
 
-const [showPassword, setShowPassword] = useState(false);
-const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+	const name = watch('name', '');
+	const email = watch('email', '');
+	const password = watch('password', '');
+	const confirmPassword = watch('confirmPassword', '');
 
-const [name, setName] = useState('');
-const [email, setEmail] = useState('');
-const [password, setPassword] = useState('');
-const [confirmPassword, setConfirmPassword] = useState('');
+	const hasMinLength = password.length >= 8;
+	const hasNumber = /\d/.test(password);
+	const hasUpperLower =
+		/[a-z]/.test(password) && /[A-Z]/.test(password);
 
-const [isSubmitting, setIsSubmitting] = useState(false);
-const [formError, setFormError] = useState('');
+	const strength = [
+		hasMinLength,
+		hasNumber,
+		hasUpperLower,
+	].filter(Boolean).length;
 
-const hasMinLength = password.length >= 8;
-const hasNumber = /\d/.test(password);
-const hasUpperLower =
-	/[a-z]/.test(password) && /[A-Z]/.test(password);
+	const strengthBars = strength === 3 ? 4 : strength;
 
-const strength =
-	(hasMinLength ? 1 : 0) +
-	(hasNumber ? 1 : 0) +
-	(hasUpperLower ? 1 : 0);
+	async function onSignUp(data) {
+		const {
+			name,
+			email,
+			password,
+			confirmPassword,
+		} = data;
 
-const strengthBars = strength === 3 ? 4 : strength;
+		if (confirmPassword !== password) {
+			return;
+		}
 
-async function handleSubmit(e) {
-	e.preventDefault();
-	setFormError('');
+		if (!(hasMinLength && hasNumber && hasUpperLower)) {
+			return;
+		}
 
-	if (!name.trim()) {
-		setFormError('Please enter your name.');
-		return;
-	}
+		const { error } = await signUp.email({
+			name,
+			email,
+			password,
+		});
 
-	if (confirmPassword !== password) {
-		setFormError("Passwords don't match.");
-		return;
-	}
+		if (error) {
+			toast.error(
+				error.message ?? "Couldn't create your account. Try again."
+			);
+			return;
+		}
 
-	if (!(hasMinLength && hasNumber && hasUpperLower)) {
-		setFormError(
-			'Password does not meet the requirements below.'
+		toast.success(
+			'Account created. Check your email to verify it.'
 		);
-		return;
+
+		router.push('/login');
 	}
 
-	setIsSubmitting(true);
-
-	const { error } = await signUp.email({
-		name,
-		email,
-		password,
-	});
-
-	setIsSubmitting(false);
-
-	if (error) {
-		setFormError(
-			error.message ??
-				"Couldn't create your account. Try again."
-		);
-		return;
-	}
-
-	toast.success(
-		'Account created. Check your email to verify it.'
-	);
-
-	router.push('/login');
-}
-
-return (
-	<GuestGuard>
-		<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
-			{/* LEFT: branding + globe */}
-			<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
-				<Logo />
-
-				<div className="flex flex-1 items-center justify-center">
-					<CobeGlobe />
-				</div>
-			</div>
-
-			{/* RIGHT: sign-up form */}
-			<div className="flex min-h-screen flex-col bg-background">
-				{/* Mobile logo */}
-				<div className="flex items-center px-5 pt-6 lg:hidden">
+	return (
+		<GuestGuard>
+			<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
+				{/* LEFT: branding + globe */}
+				<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
 					<Logo />
+
+					<div className="flex flex-1 items-center justify-center">
+						<CobeGlobe />
+					</div>
 				</div>
 
-				<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
-					<div className="w-full max-w-[400px]">
-						<div className="mb-6">
-							<h1 className="text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">
-								Create your account
-							</h1>
+				{/* RIGHT: sign-up form */}
+				<div className="flex min-h-screen flex-col bg-background">
+					{/* Mobile logo */}
+					<div className="flex items-center px-5 pt-6 lg:hidden">
+						<Logo />
+					</div>
 
-							<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">
-								Use your email and choose a strong password.
-							</p>
-						</div>
+					<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
+						<div className="w-full max-w-[400px]">
+							<div className="mb-6">
+								<h1 className="font-bricolage text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">
+									Sign up for Obscura
+								</h1>
 
-						<form
-							className="space-y-4"
-							onSubmit={handleSubmit}
-							noValidate
-						>
-							{/* Name */}
-							<div>
-								<label htmlFor="name" className={labelClass}>
-									Name
-								</label>
-
-								<input
-									id="name"
-									type="text"
-									required
-									value={name}
-									onChange={(e) => setName(e.target.value)}
-									placeholder="Your name"
-									autoComplete="name"
-									className={inputClass}
-								/>
+								<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">
+									Use your email and choose a strong password.
+								</p>
 							</div>
 
-							{/* Email */}
-							<div>
-								<label htmlFor="email" className={labelClass}>
-									Email
-								</label>
+							<form
+								className="space-y-4"
+								onSubmit={handleSubmit(onSignUp)}
+								noValidate
+							>
+								{/* Name */}
+								<div>
+									<label htmlFor="name" className={labelClass}>
+										Name
+									</label>
 
-								<input
-									id="email"
-									type="email"
-									required
-									value={email}
-									onChange={(e) => setEmail(e.target.value)}
-									placeholder="name@example.com"
-									autoComplete="email"
-									className={inputClass}
-								/>
-							</div>
-
-							{/* Password */}
-							<div>
-								<label
-									htmlFor="password"
-									className={labelClass}
-								>
-									Password
-								</label>
-
-								<div className="relative">
 									<input
-										id="password"
-										type={
-											showPassword
-												? 'text'
-												: 'password'
-										}
-										placeholder="Create a password"
-										required
-										value={password}
-										onChange={(e) =>
-											setPassword(e.target.value)
-										}
-										autoComplete="new-password"
-										className={`${inputClass} pr-10`}
+										id="name"
+										type="text"
+										placeholder="Your name"
+										autoComplete="name"
+										className={fieldClass(errors.name)}
+										{...register('name', {
+											required: 'Name is required.',
+										})}
 									/>
 
-									<button
-										type="button"
-										onClick={() =>
-											setShowPassword((v) => !v)
-										}
-										aria-label={
-											showPassword
-												? 'Hide password'
-												: 'Show password'
-										}
-										className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary transition hover:text-primary"
-									>
-										{showPassword ? (
-											<EyeOff size={16} />
-										) : (
-											<Eye size={16} />
-										)}
-									</button>
+									{errors.name && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.name.message}
+										</p>
+									)}
 								</div>
 
-								{/* Strength */}
-								<div className="mt-2.5 space-y-2">
-									<div className="flex items-center gap-1.5">
-										{Array.from({ length: 4 }).map(
-											(_, i) => (
+								{/* Email */}
+								<div>
+									<label htmlFor="email" className={labelClass}>
+										Email
+									</label>
+
+									<input
+										id="email"
+										type="email"
+										placeholder="name@example.com"
+										autoComplete="email"
+										className={fieldClass(errors.email)}
+										{...register('email', {
+											required: 'Email is required.',
+											pattern: {
+												value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+												message: 'Enter a valid email address.',
+											},
+										})}
+									/>
+
+									{errors.email && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.email.message}
+										</p>
+									)}
+								</div>
+
+								{/* Password */}
+								<div>
+									<label
+										htmlFor="password"
+										className={labelClass}
+									>
+										Password
+									</label>
+
+									<PasswordInput
+										id="password"
+										placeholder="Create a password"
+										autoComplete="new-password"
+										hasError={errors.password}
+										registration={register('password', {
+											required: 'Password is required.',
+											minLength: {
+												value: 8,
+												message:
+													'Password must be at least 8 characters.',
+											},
+											validate: {
+												hasNumber: (value) =>
+													/\d/.test(value) ||
+													'Must include at least one number.',
+												hasUpperLower: (value) =>
+													(/[a-z]/.test(value) &&
+														/[A-Z]/.test(value)) ||
+													'Must include upper and lower case letters.',
+											},
+										})}
+									/>
+
+									{errors.password && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.password.message}
+										</p>
+									)}
+
+									{/* Strength */}
+									<div className="mt-2.5 space-y-2">
+										<div className="flex items-center gap-1.5">
+											{Array.from({ length: 4 }).map((_, i) => (
 												<div
 													key={i}
 													className={`h-[3px] flex-1 rounded-full transition-colors duration-300 ${
@@ -223,175 +217,120 @@ return (
 															: 'bg-quaternary/60'
 													}`}
 												/>
-											)
-										)}
+											))}
 
-										<span className="w-10 shrink-0 text-right text-[10px] font-medium text-secondary">
-											{password
-												? STRENGTH_LABELS[strength]
-												: ''}
-										</span>
-									</div>
+											<span className="w-10 shrink-0 text-right text-[10px] font-medium text-secondary">
+												{password
+													? STRENGTH_LABELS[strength]
+													: ''}
+											</span>
+										</div>
 
-									<div className="space-y-1">
-										<PasswordRequirement
-											valid={hasMinLength}
-										>
-											At least 8 characters
-										</PasswordRequirement>
+										<div className="space-y-1">
+											<PasswordRequirement valid={hasMinLength}>
+												At least 8 characters
+											</PasswordRequirement>
 
-										<PasswordRequirement
-											valid={hasNumber}
-										>
-											One number
-										</PasswordRequirement>
+											<PasswordRequirement valid={hasNumber}>
+												One number
+											</PasswordRequirement>
 
-										<PasswordRequirement
-											valid={hasUpperLower}
-										>
-											Upper & lower case letters
-										</PasswordRequirement>
+											<PasswordRequirement valid={hasUpperLower}>
+												Upper &amp; lower case letters
+											</PasswordRequirement>
+										</div>
 									</div>
 								</div>
-							</div>
 
-							{/* Confirm Password */}
-							<div>
-								<label
-									htmlFor="confirmPassword"
-									className={labelClass}
-								>
-									Confirm password
-								</label>
+								{/* Confirm password */}
+								<div>
+									<label
+										htmlFor="confirmPassword"
+										className={labelClass}
+									>
+										Confirm password
+									</label>
 
-								<div className="relative">
-									<input
+									<PasswordInput
 										id="confirmPassword"
-										type={
-											showConfirmPassword
-												? 'text'
-												: 'password'
-										}
 										placeholder="Re-enter your password"
-										required
-										value={confirmPassword}
-										onChange={(e) =>
-											setConfirmPassword(
-												e.target.value
-											)
-										}
 										autoComplete="new-password"
-										className={`${inputClass} pr-10`}
+										hasError={errors.confirmPassword}
+										registration={register('confirmPassword', {
+											required:
+												'Please confirm your password.',
+											validate: (value) =>
+												value === password ||
+												'Passwords do not match.',
+										})}
 									/>
 
-									<button
-										type="button"
-										onClick={() =>
-											setShowConfirmPassword(
-												(v) => !v
-											)
-										}
-										aria-label={
-											showConfirmPassword
-												? 'Hide password'
-												: 'Show password'
-										}
-										className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary transition hover:text-primary"
-									>
-										{showConfirmPassword ? (
-											<EyeOff size={16} />
-										) : (
-											<Eye size={16} />
-										)}
-									</button>
+									{errors.confirmPassword && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.confirmPassword.message}
+										</p>
+									)}
 								</div>
-							</div>
 
-							{formError && (
-								<p className="text-[12px] text-red-400">
-									{formError}
+								{/* Submit */}
+								<button
+									type="submit"
+									className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]"
+								>
+									Sign up
+								</button>
+
+								{/* Terms */}
+								<p className="pt-1 text-center text-[11px] leading-[1.4] text-secondary sm:text-[12px]">
+									By creating an account you agree to the{' '}
+									<Link
+										href="#"
+										className="text-primary underline underline-offset-2"
+									>
+										Terms
+									</Link>{' '}
+									and{' '}
+									<Link
+										href="#"
+										className="text-primary underline underline-offset-2"
+									>
+										Privacy Policy
+									</Link>
 								</p>
-							)}
 
-							{/* Submit */}
-							<button
-								type="submit"
-								disabled={isSubmitting}
-								className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background transition hover:bg-tertiary/85 active:scale-[0.99] disabled:opacity-50"
-							>
-								{isSubmitting
-									? 'Creating account…'
-									: 'Create account'}
-							</button>
-
-							{/* Terms */}
-							<p className="pt-1 text-center text-[11px] leading-[1.4] text-secondary sm:text-[12px]">
-								By creating an account you agree to the{' '}
-								<Link
-									href="#"
-									className="text-primary underline underline-offset-2"
-								>
-									Terms
-								</Link>{' '}
-								and{' '}
-								<Link
-									href="#"
-									className="text-primary underline underline-offset-2"
-								>
-									Privacy Policy
-								</Link>
-							</p>
-
-							{/* Login */}
-							<p className="pt-1 text-center text-[12px] text-secondary">
-								Already have an account?{' '}
-								<Link
-									href="/login"
-									className="font-medium text-primary underline underline-offset-2"
-								>
-									Log in
-								</Link>
-							</p>
-						</form>
+								{/* Login */}
+								<p className="pt-1 text-center text-[12px] text-secondary">
+									Already have an account?{' '}
+									<Link
+										href="/login"
+										className="font-medium text-primary underline underline-offset-2"
+									>
+										Sign in
+									</Link>
+								</p>
+							</form>
+						</div>
 					</div>
 				</div>
 			</div>
-		</div>
-	</GuestGuard>
-);
-
-
-}
-
-function Logo() {
-return ( <div className="flex items-center gap-2"> <div className="flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-tertiary"> <div className="h-1.5 w-1.5 rounded-full bg-tertiary shadow-[0_0_6px_rgba(242,174,112,0.8)]" /> </div>
-
-
-		<span className="font-bricolage text-[15px] font-semibold tracking-[0.14em] text-primary">
-			OBSCURA
-		</span>
-	</div>
-);
-
-
+		</GuestGuard>
+	);
 }
 
 function PasswordRequirement({ children, valid }) {
-return ( <div className="flex items-center gap-2 text-[11px] text-secondary sm:text-[12px]">
-<span
-className={`h-2.5 w-2.5 shrink-0 rounded-full border transition-colors duration-200 ${
+	return (
+		<div className="flex items-center gap-2 text-[11px] text-secondary sm:text-[12px]">
+			<span
+				className={`h-2.5 w-2.5 shrink-0 rounded-full border transition-colors duration-200 ${
 					valid
 						? 'border-tertiary bg-tertiary'
 						: 'border-secondary/40 bg-transparent'
 				}`}
-/>
+			/>
 
-
-		<span className={valid ? 'text-primary' : ''}>
-			{children}
-		</span>
-	</div>
-);
-
-
+			<span className={valid ? 'text-primary' : ''}>
+				{children}
+			</span>
+		</div>
+	);
 }
