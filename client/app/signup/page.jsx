@@ -6,8 +6,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import CobeGlobe from '../../components/layouts/CobeGlobe';
 
-const inputClass = 'h-10 w-full rounded-lg border border-quaternary/80 bg-[#1a182a] px-3.5 text-[13px] text-primary outline-none placeholder:text-secondary/40 transition focus:border-secondary/60 focus:ring-2 focus:ring-secondary/20';
-const labelClass = 'mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px]';
+const inputClass = 'h-10 w-full rounded-lg border border-quaternary bg-[#1d1b2c]/80 px-3.5 text-[13px] text-primary outline-none transition-all placeholder:text-secondary/50 hover:border-quaternary/80 focus:border-tertiary/60 focus:bg-[#1d1b2c] focus:shadow-[0_0_0_3px_rgba(242,174,112,0.15)]';
+const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary';
 
 const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Strong'];
 
@@ -39,7 +39,7 @@ export default function SignUp() {
 				<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
 					<div className="w-full max-w-[400px]">
 						<div className="mb-6">
-							<h1 className="text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">Create your account</h1>
+							<h1 className="font-bricolage text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">Sign up for Obscura</h1>
 							<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">Use your email and choose a strong password.</p>
 						</div>
 
@@ -90,14 +90,14 @@ export default function SignUp() {
 								</div>
 							</div>
 
-							<button type="submit" className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background transition hover:bg-tertiary/85 active:scale-[0.99]">
-								Create account
+							<button type="submit" className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]">
+								Sign up
 							</button>
 
 							<p className="pt-1 text-center text-[12px] text-secondary">
 								Already have an account?{' '}
 								<Link href="/login" className="font-medium text-primary underline underline-offset-2">
-									Log in
+									Sign in
 								</Link>
 							</p>
 						</form>

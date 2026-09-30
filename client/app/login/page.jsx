@@ -6,8 +6,8 @@ import { Eye, EyeOff, X } from 'lucide-react';
 import Link from 'next/link';
 import CobeGlobe from '../../components/layouts/CobeGlobe';
 
-const inputClass = 'h-10 w-full rounded-lg border border-quaternary/80 bg-[#1a182a] px-3.5 text-[13px] text-primary outline-none placeholder:text-secondary/40 transition focus:border-secondary/60 focus:ring-2 focus:ring-secondary/20';
-const labelClass = 'mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px]';
+const inputClass = 'h-10 w-full rounded-lg border border-quaternary bg-[#1d1b2c]/80 px-3.5 text-[13px] text-primary outline-none transition-all placeholder:text-secondary/50 hover:border-quaternary/80 focus:border-tertiary/60 focus:bg-[#1d1b2c] focus:shadow-[0_0_0_3px_rgba(242,174,112,0.15)]';
+const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary';
 
 export default function SignIn() {
 	const [showPassword, setShowPassword] = useState(false);
@@ -32,7 +32,7 @@ export default function SignIn() {
 					<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
 						<div className="w-full max-w-[400px]">
 							<div className="mb-7">
-								<h1 className="text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">Welcome back</h1>
+								<h1 className="font-bricolage text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">Welcome back</h1>
 								<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">Sign in to your account to continue.</p>
 							</div>
 
@@ -45,8 +45,8 @@ export default function SignIn() {
 								</div>
 
 								<div>
-									<div className="mb-1.5 flex items-center justify-between">
-										<label htmlFor="password" className={labelClass.replace('mb-1.5 ', '')}>
+									<div className="mb-2 flex items-center justify-between">
+										<label htmlFor="password" className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary">
 											Password
 										</label>
 										<button type="button" onClick={() => setShowForgotModal(true)} className="text-[11px] text-secondary underline underline-offset-2 transition hover:text-primary sm:text-[12px]">
@@ -61,14 +61,14 @@ export default function SignIn() {
 									</div>
 								</div>
 
-								<button type="submit" className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background transition hover:bg-tertiary/85 active:scale-[0.99]">
+								<button type="submit" className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]">
 									Sign in
 								</button>
 
 								<p className="pt-1 text-center text-[12px] text-secondary">
 									Don&apos;t have an account?{' '}
 									<Link href="/signup" className="font-medium text-primary underline underline-offset-2">
-										Create account
+										Sign up
 									</Link>
 								</p>
 							</form>
@@ -85,7 +85,7 @@ export default function SignIn() {
 						</button>
 
 						<div className="mb-5 pr-6">
-							<h2 className="text-[20px] font-bold text-primary sm:text-[22px]">Forgot password?</h2>
+							<h2 className="font-bricolage text-[20px] font-bold text-primary sm:text-[22px]">Forgot password?</h2>
 							<p className="mt-1 text-[12px] text-secondary sm:text-[13px]">Enter your email and we&apos;ll send you a reset link.</p>
 						</div>
 
@@ -96,7 +96,7 @@ export default function SignIn() {
 							<input id="forgotEmail" type="email" placeholder="name@example.com" autoComplete="email" className={inputClass} />
 						</div>
 
-						<button type="button" className="mt-4 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background transition hover:bg-tertiary/85 active:scale-[0.99]">
+						<button type="button" className="mt-4 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]">
 							Send reset link
 						</button>
 					</div>

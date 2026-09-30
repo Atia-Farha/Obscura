@@ -4,7 +4,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Check, Clock, Hash, Infinity as InfinityIcon, Loader2, Lock, RotateCcw, ShieldCheck, Zap } from 'lucide-react';
-import { Button } from '../ui/button';
 import FileDropzone from './FileDropzone';
 import { formatBytes, formatDuration } from '../../lib/format';
 import { generateCEK, encodeCEK } from '../../lib/crypto/keys.js';
@@ -320,10 +319,16 @@ export default function ShareForm() {
 
 			{phase === 'idle' && (
 				<div className="pt-1">
-					<Button type="button" onClick={handleGenerate} disabled={!canSubmit} size="lg" className={`group h-11 w-full rounded-lg px-6 font-semibold transition-all duration-200 ${canSubmit ? 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)]' : 'bg-tertiary/40 text-background/80'}`}>
+					<button
+						type="button"
+						onClick={handleGenerate}
+						disabled={!canSubmit}
+						className={`group flex h-11 w-full items-center justify-center gap-2 rounded-lg px-6 font-semibold transition-all duration-200 ${
+							canSubmit ? 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]' : 'bg-tertiary/40 text-background/80 disabled:cursor-not-allowed'
+						}`}>
 						<Lock className="size-4 transition-transform group-hover:scale-110" />
 						Encrypt &amp; Prepare
-					</Button>
+					</button>
 				</div>
 			)}
 
@@ -407,16 +412,15 @@ export default function ShareForm() {
 
 			{phase === 'error' && (
 				<div className="pt-1">
-					<Button
+					<button
 						type="button"
 						onClick={() => {
 							resetToIdle();
 						}}
-						size="lg"
-						className="h-11 w-full rounded-lg bg-red-500/20 px-6 font-semibold text-red-400 transition-all hover:bg-red-500/30">
+						className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-500/20 px-6 font-semibold text-red-400 transition-all hover:bg-red-500/30 active:scale-[0.98]">
 						<RotateCcw className="size-4" />
 						Retry
-					</Button>
+					</button>
 				</div>
 			)}
 		</div>

@@ -37,3 +37,21 @@ body {
 	overflow-x: clip;
 	max-width: 100vw;
 }
+
+/* Global pointer cursor for all buttons, links, and clickable elements */
+button,
+a,
+[role='button'],
+input[type='button'],
+input[type='submit'],
+input[type='reset'] {
+	cursor: pointer;
+}
+
+button:disabled,
+input[type='button']:disabled,
+input[type='submit']:disabled,
+input[type='reset']:disabled,
+[role='button'][aria-disabled='true'] {
+	cursor: not-allowed;
+}

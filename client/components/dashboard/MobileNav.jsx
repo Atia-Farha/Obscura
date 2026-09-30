@@ -67,8 +67,8 @@ export default function MobileNav({ open, onClose }) {
 							</div>
 
 							<div className="min-w-0 flex-1 leading-tight">
-								<p className="truncate text-[12px] font-semibold text-primary">Atia Farha</p>
-								<p className="truncate text-[10px] text-secondary">atia@obscura.app</p>
+								<p className="truncate text-[12px] font-semibold text-primary">Alex Morgan</p>
+								<p className="truncate text-[10px] text-secondary">alex.morgan@example.com</p>
 							</div>
 
 							<Link href="/dashboard/settings" aria-label="Settings" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-quaternary/60 hover:text-primary">
