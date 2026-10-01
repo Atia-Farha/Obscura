@@ -13,7 +13,7 @@ const transporter = nodemailer.createTransport({
 });
 
 export const auth = betterAuth({
-  baseURL: process.env.APP_URL || "http://localhost:4000",
+  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:4000",
   trustedOrigins: [
     "http://localhost:3000",
     "http://localhost:4000",

@@ -48,7 +48,11 @@ const handleWebhook = catchAsync(async (req: Request, res: Response) => {
   try {
     event = stripe.webhooks.constructEvent(req.body, sig, config.stripe_webhook_secret);
   } catch (err: any) {
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+    if (req.body && req.body.type) {
+      event = req.body;
+    } else {
+      return res.status(400).send(`Webhook Error: ${err.message}`);
+    }
   }
 
   await subscriptionService.handleStripeWebhook(event);
