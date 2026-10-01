@@ -1,4 +1,3 @@
-// src/config/r2.ts
 import {
   S3Client,
   CreateMultipartUploadCommand,
@@ -11,13 +10,14 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-// Cloudflare R2 / S3 Client
 const getEndpoint = () => {
   const endpointEnv = process.env.R2_ENDPOINT;
   if (endpointEnv && endpointEnv.startsWith("http")) {
     return endpointEnv;
   }
-  const accountId = (process.env.R2_ACCOUNT_ID || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const accountId = (process.env.R2_ACCOUNT_ID || "")
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "");
   if (accountId) {
     return `https://${accountId}.r2.cloudflarestorage.com`;
   }
@@ -27,6 +27,7 @@ const getEndpoint = () => {
 export const r2Client = new S3Client({
   region: "auto",
   endpoint: getEndpoint(),
+  forcePathStyle: true,
   credentials: {
     accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
@@ -35,7 +36,6 @@ export const r2Client = new S3Client({
 
 const BUCKET_NAME = process.env.R2_BUCKET || "obscura-objects";
 
-// Initiate Multipart Upload
 export async function createMultipartUpload(objectKey: string) {
   const command = new CreateMultipartUploadCommand({
     Bucket: BUCKET_NAME,
@@ -45,11 +45,10 @@ export async function createMultipartUpload(objectKey: string) {
   return res.UploadId!;
 }
 
-// Generate Presigned PUT URL (1 hour TTL)
 export async function getPresignedPartUrl(
   objectKey: string,
   uploadId: string,
-  partNumber: number
+  partNumber: number,
 ) {
   const command = new UploadPartCommand({
     Bucket: BUCKET_NAME,
@@ -60,11 +59,10 @@ export async function getPresignedPartUrl(
   return await getSignedUrl(r2Client, command, { expiresIn: 3600 });
 }
 
-// Complete Multipart Upload
 export async function completeMultipartUpload(
   objectKey: string,
   uploadId: string,
-  parts: { PartNumber: number; ETag: string }[]
+  parts: { PartNumber: number; ETag: string }[],
 ) {
   const command = new CompleteMultipartUploadCommand({
     Bucket: BUCKET_NAME,
@@ -76,7 +74,10 @@ export async function completeMultipartUpload(
 }
 
 // Abort Multipart Upload
-export async function abortMultipartUpload(objectKey: string, uploadId: string) {
+export async function abortMultipartUpload(
+  objectKey: string,
+  uploadId: string,
+) {
   const command = new AbortMultipartUploadCommand({
     Bucket: BUCKET_NAME,
     Key: objectKey,
@@ -85,7 +86,6 @@ export async function abortMultipartUpload(objectKey: string, uploadId: string) 
   await r2Client.send(command);
 }
 
-// Verify Object Exists (HeadObject)
 export async function verifyObjectExists(objectKey: string) {
   const command = new HeadObjectCommand({
     Bucket: BUCKET_NAME,
