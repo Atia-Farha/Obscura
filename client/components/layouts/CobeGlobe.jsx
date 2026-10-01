@@ -1,85 +1,61 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import createGlobe from 'cobe';
+import { useEffect, useRef, useState } from 'react';
 
 const LOCATIONS = [
-	{
-		id: 'sf',
-		name: 'San Francisco',
-		location: [37.78, -122.44],
-	},
-	{
-		id: 'nyc',
-		name: 'New York',
-		location: [40.71, -74.01],
-	},
-	{
-		id: 'london',
-		name: 'London',
-		location: [51.51, -0.13],
-	},
-	{
-		id: 'tokyo',
-		name: 'Tokyo',
-		location: [35.68, 139.65],
-	},
-	{
-		id: 'sydney',
-		name: 'Sydney',
-		location: [-33.87, 151.21],
-	},
-	{
-		id: 'dubai',
-		name: 'Dubai',
-		location: [25.2, 55.27],
-	},
-	{
-		id: 'paris',
-		name: 'Paris',
-		location: [48.85, 2.35],
-	},
-	{
-		id: 'dhaka',
-		name: 'Dhaka',
-		location: [23.81, 90.41],
-	},
+	{ id: 'sf', name: 'San Francisco', location: [37.78, -122.44] },
+	{ id: 'nyc', name: 'New York', location: [40.71, -74.01] },
+	{ id: 'london', name: 'London', location: [51.51, -0.13] },
+	{ id: 'tokyo', name: 'Tokyo', location: [35.68, 139.65] },
+	{ id: 'sydney', name: 'Sydney', location: [-33.87, 151.21] },
+	{ id: 'dubai', name: 'Dubai', location: [25.2, 55.27] },
+	{ id: 'paris', name: 'Paris', location: [48.85, 2.35] },
+	{ id: 'dhaka', name: 'Dhaka', location: [23.81, 90.41] },
 ];
 
-const ARCS = [
-	{
-		id: 'sf-tokyo',
-		from: [37.78, -122.44],
-		to: [35.68, 139.65],
-	},
-	{
-		id: 'nyc-london',
-		from: [40.71, -74.01],
-		to: [51.51, -0.13],
-	},
-	{
-		id: 'london-dubai',
-		from: [51.51, -0.13],
-		to: [25.2, 55.27],
-	},
-	{
-		id: 'dubai-dhaka',
-		from: [25.2, 55.27],
-		to: [23.81, 90.41],
-	},
-	{
-		id: 'dhaka-tokyo',
-		from: [23.81, 90.41],
-		to: [35.68, 139.65],
-	},
-];
+const TRANSFER_DURATION = 3000;
+const BROADCAST_GAP_MIN = 400;
+const BROADCAST_GAP_MAX = 1400;
 
-export default function CobeSection() {
+function pickRandom(arr, count) {
+	const pool = [...arr];
+	const picks = [];
+	while (picks.length < count && pool.length > 0) {
+		const idx = Math.floor(Math.random() * pool.length);
+		picks.push(pool.splice(idx, 1)[0]);
+	}
+	return picks;
+}
+
+function generateBroadcast(id) {
+	const sender = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
+	const receiverCount = Math.min(LOCATIONS.length - 1, 1 + Math.floor(Math.random() * 3));
+	const receivers = pickRandom(
+		LOCATIONS.filter((l) => l.id !== sender.id),
+		receiverCount,
+	);
+
+	return {
+		id,
+		from: sender.id,
+		to: receivers.map((r) => r.id),
+		fromLocation: sender.location,
+		toLocations: receivers.map((r) => r.location),
+		fromName: sender.name,
+		toNames: receivers.map((r) => r.name),
+		file,
+		startedAt: Date.now(),
+	};
+}
+
+export default function CobeGlobe() {
 	const canvasRef = useRef(null);
 	const globeRef = useRef(null);
 	const animationRef = useRef(null);
 
 	const [isDragging, setIsDragging] = useState(false);
+	const [activeBroadcasts, setActiveBroadcasts] = useState([]);
 
 	const phiRef = useRef(0);
 	const thetaRef = useRef(0.22);
@@ -93,48 +69,66 @@ export default function CobeSection() {
 	});
 
 	useEffect(() => {
-		const canvas = canvasRef.current;
+		let broadcastCounter = 0;
+		let timeoutId;
 
+		const runNext = () => {
+			const concurrent = Math.random() < 0.35 ? 2 : 1;
+			const newBroadcasts = [];
+			for (let i = 0; i < concurrent; i += 1) {
+				newBroadcasts.push(generateBroadcast(`bc-${broadcastCounter}`));
+				broadcastCounter += 1;
+			}
+
+			setActiveBroadcasts((prev) => [...prev, ...newBroadcasts]);
+
+			const completionIds = newBroadcasts.map((b) => b.id);
+			setTimeout(() => {
+				setActiveBroadcasts((prev) => prev.filter((b) => !completionIds.includes(b.id)));
+			}, TRANSFER_DURATION);
+
+			const gap = BROADCAST_GAP_MIN + Math.random() * (BROADCAST_GAP_MAX - BROADCAST_GAP_MIN);
+			timeoutId = setTimeout(runNext, gap);
+		};
+
+		const startTimeout = setTimeout(runNext, 600);
+
+		return () => {
+			clearTimeout(startTimeout);
+			clearTimeout(timeoutId);
+		};
+	}, []);
+
+	useEffect(() => {
+		const canvas = canvasRef.current;
 		if (!canvas) return;
 
 		const size = Math.min(canvas.parentElement?.clientWidth || 600, 700);
-
 		const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
 		const globe = createGlobe(canvas, {
 			devicePixelRatio: pixelRatio,
-
 			width: size * pixelRatio,
 			height: size * pixelRatio,
-
 			phi: phiRef.current,
 			theta: thetaRef.current,
-
-			dark: 0,
-			diffuse: 1.2,
-
+			dark: 1,
+			diffuse: 1.1,
 			mapSamples: 16000,
-			mapBrightness: 6,
-			mapBaseBrightness: 0,
-
-			baseColor: [1, 1, 1],
-			markerColor: [0.35, 0.55, 1],
-			glowColor: [0.65, 0.8, 1],
-
+			mapBrightness: 5,
+			mapBaseBrightness: 0.15,
+			baseColor: [0.22, 0.22, 0.32],
+			markerColor: [0.56, 0.55, 0.66],
+			glowColor: [0.95, 0.68, 0.44],
 			markers: LOCATIONS.map((item) => ({
 				location: item.location,
-				size: item.id === 'dhaka' ? 0.055 : 0.035,
+				size: 0.04,
 				id: item.id,
 			})),
-
-			arcs: ARCS,
-
-			arcColor: [0.3, 0.5, 1],
+			arcs: [],
 			arcWidth: 0.45,
-			arcHeight: 0.25,
-
+			arcHeight: 0.3,
 			markerElevation: 0.02,
-
 			scale: 1,
 			offset: [0, 0],
 			opacity: 1,
@@ -167,6 +161,24 @@ export default function CobeSection() {
 		};
 	}, []);
 
+	useEffect(() => {
+		if (!globeRef.current) return;
+
+		const arcs = [];
+		for (const broadcast of activeBroadcasts) {
+			for (const toLoc of broadcast.toLocations) {
+				arcs.push({
+					from: broadcast.fromLocation,
+					to: toLoc,
+					id: `${broadcast.id}->${arcs.length}`,
+					color: [0.95, 0.68, 0.44],
+				});
+			}
+		}
+
+		globeRef.current.update({ arcs });
+	}, [activeBroadcasts]);
+
 	const handlePointerDown = (event) => {
 		dragRef.current = {
 			active: true,
@@ -177,7 +189,6 @@ export default function CobeSection() {
 		};
 
 		setIsDragging(true);
-
 		canvasRef.current?.setPointerCapture?.(event.pointerId);
 	};
 
@@ -185,99 +196,37 @@ export default function CobeSection() {
 		if (!dragRef.current.active) return;
 
 		const deltaX = event.clientX - dragRef.current.startX;
-
 		const deltaY = event.clientY - dragRef.current.startY;
 
 		phiRef.current = dragRef.current.startPhi + deltaX * 0.005;
-
 		thetaRef.current = dragRef.current.startTheta + deltaY * 0.004;
-
 		thetaRef.current = Math.max(-1.2, Math.min(1.2, thetaRef.current));
 	};
 
 	const handlePointerUp = (event) => {
 		dragRef.current.active = false;
-
 		setIsDragging(false);
-
 		canvasRef.current?.releasePointerCapture?.(event.pointerId);
 	};
 
 	return (
 		<section className="relative w-full overflow-hidden">
-			{/* Top subtle line */}
-			<div className="absolute left-0 right-0 top-0 h-px " />
-
 			<div className="relative w-full overflow-hidden">
-				{/* Heading */}
 				<div className="mx-auto mt-3 w-full px-4 text-center">
-					<h2
-						className="
-              text-[14px]
-              font-semibold
-              tracking-tight
-              text-primary
-              sm:text-lg
-              lg:text-2xl
-            ">
+					<h2 className="text-[14px] font-semibold tracking-tight text-primary sm:text-lg lg:text-2xl">
 						Share files. <span className="text-primary/40">Anywhere in the world.</span>
 					</h2>
 
-					<p
-						className="
-              mx-auto
-              mt-2
-              max-w-2xl
-              text-sm
-              leading-5
-              text-primary/50
-              sm:text-base
-            ">
-						Obscura lets you securely share encrypted files through temporary links — without exposing your data.
-					</p>
+					<p className="mx-auto mt-2 max-w-2xl text-sm leading-5 text-primary/50 sm:text-base">Obscura lets you securely share encrypted files through temporary links — without exposing your data.</p>
 				</div>
 
-				{/* Globe */}
-				<div
-					className="
-            relative
-            mx-auto
-            mt-3
-            flex
-            w-full
-            max-w-[350px]
-            items-center
-            justify-center
-          ">
-					{/* Globe outer glow */}
-					<div
-						className="
-              pointer-events-none
-              absolute
-              inset-[15%]
-              rounded-full
-              bg-blue-500/10
-              blur-[80px]
-            "
-					/>
+				<div className="relative mx-auto mt-3 flex w-full max-w-[350px] items-center justify-center">
+					<div className={`pointer-events-none absolute inset-[15%] rounded-full bg-tertiary/10 blur-[80px] transition-opacity duration-700 ${activeBroadcasts.length > 0 ? 'opacity-100' : 'opacity-60'}`} />
 
-					<div
-						className="
-              relative
-              aspect-square
-              w-full
-              max-w-[400px]
-            ">
+					<div className="relative aspect-square w-full max-w-[400px]">
 						<canvas
 							ref={canvasRef}
-							className="
-                absolute
-                inset-0
-                h-full
-                w-full
-                touch-none
-                select-none
-              "
+							className="absolute inset-0 h-full w-full touch-none select-none"
 							style={{
 								cursor: isDragging ? 'grabbing' : 'grab',
 							}}
@@ -287,79 +236,6 @@ export default function CobeSection() {
 							onPointerCancel={handlePointerUp}
 							onPointerLeave={handlePointerUp}
 						/>
-
-						{/* Marker labels */}
-						{LOCATIONS.map((item) => (
-							<div
-								key={item.id}
-								className="
-                  pointer-events-none
-                  absolute
-                  z-20
-                  whitespace-nowrap
-                  rounded-full
-                  border
-                  border-white/10
-                  bg-black/70
-                  px-1.5
-                  py-1
-                  text-[10px]
-                  font-medium
-                  text-white/80
-                  opacity-0
-                  shadow-lg
-                  backdrop-blur-md
-                  transition-all
-                  duration-300
-                  sm:px-3
-                  sm:py-1
-                  sm:text-xs
-                "
-								style={{
-									positionAnchor: `--cobe-${item.id}`,
-									bottom: 'anchor(top)',
-									left: 'anchor(center)',
-									translate: '-50% -8px',
-									opacity: `var(--cobe-visible-${item.id}, 0)`,
-								}}>
-								{item.name}
-							</div>
-						))}
-
-						{/* Center secure indicator */}
-						<div
-							className="
-                pointer-events-none
-                absolute
-                left-1/2
-                top-1/2
-                z-10
-                -translate-x-1/2
-                -translate-y-1/2
-                text-center
-              ">
-							<div
-								className="
-                  mx-auto
-                  flex
-                  h-10
-                  w-10
-                  items-center
-                  justify-center
-                  rounded-full
-                  border
-                  border-white/10
-                  bg-black/30
-                  text-white/60
-                  backdrop-blur
-                ">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-									<rect x="4" y="10" width="16" height="11" rx="2" />
-
-									<path d="M8 10V7a4 4 0 0 1 8 0v3" />
-								</svg>
-							</div>
-						</div>
 					</div>
 				</div>
 			</div>

@@ -1,6 +1,6 @@
-import { boss } from "./boss";
 import { prisma } from "../lib/prisma";
-import { deleteObjectFromR2 } from "../lib/r2"; 
+import { deleteObjectFromR2 } from "../lib/r2";
+import { boss } from "./boss";
 
 export const registerCleanupJobs = async () => {
   await boss.schedule("expire-shares-job", "*/10 * * * *");

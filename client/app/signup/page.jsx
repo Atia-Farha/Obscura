@@ -1,165 +1,336 @@
 'use client';
 
-import { useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
-import Container from '../../components/layouts/Container';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+
+import { GuestGuard } from '../../components/auth/GuestGuard';
 import CobeGlobe from '../../components/layouts/CobeGlobe';
+import Logo from '../../components/ui/Logo';
+import PasswordInput from '../../components/ui/PasswordInput';
+import { signUp } from '../../lib/auth-client';
+import { fieldClass, labelClass } from '../../lib/fieldClasses';
 
-const SignUp = () => {
-	const [showPassword, setShowPassword] = useState(false);
-	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-	const [password, setPassword] = useState('');
+const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Strong'];
 
-	// password strength validation
+export default function SignUp() {
+	const router = useRouter();
+
+	const {
+		register,
+		handleSubmit,
+		watch,
+		formState: { errors },
+	} = useForm();
+
+	const name = watch('name', '');
+	const email = watch('email', '');
+	const password = watch('password', '');
+	const confirmPassword = watch('confirmPassword', '');
+
 	const hasMinLength = password.length >= 8;
 	const hasNumber = /\d/.test(password);
-	const hasUpperLower = /[a-z]/.test(password) && /[A-Z]/.test(password);
-	const strength = (hasMinLength ? 1 : 0) + (hasNumber ? 1 : 0) + (hasUpperLower ? 1 : 0);
+	const hasUpperLower =
+		/[a-z]/.test(password) && /[A-Z]/.test(password);
+
+	const strength = [
+		hasMinLength,
+		hasNumber,
+		hasUpperLower,
+	].filter(Boolean).length;
+
 	const strengthBars = strength === 3 ? 4 : strength;
 
-	// password strength validation
+	async function onSignUp(data) {
+		const {
+			name,
+			email,
+			password,
+			confirmPassword,
+		} = data;
+
+		if (confirmPassword !== password) {
+			return;
+		}
+
+		if (!(hasMinLength && hasNumber && hasUpperLower)) {
+			return;
+		}
+
+		const { error } = await signUp.email({
+			name,
+			email,
+			password,
+		});
+
+		if (error) {
+			toast.error(
+				error.message ?? "Couldn't create your account. Try again."
+			);
+			return;
+		}
+
+		toast.success(
+			'Account created. Check your email to verify it.'
+		);
+
+		router.push('/login');
+	}
 
 	return (
-		<section className="bg-background">
-			<Container>
-				<div className="bg-background/50 ">
-					<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
-						{/* ================= LEFT SIDE ================= */}
+		<GuestGuard>
+			<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
+				{/* LEFT: branding + globe */}
+				<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
+					<Logo />
 
-						<div className="relative hidden border-r border-[#302e40] bg-background  px-4 py-6 sm:px-8 sm:py-8 lg:flex lg:min-h-screen lg:flex-col">
-							{/* Logo */}
-							<div className="flex items-center gap-2">
-								<div className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-tertiary">
-									<div className="h-1.5 w-1.5 rounded-full bg-tertiary" />
-								</div>
+					<div className="flex flex-1 items-center justify-center">
+						<CobeGlobe />
+					</div>
+				</div>
 
-								<span className="font-bricolage text-[15px] font-semibold text-primary">OBSCURA</span>
+				{/* RIGHT: sign-up form */}
+				<div className="flex min-h-screen flex-col bg-background">
+					{/* Mobile logo */}
+					<div className="flex items-center px-5 pt-6 lg:hidden">
+						<Logo />
+					</div>
+
+					<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
+						<div className="w-full max-w-[400px]">
+							<div className="mb-6">
+								<h1 className="font-bricolage text-[26px] font-bold tracking-tight text-primary sm:text-[30px]">
+									Sign up for Obscura
+								</h1>
+
+								<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">
+									Use your email and choose a strong password.
+								</p>
 							</div>
 
-							{/* Cobe Globe */}
-							<div className="flex flex-1 items-center justify-center">
-								<CobeGlobe />
-							</div>
-						</div>
+							<form
+								className="space-y-4"
+								onSubmit={handleSubmit(onSignUp)}
+								noValidate
+							>
+								{/* Name */}
+								<div>
+									<label htmlFor="name" className={labelClass}>
+										Name
+									</label>
 
-						{/* ================= RIGHT SIDE ================= */}
+									<input
+										id="name"
+										type="text"
+										placeholder="Your name"
+										autoComplete="name"
+										className={fieldClass(errors.name)}
+										{...register('name', {
+											required: 'Name is required.',
+										})}
+									/>
 
-						<div className="flex min-h-screen items-center justify-center bg-background px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10 lg:py-6">
-							<div className="w-full max-w-[500px] px-2 sm:px-4 md:px-6">
-								{/* Heading */}
-								<div className="mb-3 sm:mb-4">
-									<h2 className="text-[25px] font-bold tracking-[-0.8px] text-primary sm:text-[28px] lg:text-[32px]">Create your account</h2>
-
-									<p className="mt-1 text-[12px] text-secondary sm:text-[14px] lg:text-[16px]">Use your email and choose a strong password.</p>
+									{errors.name && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.name.message}
+										</p>
+									)}
 								</div>
 
-								<form className="space-y-2">
-									{/* ================= EMAIL ================= */}
-									<div>
-										<label htmlFor="email" className="mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px] lg:mb-2 lg:text-[14px]">
-											Email
-										</label>
+								{/* Email */}
+								<div>
+									<label htmlFor="email" className={labelClass}>
+										Email
+									</label>
 
-										<input id="email" type="email" placeholder="name@example.com" className="h-[37px] w-full rounded-md border border-[#343145] bg-[#211f30] px-3 text-[12px] text-primary outline-none placeholder:text-[#67637d] transition focus:border-[#817a9e] focus:ring-1 focus:ring-[#817a9e] sm:text-[13px] lg:text-[14px]" />
-									</div>
+									<input
+										id="email"
+										type="email"
+										placeholder="name@example.com"
+										autoComplete="email"
+										className={fieldClass(errors.email)}
+										{...register('email', {
+											required: 'Email is required.',
+											pattern: {
+												value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+												message: 'Enter a valid email address.',
+											},
+										})}
+									/>
 
-									{/* ================= PASSWORD ================= */}
-									<div>
-										<label htmlFor="password" className="mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px] lg:mb-2 lg:text-[14px]">
-											Password
-										</label>
+									{errors.email && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.email.message}
+										</p>
+									)}
+								</div>
 
-										<div className="relative">
-											<input id="password" type={showPassword ? 'text' : 'password'} placeholder="Create a password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-[37px] w-full rounded-md border border-[#343145] bg-[#211f30] px-3 pr-10 text-[12px] text-primary outline-none placeholder:text-[#67637d] focus:border-[#817a9e] focus:ring-1 focus:ring-[#817a9e] sm:text-[13px] lg:text-[14px]" />
+								{/* Password */}
+								<div>
+									<label
+										htmlFor="password"
+										className={labelClass}
+									>
+										Password
+									</label>
 
-											<button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#858198]">
-												{showPassword ? <EyeOff size={16} /> : <Eye size={15} />}
-											</button>
-										</div>
+									<PasswordInput
+										id="password"
+										placeholder="Create a password"
+										autoComplete="new-password"
+										hasError={errors.password}
+										registration={register('password', {
+											required: 'Password is required.',
+											minLength: {
+												value: 8,
+												message:
+													'Password must be at least 8 characters.',
+											},
+											validate: {
+												hasNumber: (value) =>
+													/\d/.test(value) ||
+													'Must include at least one number.',
+												hasUpperLower: (value) =>
+													(/[a-z]/.test(value) &&
+														/[A-Z]/.test(value)) ||
+													'Must include upper and lower case letters.',
+											},
+										})}
+									/>
 
-										{/* Password Strength */}
-										<div className="mt-1 grid grid-cols-4 gap-1">
-											{Array.from({ length: 4 }).map((_, index) => (
-												<div key={index} className={`h-[3px] rounded-full transition-colors duration-200 ${index < strengthBars ? 'bg-tertiary' : 'bg-[#3a374b]'}`} />
+									{errors.password && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.password.message}
+										</p>
+									)}
+
+									{/* Strength */}
+									<div className="mt-2.5 space-y-2">
+										<div className="flex items-center gap-1.5">
+											{Array.from({ length: 4 }).map((_, i) => (
+												<div
+													key={i}
+													className={`h-[3px] flex-1 rounded-full transition-colors duration-300 ${
+														i < strengthBars
+															? 'bg-tertiary'
+															: 'bg-quaternary/60'
+													}`}
+												/>
 											))}
+
+											<span className="w-10 shrink-0 text-right text-[10px] font-medium text-secondary">
+												{password
+													? STRENGTH_LABELS[strength]
+													: ''}
+											</span>
 										</div>
 
-										<p className="mt-1 text-[11px] text-secondary sm:text-[12px] lg:mt-1.5 lg:text-[14px]">Enter a password</p>
+										<div className="space-y-1">
+											<PasswordRequirement valid={hasMinLength}>
+												At least 8 characters
+											</PasswordRequirement>
 
-										{/* Password Requirements */}
-										<div className="mt-1.5 space-y-1 text-[11px] text-secondary sm:text-[12px] lg:mt-2 lg:text-[14px]">
-											<PasswordRequirement valid={hasMinLength}>At least 8 characters</PasswordRequirement>
+											<PasswordRequirement valid={hasNumber}>
+												One number
+											</PasswordRequirement>
 
-											<PasswordRequirement valid={hasNumber}>One number</PasswordRequirement>
-
-											<PasswordRequirement valid={hasUpperLower}>Upper and lower case letters</PasswordRequirement>
-										</div>
-									</div>
-
-									{/* ================= CONFIRM PASSWORD ================= */}
-									<div>
-										<label htmlFor="confirmPassword" className="mb-1.5 block text-[12px] font-semibold text-primary sm:text-[13px] lg:mb-2 lg:text-[14px]">
-											Confirm password
-										</label>
-
-										<div className="relative">
-											<input id="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} placeholder="Re-enter your password" className="h-[37px] w-full rounded-md border border-[#343145] bg-[#211f30] px-3 pr-10 text-[12px] text-primary outline-none placeholder:text-[#67637d] focus:border-[#817a9e] focus:ring-1 focus:ring-[#817a9e] sm:text-[13px] lg:text-[14px]" />
-
-											<button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#858198]">
-												{showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-											</button>
+											<PasswordRequirement valid={hasUpperLower}>
+												Upper &amp; lower case letters
+											</PasswordRequirement>
 										</div>
 									</div>
+								</div>
 
-									{/* ================= CREATE ACCOUNT ================= */}
-									<button type="submit" className="mt-1 h-[38px] w-full rounded-md bg-tertiary text-[12px] font-medium text-black transition hover:bg-[#f5b77d] active:scale-[0.99] sm:text-[13px] lg:text-[14px]">
-										Create account
-									</button>
+								{/* Confirm password */}
+								<div>
+									<label
+										htmlFor="confirmPassword"
+										className={labelClass}
+									>
+										Confirm password
+									</label>
 
-									{/* ================= TERMS ================= */}
-									<p className="pt-0.5 text-[11px] leading-[1.4] text-[#858198] sm:text-[12px] lg:text-[14px]">
-										By creating an account you agree to the{' '}
-										<Link href="#" className="text-primary underline underline-offset-2">
-											Terms
-										</Link>{' '}
-										and{' '}
-										<Link href="#" className="text-primary underline underline-offset-2">
-											Privacy
-										</Link>
-										<br />
-										<Link href="#" className="text-primary underline underline-offset-2">
-											Policy
-										</Link>
-									</p>
+									<PasswordInput
+										id="confirmPassword"
+										placeholder="Re-enter your password"
+										autoComplete="new-password"
+										hasError={errors.confirmPassword}
+										registration={register('confirmPassword', {
+											required:
+												'Please confirm your password.',
+											validate: (value) =>
+												value === password ||
+												'Passwords do not match.',
+										})}
+									/>
 
-									{/* ================= LOGIN ================= */}
-									<p className="pt-1 text-center text-[11px] text-secondary sm:text-[12px] lg:text-[14px]">
-										Already have an account?{' '}
-										<Link href="/login" className="text-primary underline underline-offset-2">
-											Log in
-										</Link>
-									</p>
-								</form>
-							</div>
+									{errors.confirmPassword && (
+										<p className="mt-1.5 text-[11px] text-red-400">
+											{errors.confirmPassword.message}
+										</p>
+									)}
+								</div>
+
+								{/* Submit */}
+								<button
+									type="submit"
+									className="mt-2 h-10 w-full rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]"
+								>
+									Sign up
+								</button>
+
+								{/* Terms */}
+								<p className="pt-1 text-center text-[11px] leading-[1.4] text-secondary sm:text-[12px]">
+									By creating an account you agree to the{' '}
+									<Link
+										href="#"
+										className="text-primary underline underline-offset-2"
+									>
+										Terms
+									</Link>{' '}
+									and{' '}
+									<Link
+										href="#"
+										className="text-primary underline underline-offset-2"
+									>
+										Privacy Policy
+									</Link>
+								</p>
+
+								{/* Login */}
+								<p className="pt-1 text-center text-[12px] text-secondary">
+									Already have an account?{' '}
+									<Link
+										href="/login"
+										className="font-medium text-primary underline underline-offset-2"
+									>
+										Sign in
+									</Link>
+								</p>
+							</form>
 						</div>
 					</div>
 				</div>
-			</Container>
-		</section>
-	);
-};
-
-/* ================= PASSWORD REQUIREMENT ================= */
-
-function PasswordRequirement({ children, valid }) {
-	return (
-		<div className="flex items-center gap-1.5 text-[11px] text-[#9995aa] sm:gap-2 sm:text-[12px] lg:text-[14px]">
-			<span className={`h-2.5 w-2.5 shrink-0 rounded-full border sm:h-3 sm:w-3 transition-colors duration-200 ${valid ? 'border-tertiary bg-tertiary' : 'border-[#5a566d] bg-transparent'}`} />
-
-			<span>{children}</span>
-		</div>
+			</div>
+		</GuestGuard>
 	);
 }
 
-export default SignUp;
+function PasswordRequirement({ children, valid }) {
+	return (
+		<div className="flex items-center gap-2 text-[11px] text-secondary sm:text-[12px]">
+			<span
+				className={`h-2.5 w-2.5 shrink-0 rounded-full border transition-colors duration-200 ${
+					valid
+						? 'border-tertiary bg-tertiary'
+						: 'border-secondary/40 bg-transparent'
+				}`}
+			/>
+
+			<span className={valid ? 'text-primary' : ''}>
+				{children}
+			</span>
+		</div>
+	);
+}

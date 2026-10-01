@@ -1,4 +1,5 @@
 import { Bricolage_Grotesque, Instrument_Sans } from 'next/font/google';
+import { SWRProvider } from '../components/providers/SWRProvider';
 import './globals.css';
 
 const bricolage = Bricolage_Grotesque({
@@ -20,7 +21,12 @@ export const metadata = {
 export default function RootLayout({ children }) {
 	return (
 		<html lang="en" className={`${bricolage.variable} ${instrument.variable} h-full antialiased`}>
-			<body className="min-h-full flex flex-col">{children}</body>
+			<body className="min-h-full flex flex-col">
+
+
+				<SWRProvider>{children}</SWRProvider>
+
+			</body>
 		</html>
 	);
 }
