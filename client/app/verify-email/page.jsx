@@ -1,28 +1,64 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import FullPageLoader from '../../components/ui/FullPageLoader';
 import Logo from '../../components/ui/Logo';
-import { signOut, useSession } from '../../lib/auth-client';
+import { authClient, signOut, useSession } from '../../lib/auth-client';
 
-export default function VerifyEmailPage() {
-	const { data: session, isPending, refetch } = useSession();
+function VerifyEmailInner() {
 	const router = useRouter();
+	const searchParams = useSearchParams();
+	const { data: session, isPending, refetch } = useSession();
 	const [isChecking, setIsChecking] = useState(false);
+	const [isResending, setIsResending] = useState(false);
+	const tokenProcessedRef = useRef(false);
+
+	const tokenParam = searchParams.get('token');
+	const callbackParam = searchParams.get('callbackURL') ?? '/dashboard';
 
 	useEffect(() => {
-		if (!isPending && !session) {
-			router.replace('/login');
-			return;
-		}
+		if (!tokenParam || tokenProcessedRef.current) return;
 
-		if (!isPending && session?.user?.emailVerified) {
-			router.replace('/dashboard');
-		}
-	}, [isPending, session, router]);
+		tokenProcessedRef.current = true;
+		let cancelled = false;
+
+		(async () => {
+			try {
+				const { error } = await authClient.verifyEmail({
+					token: tokenParam,
+					callbackURL: callbackParam,
+				});
+
+				if (cancelled) return;
+
+				if (error) {
+					toast.error(error.message ?? 'Verification link is invalid or has expired.');
+					return;
+				}
+
+				await refetch();
+				toast.success('Email verified successfully!');
+				router.replace(callbackParam);
+			} catch {
+				if (!cancelled) toast.error('Could not verify your email.');
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	}, [tokenParam, callbackParam, refetch, router]);
+
+	useEffect(() => {
+		if (isPending || !session) return;
+
+		if (!session.user?.emailVerified) return;
+
+		if (tokenParam) router.replace('/dashboard');
+	}, [isPending, session, router, tokenParam]);
 
 	const handleCheckVerification = async () => {
 		setIsChecking(true);
@@ -41,6 +77,28 @@ export default function VerifyEmailPage() {
 			toast.error('Could not check verification status.');
 		} finally {
 			setIsChecking(false);
+		}
+	};
+
+	const handleResend = async () => {
+		setIsResending(true);
+
+		try {
+			const { error } = await authClient.sendVerificationEmail({
+				email: session?.user?.email,
+				callbackURL: '/verify-email',
+			});
+
+			if (error) {
+				toast.error(error.message ?? "Couldn't resend verification email.");
+				return;
+			}
+
+			toast.success('Verification email sent. Check your inbox.');
+		} catch {
+			toast.error('Could not resend verification email.');
+		} finally {
+			setIsResending(false);
 		}
 	};
 
@@ -84,11 +142,23 @@ export default function VerifyEmailPage() {
 						{isChecking ? 'Checking...' : "I've verified my email"}
 					</button>
 
-					<button type="button" onClick={handleLogout} className="btn-secondary mt-3 w-full">
+					<button type="button" onClick={handleResend} disabled={isResending} className="btn-secondary mt-3 w-full">
+						{isResending ? 'Sending…' : 'Resend verification email'}
+					</button>
+
+					<button type="button" onClick={handleLogout} className="mt-3 w-full text-[11px] uppercase tracking-[0.18em] text-secondary transition-colors duration-500 hover:text-tertiary">
 						Log out
 					</button>
 				</div>
 			</div>
 		</div>
+	);
+}
+
+export default function VerifyEmailPage() {
+	return (
+		<Suspense fallback={<FullPageLoader />}>
+			<VerifyEmailInner />
+		</Suspense>
 	);
 }

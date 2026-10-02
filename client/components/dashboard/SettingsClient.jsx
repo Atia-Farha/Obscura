@@ -9,12 +9,13 @@ import { toast } from 'sonner';
 import { authClient, signOut, useSession } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
 import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
+import { updateMe, deleteMe } from '../../lib/user';
 import { Card, CardHeader } from '../ui/Card';
 import PasswordInput from '../ui/PasswordInput';
 import PasswordRule from '../ui/PasswordRule';
 
 const SettingsClient = () => {
-	const { data: session, isPending: sessionLoading } = useSession();
+	const { data: session, isPending: sessionLoading, refetch: refetchSession } = useSession();
 
 	const methods = useForm({
 		defaultValues: {
@@ -31,7 +32,6 @@ const SettingsClient = () => {
 
 	const { reset } = methods;
 
-	// Load the real Better Auth user into the form
 	useEffect(() => {
 		if (session?.user) {
 			reset({
@@ -53,7 +53,7 @@ const SettingsClient = () => {
 	return (
 		<FormProvider {...methods}>
 			<div className="space-y-6">
-				<NameCard />
+				<NameCard refetchSession={refetchSession} />
 				<EmailCard />
 				<PasswordCard />
 				<SessionCard />
@@ -63,7 +63,7 @@ const SettingsClient = () => {
 	);
 };
 
-function NameCard() {
+function NameCard({ refetchSession }) {
 	const {
 		register,
 		handleSubmit,
@@ -71,16 +71,16 @@ function NameCard() {
 	} = useFormContext();
 
 	const onSave = async (data) => {
-		const { error } = await authClient.updateUser({
-			name: data.fullName,
-		});
-
-		if (error) {
-			toast.error(error.message ?? "Couldn't update your name.");
+		try {
+			await updateMe({ name: data.fullName });
+		} catch (err) {
+			toast.error(err?.message ?? "Couldn't update your name.");
 			return;
 		}
 
 		toast.success('Personal information updated.');
+
+		await refetchSession?.();
 	};
 
 	return (
@@ -378,14 +378,14 @@ function DeleteCard() {
 			return;
 		}
 
-		const { error } = await authClient.deleteUser({
-			password: data.deletePassword,
-		});
-
-		if (error) {
-			toast.error(error.message ?? "Couldn't delete your account.");
+		try {
+			await deleteMe();
+		} catch (err) {
+			toast.error(err?.message ?? "Couldn't delete your account.");
 			return;
 		}
+
+		await signOut();
 
 		toast.success('Account deleted successfully.');
 		router.push('/login');

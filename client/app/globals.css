@@ -61,7 +61,6 @@ input[type='reset']:disabled,
 	}
 }
 
-/* Sonner toast: success variant — tertiary color for text, border and icon. */
 [data-sonner-toast][data-type='success'] {
 	color: var(--tertiary) !important;
 	border-color: var(--tertiary) !important;
@@ -76,7 +75,6 @@ input[type='reset']:disabled,
 	color: var(--tertiary) !important;
 }
 
-/* Close button on success toast — recolor its circle and icon to tertiary. */
 [data-sonner-toast][data-type='success'] [data-close-button] {
 	background-color: var(--tertiary) !important;
 	color: var(--input-bg) !important;
@@ -87,7 +85,6 @@ input[type='reset']:disabled,
 	color: var(--input-bg) !important;
 }
 
-/* Sonner toast: error variant — neon red color for text, border, icon and close button. */
 [data-sonner-toast][data-type='error'] {
 	color: #ff0040 !important;
 	border-color: #ff0040 !important;

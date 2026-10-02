@@ -53,7 +53,6 @@ export default function SignUp() {
 	return (
 		<GuestGuard>
 			<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
-				{/* LEFT: branding + globe */}
 				<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
 					<Logo size="lg" />
 
@@ -62,14 +61,11 @@ export default function SignUp() {
 					</div>
 				</div>
 
-				{/* RIGHT: sign-up form */}
 				<div className="flex min-h-screen flex-col bg-background">
-					{/* Mobile logo */}
 					<div className="flex items-center px-5 pt-6 lg:hidden">
 						<Logo size="lg" />
 					</div>
 
-					{/* Back button (top-right, visible on all sizes) */}
 					<div className="flex items-center justify-end px-5 pt-5 lg:px-8 lg:pt-7">
 						<BackButton />
 					</div>
@@ -83,7 +79,6 @@ export default function SignUp() {
 							</div>
 
 							<form className="space-y-4" onSubmit={handleSubmit(onSignUp)} noValidate>
-								{/* Name */}
 								<div>
 									<label htmlFor="name" className={labelClass}>
 										Name
@@ -103,7 +98,6 @@ export default function SignUp() {
 									{errors.name && <p className="mt-1.5 text-[11px] text-red-400">{errors.name.message}</p>}
 								</div>
 
-								{/* Email */}
 								<div>
 									<label htmlFor="email" className={labelClass}>
 										Email
@@ -127,7 +121,6 @@ export default function SignUp() {
 									{errors.email && <p className="mt-1.5 text-[11px] text-red-400">{errors.email.message}</p>}
 								</div>
 
-								{/* Password */}
 								<div>
 									<label htmlFor="password" className={labelClass}>
 										Password
@@ -150,7 +143,6 @@ export default function SignUp() {
 
 									{errors.password && <p className="mt-1.5 text-[11px] text-red-400">{errors.password.message}</p>}
 
-									{/* Strength */}
 									<div className="mt-2.5 space-y-2">
 										<div className="flex items-center gap-1.5">
 											{STRENGTH_BARS.map((item) => (
@@ -169,7 +161,6 @@ export default function SignUp() {
 									</div>
 								</div>
 
-								{/* Confirm password */}
 								<div>
 									<label htmlFor="confirmPassword" className={labelClass}>
 										Confirm password
@@ -189,12 +180,10 @@ export default function SignUp() {
 									{errors.confirmPassword && <p className="mt-1.5 text-[11px] text-red-400">{errors.confirmPassword.message}</p>}
 								</div>
 
-								{/* Submit */}
 								<button type="submit" disabled={isSubmitting} className="btn-primary mt-2 w-full">
 									{isSubmitting ? 'Creating…' : 'Sign up'}
 								</button>
 
-								{/* Login */}
 								<p className="pt-1 text-center text-[12px] text-secondary">
 									Already have an account?{' '}
 									<Link href="/login" className="font-medium text-primary underline underline-offset-2 transition-colors duration-500 hover:text-tertiary">

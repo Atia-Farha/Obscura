@@ -161,9 +161,7 @@ export default function CobeGlobe() {
 							phi: phiRef.current,
 							theta: thetaRef.current,
 						});
-					} catch {
-						// Silent catch if context is lost
-					}
+					} catch {}
 
 					animId = requestAnimationFrame(animate);
 				};
@@ -183,9 +181,7 @@ export default function CobeGlobe() {
 			if (globe) {
 				try {
 					globe.destroy();
-				} catch {
-					// Ignore cleanup errors
-				}
+				} catch {}
 			}
 			globeRef.current = null;
 		};

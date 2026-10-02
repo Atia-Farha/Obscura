@@ -9,6 +9,7 @@ import { APP_BASE_URL } from '../../../lib/env';
 import { formatBytes } from '../../../lib/format';
 import { revokeShare } from '../../../lib/shares';
 import { formatRelativeTime } from '../../../lib/time';
+import { useTier } from '../../../lib/useTier';
 
 function buildShareLink(shareId) {
 	return `${APP_BASE_URL}/s/${shareId}`;
@@ -98,10 +99,14 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 export default function SharedPage() {
 	const [revokingId, setRevokingId] = useState(null);
 
-	const swrKey = '/api/v1/shares?limit=50';
+	const swrKey = '/api/v1/shares';
 	const { data, error, isLoading, mutate } = useSWR(swrKey);
 
-	const shares = data?.shares ?? [];
+	const shares = Array.isArray(data) ? data : [];
+
+	const { tier, isPro, maxActiveShares, isLoading: tierLoading } = useTier();
+	const activeCount = shares.filter((s) => s.status === 'ACTIVE' || s.status === 'UPLOADING').length;
+	const atActiveLimit = activeCount >= maxActiveShares;
 
 	const handleRevoke = async (shareId) => {
 		setRevokingId(shareId);
@@ -109,10 +114,8 @@ export default function SharedPage() {
 			await mutate(
 				async (current) => {
 					await revokeShare(shareId);
-					return {
-						...current,
-						shares: (current?.shares ?? []).map((s) => (s.id === shareId ? { ...s, status: 'REVOKED' } : s)),
-					};
+					const list = Array.isArray(current) ? current : [];
+					return list.map((s) => (s.id === shareId ? { ...s, status: 'REVOKED' } : s));
 				},
 				{ revalidate: true },
 			);
@@ -130,6 +133,15 @@ export default function SharedPage() {
 				<div className="space-y-1">
 					<h1 className="font-bricolage text-[22px] font-bold tracking-tight text-tertiary sm:text-2xl">Past Shares</h1>
 					<p className="text-[12px] text-secondary sm:text-sm">Files you have shared and links you have sent.</p>
+					{!tierLoading && (
+						<p className="text-[11px] text-secondary">
+							Plan: <span className={isPro ? 'font-semibold text-tertiary' : 'font-medium text-primary'}>{tier}</span>
+							<span className="mx-1.5 text-secondary/50">·</span>
+							<span className={atActiveLimit ? 'font-semibold text-red-400' : ''}>
+								{activeCount} / {maxActiveShares} active
+							</span>
+						</p>
+					)}
 				</div>
 
 				<button type="button" onClick={() => mutate()} disabled={isLoading} title="Refresh list" className="flex h-9 w-9 items-center justify-center rounded-lg border border-quaternary bg-quaternary/20 text-secondary transition-colors duration-500 hover:bg-quaternary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50">

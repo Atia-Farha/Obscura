@@ -79,7 +79,6 @@ function SignInForm() {
 	return (
 		<>
 			<div className="flex min-h-screen flex-col bg-background">
-				{/* Top bar: logo on mobile only, back button right-aligned on all sizes */}
 				<div className="flex items-center justify-between px-5 pt-6 sm:px-8 sm:pt-7">
 					<div className="lg:hidden">
 						<Logo size="lg" />
@@ -97,7 +96,6 @@ function SignInForm() {
 						</div>
 
 						<form className="space-y-4" onSubmit={handleSubmit(onSignIn)} noValidate>
-							{/* Email */}
 							<div>
 								<label htmlFor="email" className={labelClass}>
 									Email
@@ -121,7 +119,6 @@ function SignInForm() {
 								{errors.email && <p className="mt-1.5 text-[11px] text-red-400">{errors.email.message}</p>}
 							</div>
 
-							{/* Password */}
 							<div>
 								<div className="mb-2 flex items-center justify-between">
 									<label htmlFor="password" className={labelClass}>
@@ -148,15 +145,12 @@ function SignInForm() {
 								{errors.password && <p className="mt-1.5 text-[11px] text-red-400">{errors.password.message}</p>}
 							</div>
 
-							{/* Better Auth error */}
 							{errors.root && <p className="text-[12px] text-red-400">{errors.root.message}</p>}
 
-							{/* Submit */}
 							<button type="submit" disabled={isSubmitting} className="btn-primary mt-2 w-full">
 								{isSubmitting ? 'Signing in…' : 'Sign in'}
 							</button>
 
-							{/* Create account */}
 							<p className="pt-1 text-center text-[12px] text-secondary">
 								Don&apos;t have an account?{' '}
 								<Link href="/signup" className="font-medium text-primary underline underline-offset-2 transition-colors duration-500 hover:text-tertiary">
@@ -168,7 +162,6 @@ function SignInForm() {
 				</div>
 			</div>
 
-			{/* Forgot password modal */}
 			<Modal open={showForgotModal} onClose={closeForgotModal} title="Forgot password?" description="Enter your email and we'll send you a reset link.">
 				{forgotSent ? (
 					<p className="text-[12px] text-secondary sm:text-[13px]">If an account exists for that email, a reset link is on its way.</p>
@@ -211,7 +204,6 @@ export default function SignIn() {
 	return (
 		<GuestGuard>
 			<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
-				{/* LEFT: branding + globe */}
 				<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
 					<Logo size="lg" />
 
@@ -220,7 +212,6 @@ export default function SignIn() {
 					</div>
 				</div>
 
-				{/* RIGHT: sign-in form (wrapped in Suspense because useSearchParams forces dynamic rendering) */}
 				<Suspense fallback={<FullPageLoader />}>
 					<SignInForm />
 				</Suspense>

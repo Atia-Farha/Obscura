@@ -19,7 +19,6 @@ export default function MobileNav({ open, onClose }) {
 	const userName = session?.user?.name ?? '';
 	const userEmail = session?.user?.email ?? '';
 
-	// Close the menu whenever the route changes, but only if it's currently open.
 	useEffect(() => {
 		if (open) onClose?.();
 		// eslint-disable-next-line react-hooks/exhaustive-deps

@@ -7,7 +7,6 @@ export default function BackButton({ className = '', fallback = '/', label = 'Ba
 	const router = useRouter();
 
 	function handleBack() {
-		// If there's history to pop, go back. Otherwise fall back to a safe page.
 		if (typeof window !== 'undefined' && window.history.length > 1) {
 			router.back();
 		} else {

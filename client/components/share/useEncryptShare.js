@@ -1,20 +1,8 @@
 'use client';
 
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { useSWRConfig } from 'swr';
 
-// Pipeline orchestration extracted so the heavy dependencies (libsodium-sumo,
-// fflate, the web worker) are only imported when the user actually clicks
-// "Encrypt & Upload" — not when the share page first loads.
-//
-// `useEncryptShare` returns:
-//     encryptShare(): kick off the pipeline; transitions the parent through
-//                     'preparing' → 'encrypting' → 'uploading' → 'finalizing' → 'ready'
-//     abortShare():  cancel the in-flight pipeline and tell the server.
-//     cleanup():     destroy the worker and abort controllers on unmount.
-//
-// All UI state changes are signalled via `onStatus(phase, payload)` so the
-// hook owns the orchestration timeline, not the form component.
 export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 	const partsRef = useRef([]);
 	const objectSizeRef = useRef(0);
@@ -50,7 +38,6 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 	const encryptShare = async ({ totalBytes }) => {
 		emit('preparing');
 
-		// Pull the encryption libs lazily so they don't ship on first page load.
 		const [{ generateCEK, encodeCEK }, { createPipeline }, { initiateShare, completeShare }, { APP_BASE_URL }] = await Promise.all([import('../../lib/crypto/keys.js'), import('../../lib/pipeline/client.js'), import('../../lib/shares.js'), import('../../lib/env.js')]);
 
 		if (abortedRef.current) return;
@@ -66,7 +53,7 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 		partsRef.current = [];
 		objectSizeRef.current = 0;
 
-		emit('encrypting', { bytesProcessed: 0, totalBytes });
+		emit('encrypting', { bytesProcessed: 0, totalBytes, totalParts: 0 });
 
 		const pipeline = createPipeline({
 			onProgress(bytesProcessed, total) {
@@ -162,7 +149,7 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 				}
 
 				const link = `${APP_BASE_URL}/s/${shareId}#${await encodeCEK(cekBytes)}`;
-				globalMutate('/api/v1/shares?limit=50');
+				globalMutate('/api/v1/shares');
 				emit('ready', { shareUrl: link, objectSize, partCount });
 			},
 
@@ -183,19 +170,10 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 		pipelineRef.current?.abort();
 		abortControllerRef.current?.abort();
 
-		if (shareIdRef.current) {
-			try {
-				const api = (await import('../../lib/api.js')).default;
-				await api.post(`/api/v1/shares/${shareIdRef.current}/abort`);
-			} catch (err) {
-				console.warn('[useEncryptShare] abort request failed', err);
-			}
-		}
-
 		emit('aborted');
 	};
 
-	const cleanup = () => {
+	const cleanup = useCallback(() => {
 		pipelineRef.current?.destroy();
 		pipelineRef.current = null;
 		abortControllerRef.current?.abort();
@@ -209,7 +187,7 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 			progressRafRef.current = null;
 		}
 		pendingProgressRef.current = null;
-	};
+	}, []);
 
 	return { encryptShare, abortShare, cleanup };
 }

@@ -1,7 +1,3 @@
-// Static placeholder for the WebGL globe on auth pages.
-// The real CobeGlobe (which spins up a WebGL context and a requestAnimationFrame
-// loop on every render) is loaded lazily via next/dynamic so it doesn't block
-// the initial paint of /login and /signup.
 export default function GlobeFallback() {
 	return (
 		<section aria-hidden="true" className="relative w-full overflow-hidden">

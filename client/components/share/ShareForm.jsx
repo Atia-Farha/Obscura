@@ -3,15 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Check, CheckCircle2, Clock, CloudUpload, Copy, ExternalLink, Hash, Infinity as InfinityIcon, Loader2, Lock, RotateCcw, ShieldCheck, Zap } from 'lucide-react';
+import { Check, CheckCircle2, Clock, CloudUpload, Copy, Crown, ExternalLink, Hash, Infinity as InfinityIcon, Loader2, Lock, RotateCcw, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import FileDropzone from './FileDropzone';
 import { useEncryptShare } from './useEncryptShare';
 import { Card, CardHeader } from '../ui/Card';
 import { labelClass, fieldClass } from '../../lib/fieldClasses';
 import { formatBytes, formatDuration } from '../../lib/format';
-import { MAX_UPLOAD_BYTES as MAX_TOTAL_BYTES } from '../../lib/limits';
-
-const MAX_DURATION_MIN = 12 * 60;
+import { useTier } from '../../lib/useTier';
 
 const USE_MODES = [
 	{
@@ -30,6 +28,9 @@ const USE_MODES = [
 
 export default function ShareForm() {
 	const [files, setFiles] = useState([]);
+
+	const { tier, isPro, maxShareSize: MAX_TOTAL_BYTES, maxExpiryHours } = useTier();
+	const MAX_DURATION_MIN = maxExpiryHours * 60;
 
 	const [phase, setPhase] = useState('idle');
 	const [progress, setProgress] = useState({ bytesProcessed: 0, totalBytes: 0 });
@@ -74,6 +75,14 @@ export default function ShareForm() {
 				}
 				break;
 			}
+			case 'encrypting': {
+				// Seed progress with the real totalBytes so the UI doesn't
+				// flash "0 B of 0 B" while the worker boots and emits its
+				// first real progress event.
+				setProgress({ bytesProcessed: 0, totalBytes: rest.totalBytes ?? 0 });
+				setPhase('encrypting');
+				break;
+			}
 			case 'ready':
 				setShareUrl(rest.shareUrl);
 				setEncryptedSummary({ objectSize: rest.objectSize, partCount: rest.partCount });
@@ -104,6 +113,13 @@ export default function ShareForm() {
 			cleanup();
 		};
 	}, [cleanup]);
+
+	useEffect(() => {
+		const currentHours = Number(hoursVal) || 0;
+		if (currentHours > maxExpiryHours) {
+			setValue('hours', maxExpiryHours, { shouldValidate: true, shouldDirty: true });
+		}
+	}, [maxExpiryHours, hoursVal, setValue]);
 
 	const resetToIdle = () => {
 		cleanup();
@@ -137,13 +153,10 @@ export default function ShareForm() {
 			return;
 		}
 		if (overLimit) {
-			toast.error(`Files exceed ${formatBytes(MAX_TOTAL_BYTES)} limit (currently ${formatBytes(totalBytes)}).`);
+			toast.error(`Files exceed the ${tier} plan limit of ${formatBytes(MAX_TOTAL_BYTES)} (currently ${formatBytes(totalBytes)}).`);
 			return;
 		}
 
-		// The hook will dynamically load libsodium + fflate + the worker
-		// the first time the user actually submits. It also owns the phase
-		// transitions (preparing → encrypting → uploading → finalizing → ready).
 		await encryptShare({ totalBytes });
 	};
 
@@ -178,7 +191,7 @@ export default function ShareForm() {
 					<CardHeader
 						eyebrow="Step 1"
 						title="Select files"
-						description={`Drop one or more files. Encrypted before upload, max ${formatBytes(MAX_TOTAL_BYTES)} total.`}
+						description={`Drop one or more files. Encrypted before upload, max ${formatBytes(MAX_TOTAL_BYTES)} total on your ${tier} plan.`}
 						action={
 							files.length > 0 &&
 							!isBusy && (
@@ -249,13 +262,13 @@ export default function ShareForm() {
 				<div className="space-y-3">
 					<div className="flex items-center justify-between">
 						<label className={labelClass}>Expiration</label>
-						<span className="text-[10.5px] uppercase tracking-[0.14em] text-secondary/70">max 12 hours</span>
+						<span className="text-[10.5px] uppercase tracking-[0.14em] text-secondary/70">max {formatDuration(maxExpiryHours, 0)}</span>
 					</div>
 
 					<div className="grid grid-cols-2 gap-3">
 						<div>
 							<div className="relative">
-								<input id="hours-input" type="number" min={0} max={12} disabled={isBusy} className={`${fieldClass(errors.hours)} pr-9`} {...register('hours', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: 12, message: 'Maximum 12.' }, valueAsNumber: true })} />
+								<input id="hours-input" type="number" min={0} max={maxExpiryHours} disabled={isBusy} className={`${fieldClass(errors.hours)} pr-9`} {...register('hours', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: maxExpiryHours, message: `Maximum ${maxExpiryHours} hours on your ${tier} plan.` }, valueAsNumber: true })} />
 								<span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-secondary">h</span>
 							</div>
 							{errors.hours && <p className="mt-1.5 text-[11px] text-red-400">{errors.hours.message}</p>}
@@ -278,6 +291,8 @@ export default function ShareForm() {
 					</div>
 				</div>
 			</Card>
+
+			{phase === 'idle' && !isPro && totalBytes > 0 && <UpgradeBanner variant={overLimit ? 'hard' : totalBytes / MAX_TOTAL_BYTES > 0.8 ? 'soft' : null} overLimit={overLimit} currentBytes={totalBytes} maxBytes={MAX_TOTAL_BYTES} />}
 
 			{phase === 'idle' && (
 				<div className="pt-1">
@@ -449,6 +464,29 @@ function MetaTile({ label, value, sub }) {
 			<p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-secondary/70">{label}</p>
 			<p className="mt-1 truncate text-[13px] font-semibold text-primary">{value}</p>
 			{sub && <p className="mt-0.5 truncate text-[11px] text-secondary">{sub}</p>}
+		</div>
+	);
+}
+
+function UpgradeBanner({ variant, currentBytes, maxBytes }) {
+	if (!variant) return null;
+
+	const isHard = variant === 'hard';
+
+	return (
+		<div role="status" className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${isHard ? 'border-red-500/30 bg-red-500/8' : 'border-tertiary/30 bg-tertiary/8'}`}>
+			<div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isHard ? 'bg-red-500/15 text-red-400' : 'bg-tertiary/15 text-tertiary'}`}>{isHard ? <Sparkles size={15} strokeWidth={1.75} /> : <Crown size={15} strokeWidth={1.75} />}</div>
+
+			<div className="min-w-0 flex-1">
+				<p className={`text-[12.5px] font-semibold ${isHard ? 'text-red-300' : 'text-primary'}`}>{isHard ? `Files exceed the FREE plan (${formatBytes(maxBytes)} max)` : `You're approaching the FREE plan limit`}</p>
+
+				<p className="mt-0.5 text-[11.5px] leading-relaxed text-secondary">{isHard ? `Currently ${formatBytes(currentBytes)} selected. PRO unlocks 2 GB per share, 7-day links, and 25 active shares.` : `Currently ${formatBytes(currentBytes)} of ${formatBytes(maxBytes)} used. PRO raises the cap to 2 GB.`}</p>
+			</div>
+
+			<button type="button" disabled title="Upgrade flow coming soon" className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-quaternary bg-quaternary/30 px-3 text-[11px] font-semibold text-secondary opacity-60">
+				<Crown size={11} strokeWidth={2} />
+				Upgrade
+			</button>
 		</div>
 	);
 }

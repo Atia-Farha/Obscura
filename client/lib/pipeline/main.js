@@ -2,40 +2,17 @@ import { Zip, ZipPassThrough } from 'fflate';
 import { getSodium } from '../crypto/sodium.js';
 import { PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, PART_SIZE, SECRETSTREAM_HEADER_BYTES, encodeObjectHeader } from '../crypto/format.js';
 
-let aborted = false;
-
-self.onmessage = async (event) => {
-	const { type, payload } = event.data ?? {};
-
-	if (type === 'abort') {
-		aborted = true;
-	} else if (type === 'start') {
-		aborted = false;
-
-		try {
-			await runPipeline(payload.files, payload.cekBytes);
-		} catch (err) {
-			if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
-		}
-	}
-};
-
-const throwIfAborted = () => {
-	if (aborted) throw new Error('Aborted');
-};
-
-async function runPipeline(files, cekBytes) {
+export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isAborted }) {
 	if (!files?.length) throw new Error('No files provided to pipeline.');
-
 	if (!(cekBytes instanceof Uint8Array) || cekBytes.length !== 32) {
 		throw new Error('Invalid CEK: expected Uint8Array(32).');
 	}
 
 	const sodium = await getSodium();
 	const totalBytes = files.reduce((sum, f) => sum + (f.size || 0), 0);
-	let bytesZipped = 0;
-	const { state: ssState, header: ssHeader } = sodium.crypto_secretstream_xchacha20poly1305_init_push(cekBytes);
 
+	const ssState = sodium.crypto_secretstream_xchacha20poly1305_init_push(cekBytes);
+	const ssHeader = ssState.header;
 	if (ssHeader.byteLength !== SECRETSTREAM_HEADER_BYTES) {
 		throw new Error(`Unexpected secretstream header size: ${ssHeader.byteLength}`);
 	}
@@ -50,29 +27,28 @@ async function runPipeline(files, cekBytes) {
 	let partFill = 0;
 	let partNumber = 1;
 	let totalCiphertextBytes = 0;
-	let headerWritten = false;
+	let headerWritten = 0;
+	let bytesZipped = 0;
+
+	const throwIfAborted = () => {
+		if (isAborted()) throw new Error('Aborted');
+	};
 
 	function chunk(bytes, size, onChunk) {
 		let offset = 0;
-
 		while (offset + size <= bytes.byteLength) {
 			onChunk(bytes.subarray(offset, offset + size));
 			offset += size;
 		}
-
 		return bytes.subarray(offset);
 	}
 
-	const flushPart = async (data, isFinal) => {
+	function flushPart(data, isFinal) {
 		totalCiphertextBytes += data.byteLength;
+		onPart?.(partNumber++, new Blob([data]), isFinal);
+	}
 
-		self.postMessage({
-			type: 'part',
-			payload: { partNumber: partNumber++, blob: new Blob([data]), isFinal },
-		});
-	};
-
-	const encryptChunk = async (plain, isFinal) => {
+	function encryptChunk(plain, isFinal) {
 		throwIfAborted();
 		const tag = isFinal ? TAG_FINAL : TAG_MSG;
 		const cipher = sodium.crypto_secretstream_xchacha20poly1305_push(ssState, plain, null, tag);
@@ -82,37 +58,47 @@ async function runPipeline(files, cekBytes) {
 		}
 
 		const payload = headerWritten ? cipher : concat(objectHeader, cipher);
-		headerWritten = true;
+		headerWritten = 1;
 
 		let pending = payload;
-
 		while (pending.byteLength >= PART_SIZE) {
-			await flushPart(pending.subarray(0, PART_SIZE), false);
+			flushPart(pending.subarray(0, PART_SIZE), false);
 			pending = pending.subarray(PART_SIZE);
 		}
 
 		partBuf.set(pending, 0);
 		partFill = pending.byteLength;
-	};
+	}
 
-	const feedPlaintext = async (bytes) => {
-		const leftover = chunk(bytes, PLAINTEXT_CHUNK_SIZE, async (full) => {
+	function feedPlaintext(bytes) {
+		const leftover = chunk(bytes, PLAINTEXT_CHUNK_SIZE, (full) => {
 			const { fill } = append(plainBuf, plainFill, full);
 			plainFill = fill;
-			await encryptChunk(plainBuf.subarray(0, plainFill), false);
+			encryptChunk(plainBuf.subarray(0, plainFill), false);
 			plainFill = 0;
 		});
 		const { fill } = append(plainBuf, plainFill, leftover);
 		plainFill = fill;
-	};
+	}
+
+	function yieldToMain() {
+		return new Promise((resolve) => setTimeout(resolve, 0));
+	}
 
 	await new Promise((resolve, reject) => {
-		const zip = new Zip((err, chunk) => {
-			if (err) return reject(err);
-
-			feedPlaintext(chunk).then(() => {
-				if (aborted) reject(new Error('Aborted'));
-			}, reject);
+		let pending = Promise.resolve();
+		const zip = new Zip((err, data) => {
+			if (err) {
+				pending = pending.then(() => {
+					throw err;
+				});
+				return;
+			}
+			pending = pending
+				.then(() => feedPlaintext(data))
+				.then(() => {
+					if (isAborted()) throw new Error('Aborted');
+				});
 		});
 
 		(async () => {
@@ -129,31 +115,27 @@ async function runPipeline(files, cekBytes) {
 						if (done) break;
 						entry.push(value, false);
 						bytesZipped += value.byteLength;
-						self.postMessage({
-							type: 'progress',
-							payload: { bytesProcessed: bytesZipped, totalBytes },
-						});
+						onProgress?.(bytesZipped, totalBytes);
 					}
 
 					entry.push(new Uint8Array(0), true);
+
+					await yieldToMain();
 				}
 
 				zip.end();
+				await pending;
+				resolve();
 			} catch (err) {
 				reject(err);
 			}
 		})();
-
-		setTimeout(resolve, 0);
 	});
 
-	await encryptChunk(plainFill ? plainBuf.subarray(0, plainFill) : new Uint8Array(0), true);
-	if (partFill) await flushPart(partBuf.subarray(0, partFill), true);
+	encryptChunk(plainFill ? plainBuf.subarray(0, plainFill) : new Uint8Array(0), true);
+	if (partFill) flushPart(partBuf.subarray(0, partFill), true);
 
-	self.postMessage({
-		type: 'done',
-		payload: { partCount: partNumber - 1, objectSize: totalCiphertextBytes },
-	});
+	return { partCount: partNumber - 1, objectSize: totalCiphertextBytes };
 }
 
 function append(dst, fill, src) {

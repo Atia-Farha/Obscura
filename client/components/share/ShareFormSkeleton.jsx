@@ -1,5 +1,3 @@
-// Lightweight skeleton shown while the ShareFormClient chunk is loading.
-// Stays out of the lazy chunk so it ships in the page bundle immediately.
 export default function ShareFormSkeleton() {
 	return (
 		<div className="space-y-6" aria-hidden="true">
