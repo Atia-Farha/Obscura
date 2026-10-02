@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import FullPageLoader from '../../components/ui/FullPageLoader';
 import PasswordInput from '../../components/ui/PasswordInput';
 import PasswordRule from '../../components/ui/PasswordRule';
 import { resetPassword } from '../../lib/auth-client';
@@ -12,7 +14,7 @@ import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../l
 
 const STRENGTH_BARS = [0, 1, 2, 3];
 
-export default function ResetPasswordPage() {
+function ResetPasswordForm() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const token = searchParams.get('token');
@@ -131,5 +133,13 @@ export default function ResetPasswordPage() {
 				)}
 			</div>
 		</section>
+	);
+}
+
+export default function ResetPasswordPage() {
+	return (
+		<Suspense fallback={<FullPageLoader />}>
+			<ResetPasswordForm />
+		</Suspense>
 	);
 }
