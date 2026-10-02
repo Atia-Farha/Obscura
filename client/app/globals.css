@@ -7,21 +7,15 @@
 	--quaternary: #303047;
 	--background: #171625;
 	--input-bg: #1d1b2c;
-	--color-primary: var(--primary);
-	--color-secondary: var(--secondary);
-	--color-tertiary: var(--tertiary);
-	--color-quaternary: var(--quaternary);
-	--color-background: var(--background);
-	--color-input-bg: var(--input-bg);
 }
 
 @theme {
-	--color-primary: var(--color-primary);
-	--color-secondary: var(--color-secondary);
-	--color-tertiary: var(--color-tertiary);
-	--color-background: var(--color-background);
-	--color-quaternary: var(--color-quaternary);
-	--color-input-bg: var(--color-input-bg);
+	--color-primary: var(--primary);
+	--color-secondary: var(--secondary);
+	--color-tertiary: var(--tertiary);
+	--color-background: var(--background);
+	--color-quaternary: var(--quaternary);
+	--color-input-bg: var(--input-bg);
 }
 
 @theme inline {
@@ -60,5 +54,9 @@ input[type='reset']:disabled,
 @layer components {
 	.btn-primary {
 		@apply h-10 rounded-lg bg-tertiary px-5 text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+	}
+
+	.btn-secondary {
+		@apply h-10 rounded-lg border border-quaternary/80 bg-quaternary/20 px-5 text-[13px] font-semibold text-primary transition-all duration-200 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-primary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 	}
 }

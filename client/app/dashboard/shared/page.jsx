@@ -4,25 +4,13 @@ import { useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
 import { AlertCircle, CheckCircle2, Clock, Copy, ExternalLink, Loader2, RefreshCw, ShieldOff, XCircle } from 'lucide-react';
+import { APP_BASE_URL } from '../../../lib/env';
 import { formatBytes } from '../../../lib/format';
 import { revokeShare } from '../../../lib/shares';
-
-const APP_BASE = process.env.NEXT_PUBLIC_APP_URL ?? '';
+import { formatRelativeTime } from '../../../lib/time';
 
 function buildShareLink(shareId) {
-	return `${APP_BASE}/s/${shareId}`;
-}
-
-const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-
-function formatRelativeTime(isoString) {
-	if (!isoString) return '—';
-	const diffMs = new Date(isoString) - Date.now();
-	const abs = Math.abs(diffMs);
-	if (abs < 60_000) return diffMs < 0 ? 'just now' : 'in a moment';
-	if (abs < 3_600_000) return rtf.format(Math.round(diffMs / 60_000), 'minute');
-	if (abs < 86_400_000) return rtf.format(Math.round(diffMs / 3_600_000), 'hour');
-	return rtf.format(Math.round(diffMs / 86_400_000), 'day');
+	return `${APP_BASE_URL}/s/${shareId}`;
 }
 
 function StatusBadge({ status }) {
@@ -110,10 +98,7 @@ export default function SharedPage() {
 	const [revokingId, setRevokingId] = useState(null);
 
 	const swrKey = '/api/v1/shares?limit=50';
-	const { data, error, isLoading, mutate } = useSWR(swrKey, {
-		revalidateOnFocus: true,
-		dedupingInterval: 10_000,
-	});
+	const { data, error, isLoading, mutate } = useSWR(swrKey);
 
 	const shares = data?.shares ?? [];
 

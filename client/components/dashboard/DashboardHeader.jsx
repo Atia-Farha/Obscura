@@ -4,19 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, Plus } from 'lucide-react';
 
-const TITLE_MAP = {
-	'/dashboard': 'Overview',
-	'/dashboard/share': 'Share',
-	'/dashboard/shared': 'Shared',
-	'/dashboard/settings': 'Settings',
-};
+import { isNavItemActive, NAV_ITEMS } from './nav-config';
 
 function getTitle(pathname) {
-	if (!pathname) return 'Dashboard';
-	if (TITLE_MAP[pathname]) return TITLE_MAP[pathname];
-	if (pathname.startsWith('/dashboard/share')) return 'Share';
-	if (pathname.startsWith('/dashboard/shared')) return 'Shared';
-	if (pathname.startsWith('/dashboard/settings')) return 'Settings';
+	const match = NAV_ITEMS.find((item) => isNavItemActive(pathname, item));
+	if (match) return match.label;
+	if (pathname?.startsWith('/dashboard/settings')) return 'Settings';
 	return 'Dashboard';
 }
 

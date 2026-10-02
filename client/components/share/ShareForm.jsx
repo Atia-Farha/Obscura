@@ -8,6 +8,7 @@ import { Check, CheckCircle2, Clock, CloudUpload, Copy, ExternalLink, Hash, Infi
 import FileDropzone from './FileDropzone';
 import { Card, CardHeader } from '../ui/Card';
 import { labelClass, fieldClass } from '../../lib/fieldClasses';
+import { APP_BASE_URL } from '../../lib/env';
 import { formatBytes, formatDuration } from '../../lib/format';
 import { generateCEK, encodeCEK } from '../../lib/crypto/keys.js';
 import { createPipeline } from '../../lib/pipeline/client.js';
@@ -259,8 +260,7 @@ export default function ShareForm() {
 					return;
 				}
 
-				const appBase = process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
-				const link = `${appBase}/s/${shareId}#${await encodeCEK(cekBytes)}`;
+				const link = `${APP_BASE_URL}/s/${shareId}#${await encodeCEK(cekBytes)}`;
 				setShareUrl(link);
 				setPhase('ready');
 				globalMutate('/api/v1/shares?limit=50');

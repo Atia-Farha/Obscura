@@ -6,12 +6,12 @@ import { useEffect } from 'react';
 import { FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { authClient, signOut, useSession } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
+import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
 import { Card, CardHeader } from '../ui/Card';
 import PasswordInput from '../ui/PasswordInput';
 import PasswordRule from '../ui/PasswordRule';
-
-import { authClient, signOut, useSession } from '../../lib/auth-client';
 
 const SettingsClient = () => {
 	const { data: session, isPending: sessionLoading } = useSession();
@@ -198,13 +198,8 @@ function PasswordCard() {
 	} = useFormContext();
 
 	const newPassword = watch('newPassword') ?? '';
-
-	const hasMinLength = newPassword.length >= 8;
-	const hasUpperLower = /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword);
-	const hasNumber = /\d/.test(newPassword);
-	const hasSpecial = /[^A-Za-z0-9]/.test(newPassword);
-
-	const strength = [hasMinLength, hasUpperLower, hasNumber, hasSpecial].filter(Boolean).length;
+	const { hasMinLength, hasNumber, hasUpperLower, hasSpecial, strengthBars } = evaluatePassword(newPassword);
+	const passwordValidators = getPasswordValidators();
 
 	const onUpdate = async (data) => {
 		if (data.newPassword !== data.confirmPassword) {
@@ -269,20 +264,19 @@ function PasswordCard() {
 								hasError={errors.newPassword}
 								registration={register('newPassword', {
 									required: 'Please enter a new password.',
-									validate: {
-										hasMinLength: (v) => v.length >= 8 || 'Minimum 8 characters.',
-										hasUpperLower: (v) => (/[a-z]/.test(v) && /[A-Z]/.test(v)) || 'Requires upper and lower case letters.',
-										hasNumber: (v) => /\d/.test(v) || 'Requires at least one number.',
-										hasSpecial: (v) => /[^A-Za-z0-9]/.test(v) || 'Requires at least one special character.',
+									minLength: {
+										value: PASSWORD_RULES.minLength,
+										message: `Minimum ${PASSWORD_RULES.minLength} characters.`,
 									},
+									validate: passwordValidators,
 								})}
 							/>
 
 							{errors.newPassword && <p className="mt-1.5 text-[12px] text-red-400">{errors.newPassword.message}</p>}
 
 							<div className="mt-2.5 grid grid-cols-4 gap-1.5">
-								{[1, 2, 3, 4].map((item) => (
-									<div key={item} className={`h-1 rounded-full transition-all duration-300 ${item <= strength ? 'bg-tertiary' : 'bg-quaternary/40'}`} />
+								{[0, 1, 2, 3].map((item) => (
+									<div key={item} className={`h-1 rounded-full transition-all duration-300 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/40'}`} />
 								))}
 							</div>
 						</div>
@@ -311,13 +305,13 @@ function PasswordCard() {
 						<p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary">Password requirements</p>
 
 						<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-							<PasswordRule valid={hasMinLength}>Minimum 8 characters in length</PasswordRule>
+							<PasswordRule valid={hasMinLength}>Minimum {PASSWORD_RULES.minLength} characters in length</PasswordRule>
 
 							<PasswordRule valid={hasUpperLower}>At least one uppercase and lowercase letter</PasswordRule>
 
 							<PasswordRule valid={hasNumber}>At least one number</PasswordRule>
 
-							<PasswordRule valid={hasSpecial}>At least one special character (@#$%^&*)</PasswordRule>
+							<PasswordRule valid={hasSpecial}>At least one special character</PasswordRule>
 						</div>
 					</div>
 
@@ -352,7 +346,7 @@ function SessionCard() {
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<CardHeader eyebrow="Session" title="Active Session" description="End your current session safely on this browser." />
 
-				<button type="button" onClick={handleSignOut} className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-quaternary bg-quaternary/30 px-4 text-[13px] font-medium text-primary transition-colors hover:bg-quaternary/60">
+				<button type="button" onClick={handleSignOut} className="btn-secondary flex shrink-0 items-center justify-center gap-2">
 					<LogOut size={14} />
 					Sign Out
 				</button>

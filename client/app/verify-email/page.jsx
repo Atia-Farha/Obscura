@@ -6,10 +6,10 @@ import { toast } from 'sonner';
 
 import FullPageLoader from '../../components/ui/FullPageLoader';
 import Logo from '../../components/ui/Logo';
-import { authClient, signOut, useSession } from '../../lib/auth-client';
+import { signOut, useSession } from '../../lib/auth-client';
 
 export default function VerifyEmailPage() {
-	const { data: session, isPending } = useSession();
+	const { data: session, isPending, refetch } = useSession();
 	const router = useRouter();
 	const [isChecking, setIsChecking] = useState(false);
 
@@ -28,17 +28,16 @@ export default function VerifyEmailPage() {
 		setIsChecking(true);
 
 		try {
-			const result = await authClient.getSession();
+			const { data: refreshed } = await refetch();
 
-			if (result?.data?.user?.emailVerified) {
+			if (refreshed?.user?.emailVerified) {
 				toast.success('Email verified successfully!');
 				router.replace('/dashboard');
 				return;
 			}
 
 			toast.error('Your email is not verified yet.');
-		} catch (error) {
-			console.error(error);
+		} catch {
 			toast.error('Could not check verification status.');
 		} finally {
 			setIsChecking(false);
@@ -81,11 +80,11 @@ export default function VerifyEmailPage() {
 
 					<p className="mt-4 text-sm leading-6 text-secondary">Please verify your email address before accessing your dashboard and other features.</p>
 
-					<button type="button" onClick={handleCheckVerification} disabled={isChecking} className="mt-6 w-full rounded-lg bg-primary px-4 py-3 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+					<button type="button" onClick={handleCheckVerification} disabled={isChecking} className="btn-primary mt-6 w-full">
 						{isChecking ? 'Checking...' : "I've verified my email"}
 					</button>
 
-					<button type="button" onClick={handleLogout} className="mt-3 w-full rounded-lg border border-white/10 px-4 py-3 text-sm font-medium text-primary transition-colors hover:bg-white/5">
+					<button type="button" onClick={handleLogout} className="btn-secondary mt-3 w-full">
 						Log out
 					</button>
 				</div>

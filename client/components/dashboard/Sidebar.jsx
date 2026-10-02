@@ -1,14 +1,13 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Settings as SettingsIcon } from 'lucide-react';
 import { useSession } from '../../lib/auth-client';
-import { getInitials } from '../../lib/text';
-import { NAV_ITEMS, isNavItemActive } from './nav-config';
+
+import NavLinks from './NavLinks';
+import UserBadge from './UserBadge';
+
+const navLinkClass = (isActive) => `group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${isActive ? 'text-primary' : 'text-secondary hover:bg-quaternary/40 hover:text-primary'}`;
 
 export default function Sidebar() {
-	const pathname = usePathname();
 	const { data: session } = useSession();
 
 	const userName = session?.user?.name ?? '';
@@ -32,45 +31,10 @@ export default function Sidebar() {
 				</div>
 			</div>
 
-			<nav className="flex flex-col gap-1 px-3">
-				{NAV_ITEMS.map((item) => {
-					const isActive = isNavItemActive(pathname, item);
-					const Icon = item.icon;
-
-					return (
-						<Link key={item.href} href={item.href} className={`group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${isActive ? 'text-primary' : 'text-secondary hover:bg-quaternary/40 hover:text-primary'}`}>
-							{isActive && <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-tertiary/15 via-tertiary/8 to-transparent" />}
-
-							<span aria-hidden="true" className={`absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-r-full transition-opacity ${isActive ? 'bg-tertiary opacity-100 shadow-[0_0_8px_rgba(242,174,112,0.7)]' : 'opacity-0'}`} />
-
-							<Icon size={16} strokeWidth={1.75} className={`shrink-0 transition-colors ${isActive ? 'text-tertiary' : 'text-secondary group-hover:text-primary'}`} />
-
-							<div className="flex min-w-0 flex-col leading-tight">
-								<span className="truncate">{item.label}</span>
-								<span className="mt-0.5 truncate text-[10px] font-normal text-secondary/70">{item.description}</span>
-							</div>
-						</Link>
-					);
-				})}
-			</nav>
+			<NavLinks className="flex flex-col gap-1 px-3" linkClassName={navLinkClass} showDescriptions />
 
 			<div className="mt-auto px-3 pb-4">
-				<div className="rounded-xl border border-quaternary/80 bg-quaternary/20 p-3">
-					<div className="flex items-center gap-2.5">
-						<div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-tertiary/30 to-tertiary/5 ring-1 ring-tertiary/30">
-							<span className="text-[11px] font-semibold text-tertiary">{getInitials(userName)}</span>
-						</div>
-
-						<div className="min-w-0 flex-1 leading-tight">
-							<p className="truncate text-[12px] font-semibold text-primary">{userName || 'Loading…'}</p>
-							<p className="truncate text-[10px] text-secondary">{userEmail}</p>
-						</div>
-
-						<Link href="/dashboard/settings" aria-label="Settings" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-quaternary/60 hover:text-primary">
-							<SettingsIcon size={13} strokeWidth={1.75} />
-						</Link>
-					</div>
-				</div>
+				<UserBadge userName={userName} userEmail={userEmail} />
 			</div>
 		</aside>
 	);

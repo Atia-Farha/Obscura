@@ -1,17 +1,20 @@
 'use client';
 
-import { X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { GuestGuard } from '../../components/auth/GuestGuard';
 import CobeGlobe from '../../components/layouts/CobeGlobe';
 import Logo from '../../components/ui/Logo';
+import Modal from '../../components/ui/Modal';
 import PasswordInput from '../../components/ui/PasswordInput';
 import { authClient, signIn } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SignIn() {
 	const router = useRouter();
@@ -19,30 +22,36 @@ export default function SignIn() {
 
 	const [showForgotModal, setShowForgotModal] = useState(false);
 
-	const [email, setEmail] = useState('');
-	const [password, setPassword] = useState('');
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [formError, setFormError] = useState('');
+	const {
+		register,
+		handleSubmit,
+		setError,
+		formState: { errors, isSubmitting },
+	} = useForm({ defaultValues: { email: '', password: '' } });
 
-	const [forgotEmail, setForgotEmail] = useState('');
-	const [forgotSubmitting, setForgotSubmitting] = useState(false);
+	const {
+		register: registerForgot,
+		handleSubmit: handleForgotSubmit,
+		reset: resetForgot,
+		formState: { errors: forgotErrors, isSubmitting: isForgotSubmitting },
+	} = useForm({ defaultValues: { forgotEmail: '' } });
+
 	const [forgotSent, setForgotSent] = useState(false);
 
-	async function handleSubmit(e) {
-		e.preventDefault();
+	function closeForgotModal() {
+		setShowForgotModal(false);
+		setForgotSent(false);
+		resetForgot({ forgotEmail: '' });
+	}
 
-		setFormError('');
-		setIsSubmitting(true);
-
+	async function onSignIn(data) {
 		const { error } = await signIn.email({
-			email,
-			password,
+			email: data.email,
+			password: data.password,
 		});
 
-		setIsSubmitting(false);
-
 		if (error) {
-			setFormError(error.message ?? 'Incorrect email or password.');
+			setError('root', { message: error.message ?? 'Incorrect email or password.' });
 			return;
 		}
 
@@ -51,19 +60,11 @@ export default function SignIn() {
 		router.replace(redirectTo);
 	}
 
-	async function handleForgotSubmit(e) {
-		e?.preventDefault();
-
-		if (!forgotEmail) return;
-
-		setForgotSubmitting(true);
-
+	async function onForgotSubmit(data) {
 		const { error } = await authClient.requestPasswordReset({
-			email: forgotEmail,
+			email: data.forgotEmail,
 			redirectTo: '/reset-password',
 		});
-
-		setForgotSubmitting(false);
 
 		if (error) {
 			toast.error(error.message ?? 'Something went wrong. Try again.');
@@ -71,12 +72,6 @@ export default function SignIn() {
 		}
 
 		setForgotSent(true);
-	}
-
-	function closeForgotModal() {
-		setShowForgotModal(false);
-		setForgotSent(false);
-		setForgotEmail('');
 	}
 
 	return (
@@ -106,20 +101,35 @@ export default function SignIn() {
 								<p className="mt-1.5 text-[13px] text-secondary sm:text-[14px]">Sign in to your account to continue.</p>
 							</div>
 
-							<form className="space-y-4" onSubmit={handleSubmit} noValidate>
+							<form className="space-y-4" onSubmit={handleSubmit(onSignIn)} noValidate>
 								{/* Email */}
 								<div>
 									<label htmlFor="email" className={labelClass}>
 										Email
 									</label>
 
-									<input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" className={fieldClass(false)} />
+									<input
+										id="email"
+										type="email"
+										placeholder="name@example.com"
+										autoComplete="email"
+										className={fieldClass(!!errors.email)}
+										{...register('email', {
+											required: 'Email is required.',
+											pattern: {
+												value: EMAIL_PATTERN,
+												message: 'Enter a valid email address.',
+											},
+										})}
+									/>
+
+									{errors.email && <p className="mt-1.5 text-[11px] text-red-400">{errors.email.message}</p>}
 								</div>
 
 								{/* Password */}
 								<div>
 									<div className="mb-2 flex items-center justify-between">
-										<label htmlFor="password" className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary">
+										<label htmlFor="password" className={labelClass}>
 											Password
 										</label>
 
@@ -129,12 +139,22 @@ export default function SignIn() {
 									</div>
 
 									<div className="relative">
-										<PasswordInput id="password" placeholder="Enter your password" autoComplete="current-password" hasError={!!formError} value={password} onChange={(e) => setPassword(e.target.value)} />
+										<PasswordInput
+											id="password"
+											placeholder="Enter your password"
+											autoComplete="current-password"
+											hasError={!!errors.password}
+											registration={register('password', {
+												required: 'Password is required.',
+											})}
+										/>
 									</div>
+
+									{errors.password && <p className="mt-1.5 text-[11px] text-red-400">{errors.password.message}</p>}
 								</div>
 
 								{/* Better Auth error */}
-								{formError && <p className="text-[12px] text-red-400">{formError}</p>}
+								{errors.root && <p className="text-[12px] text-red-400">{errors.root.message}</p>}
 
 								{/* Submit */}
 								<button type="submit" disabled={isSubmitting} className="btn-primary mt-2 w-full">
@@ -154,45 +174,40 @@ export default function SignIn() {
 				</div>
 
 				{/* Forgot password modal */}
-				{showForgotModal && (
-					<div
-						className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
-						onClick={(e) => {
-							if (e.target === e.currentTarget) {
-								closeForgotModal();
-							}
-						}}>
-						<div className="relative w-full max-w-[400px] rounded-2xl border border-quaternary/80 bg-background p-6 shadow-xl">
-							<button type="button" onClick={closeForgotModal} aria-label="Close" className="absolute right-4 top-4 text-secondary transition hover:text-primary">
-								<X size={17} />
-							</button>
+				<Modal open={showForgotModal} onClose={closeForgotModal} title="Forgot password?" description="Enter your email and we'll send you a reset link.">
+					{forgotSent ? (
+						<p className="text-[12px] text-secondary sm:text-[13px]">If an account exists for that email, a reset link is on its way.</p>
+					) : (
+						<form onSubmit={handleForgotSubmit(onForgotSubmit)} noValidate>
+							<div>
+								<label htmlFor="forgotEmail" className={labelClass}>
+									Email
+								</label>
 
-							<div className="mb-5 pr-6">
-								<h2 className="font-bricolage text-[20px] font-bold text-primary sm:text-[22px]">Forgot password?</h2>
+								<input
+									id="forgotEmail"
+									type="email"
+									placeholder="name@example.com"
+									autoComplete="email"
+									className={fieldClass(!!forgotErrors.forgotEmail)}
+									{...registerForgot('forgotEmail', {
+										required: 'Email is required.',
+										pattern: {
+											value: EMAIL_PATTERN,
+											message: 'Enter a valid email address.',
+										},
+									})}
+								/>
 
-								<p className="mt-1 text-[12px] text-secondary sm:text-[13px]">Enter your email and we&apos;ll send you a reset link.</p>
+								{forgotErrors.forgotEmail && <p className="mt-1.5 text-[11px] text-red-400">{forgotErrors.forgotEmail.message}</p>}
 							</div>
 
-							{forgotSent ? (
-								<p className="text-[12px] text-secondary sm:text-[13px]">If an account exists for that email, a reset link is on its way.</p>
-							) : (
-								<form onSubmit={handleForgotSubmit} noValidate>
-									<div>
-										<label htmlFor="forgotEmail" className={labelClass}>
-											Email
-										</label>
-
-										<input id="forgotEmail" type="email" required value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" className={fieldClass(false)} />
-									</div>
-
-									<button type="submit" disabled={forgotSubmitting} className="btn-primary mt-4 w-full">
-										{forgotSubmitting ? 'Sending…' : 'Send reset link'}
-									</button>
-								</form>
-							)}
-						</div>
-					</div>
-				)}
+							<button type="submit" disabled={isForgotSubmitting} className="btn-primary mt-4 w-full">
+								{isForgotSubmitting ? 'Sending…' : 'Send reset link'}
+							</button>
+						</form>
+					)}
+				</Modal>
 			</div>
 		</GuestGuard>
 	);

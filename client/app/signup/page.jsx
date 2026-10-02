@@ -12,8 +12,9 @@ import PasswordInput from '../../components/ui/PasswordInput';
 import PasswordRule from '../../components/ui/PasswordRule';
 import { signUp } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
+import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
 
-const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Strong'];
+const STRENGTH_BARS = [0, 1, 2, 3];
 
 export default function SignUp() {
 	const router = useRouter();
@@ -26,23 +27,16 @@ export default function SignUp() {
 	} = useForm();
 
 	const password = useWatch({ control, name: 'password', defaultValue: '' });
-
-	const hasMinLength = password.length >= 8;
-	const hasNumber = /\d/.test(password);
-	const hasUpperLower = /[a-z]/.test(password) && /[A-Z]/.test(password);
-
-	const strength = [hasMinLength, hasNumber, hasUpperLower].filter(Boolean).length;
-
-	const strengthBars = Math.min(strength, 4);
-	const strengthLabelIndex = Math.min(strength, STRENGTH_LABELS.length - 1);
+	const { hasMinLength, hasNumber, hasUpperLower, hasSpecial, strengthBars, strengthLabel } = evaluatePassword(password);
+	const validators = getPasswordValidators();
 
 	async function onSignUp(data) {
-		const { name, email, password } = data;
+		const { name, email, password: pwd } = data;
 
 		const { error } = await signUp.email({
 			name,
 			email,
-			password,
+			password: pwd,
 		});
 
 		if (error) {
@@ -141,13 +135,10 @@ export default function SignUp() {
 										registration={register('password', {
 											required: 'Password is required.',
 											minLength: {
-												value: 8,
-												message: 'Password must be at least 8 characters.',
+												value: PASSWORD_RULES.minLength,
+												message: `Password must be at least ${PASSWORD_RULES.minLength} characters.`,
 											},
-											validate: {
-												hasNumber: (value) => /\d/.test(value) || 'Must include at least one number.',
-												hasUpperLower: (value) => (/[a-z]/.test(value) && /[A-Z]/.test(value)) || 'Must include upper and lower case letters.',
-											},
+											validate: validators,
 										})}
 									/>
 
@@ -156,19 +147,18 @@ export default function SignUp() {
 									{/* Strength */}
 									<div className="mt-2.5 space-y-2">
 										<div className="flex items-center gap-1.5">
-											{Array.from({ length: 4 }).map((_, i) => (
-												<div key={i} className={`h-[3px] flex-1 rounded-full transition-colors duration-300 ${i < strengthBars ? 'bg-tertiary' : 'bg-quaternary/60'}`} />
+											{STRENGTH_BARS.map((item) => (
+												<div key={item} className={`h-[3px] flex-1 rounded-full transition-colors duration-300 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/60'}`} />
 											))}
 
-											<span className="w-10 shrink-0 text-right text-[10px] font-medium text-secondary">{password ? STRENGTH_LABELS[strengthLabelIndex] : ''}</span>
+											<span className="w-10 shrink-0 text-right text-[10px] font-medium text-secondary">{password ? strengthLabel : ''}</span>
 										</div>
 
 										<div className="space-y-1">
-											<PasswordRule valid={hasMinLength}>At least 8 characters</PasswordRule>
-
+											<PasswordRule valid={hasMinLength}>At least {PASSWORD_RULES.minLength} characters</PasswordRule>
 											<PasswordRule valid={hasNumber}>One number</PasswordRule>
-
 											<PasswordRule valid={hasUpperLower}>Upper &amp; lower case letters</PasswordRule>
+											<PasswordRule valid={hasSpecial}>One special character</PasswordRule>
 										</div>
 									</div>
 								</div>
