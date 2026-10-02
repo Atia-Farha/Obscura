@@ -564,5 +564,15 @@ const swaggerOptions = {
 };
 
 export function setupSwagger(app: Express) {
+  let customHtml = swaggerUi.generateHTML(swaggerDocument, swaggerOptions);
+  customHtml = customHtml
+    .replace('<link rel="stylesheet" type="text/css" href="./swagger-ui.css" >', '')
+    .replace('<script src="./swagger-ui-bundle.js"> </script>', '')
+    .replace('<script src="./swagger-ui-standalone-preset.js"> </script>', '');
+
+  app.get("/docs", (req, res) => {
+    res.setHeader("Content-Type", "text/html");
+    res.send(customHtml);
+  });
   app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument, swaggerOptions));
 }
