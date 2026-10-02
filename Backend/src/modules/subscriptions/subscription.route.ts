@@ -1,5 +1,5 @@
 import express from "express";
-import { auth } from "../../middleware/auth";
+import { auth } from "../../middleware/authUser";
 import { subscriptionController } from "./subscription.controller";
 
 const router = express.Router();

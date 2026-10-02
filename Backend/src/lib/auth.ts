@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "../lib/prisma";
 import nodemailer from "nodemailer";
+import { verificationEmailTemplate } from "../templates/verificationEmail";
+import { resetPasswordEmailTemplate } from "../templates/resetPasswordEmail";
 
 // Nodemailer Transporter
 const transporter = nodemailer.createTransport({
@@ -46,24 +48,22 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: false,
-    async sendResetPassword({ user, url }: { user: any; url: string; token: string }) {
+    requireEmailVerification: true,
+    async sendResetPassword({
+      user,
+      url,
+    }: {
+      user: any;
+      url: string;
+      token: string;
+    }) {
       console.log(`🔑 Reset password link for ${user.email}: ${url}`);
       try {
         await transporter.sendMail({
           from: `"Obscura Security" <${process.env.SMTP_USER}>`,
           to: user.email,
           subject: "Reset your Obscura Password",
-          html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
-              <h2 style="color: #4F46E5;">Obscura Security</h2>
-              <p>Hello <strong>${user.name || "User"}</strong>,</p>
-              <p>We received a request to reset your Obscura account password.</p>
-              <p>Click the button below to set a new password:</p>
-              <a href="${url}" style="display: inline-block; padding: 12px 24px; background-color: #4F46E5; color: white; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 16px 0;">Reset Password</a>
-              <p style="font-size: 12px; color: #6b7280;">If you did not request a password reset, please ignore this email.</p>
-            </div>
-          `,
+          html: resetPasswordEmailTemplate(user.name, url),
         });
       } catch (err) {
         console.error("Failed to send reset password email:", err);
@@ -84,15 +84,7 @@ export const auth = betterAuth({
           from: `"Obscura Security" <${process.env.SMTP_USER}>`,
           to: user.email,
           subject: "Verify your Obscura Email Address",
-          html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
-              <h2 style="color: #4F46E5;">Welcome to Obscura!</h2>
-              <p>Hello <strong>${user.name || "User"}</strong>,</p>
-              <p>Thank you for registering with Obscura. Please confirm your email address by clicking the button below:</p>
-              <a href="${url}" style="display: inline-block; padding: 12px 24px; background-color: #10B981; color: white; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 16px 0;">Verify Email Address</a>
-              <p style="font-size: 12px; color: #6b7280;">If you did not sign up for Obscura, please ignore this email.</p>
-            </div>
-          `,
+          html: verificationEmailTemplate(user.name, url),
         });
       } catch (err) {
         console.error("Failed to send verification email:", err);
