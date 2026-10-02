@@ -10,11 +10,6 @@ export async function initiateShare({ fileCount, expectedSize, expiryHours, maxU
 	return data;
 }
 
-export async function fetchShares(url) {
-	const { data } = await api.get(url);
-	return data;
-}
-
 export async function completeShare(shareId, { parts, objectSize }) {
 	const { data } = await api.post(`/api/v1/shares/${shareId}/complete`, {
 		objectSize,

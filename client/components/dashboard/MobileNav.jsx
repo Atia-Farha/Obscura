@@ -4,14 +4,20 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { Settings as SettingsIcon, X } from 'lucide-react';
+import { useSession } from '../../lib/auth-client';
+import { getInitials } from '../../lib/text';
 import { NAV_ITEMS, isNavItemActive } from './nav-config';
 
 export default function MobileNav({ open, onClose }) {
 	const pathname = usePathname();
+	const { data: session } = useSession();
+
+	const userName = session?.user?.name ?? '';
+	const userEmail = session?.user?.email ?? '';
 
 	useEffect(() => {
 		onClose?.();
-	}, [pathname]);
+	}, [pathname, onClose]);
 
 	useEffect(() => {
 		if (typeof document === 'undefined') return;
@@ -61,12 +67,12 @@ export default function MobileNav({ open, onClose }) {
 					<div className="rounded-xl border border-quaternary/80 bg-quaternary/20 p-3">
 						<div className="flex items-center gap-2.5">
 							<div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-tertiary/30 to-tertiary/5 ring-1 ring-tertiary/30">
-								<span className="text-[11px] font-semibold text-tertiary">AT</span>
+								<span className="text-[11px] font-semibold text-tertiary">{getInitials(userName)}</span>
 							</div>
 
 							<div className="min-w-0 flex-1 leading-tight">
-								<p className="truncate text-[12px] font-semibold text-primary">Alex Morgan</p>
-								<p className="truncate text-[10px] text-secondary">alex.morgan@example.com</p>
+								<p className="truncate text-[12px] font-semibold text-primary">{userName || 'Loading…'}</p>
+								<p className="truncate text-[10px] text-secondary">{userEmail}</p>
 							</div>
 
 							<Link href="/dashboard/settings" aria-label="Settings" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-quaternary/60 hover:text-primary">

@@ -5,7 +5,7 @@ import useSWR from 'swr';
 import { toast } from 'sonner';
 import { AlertCircle, CheckCircle2, Clock, Copy, ExternalLink, Loader2, RefreshCw, ShieldOff, XCircle } from 'lucide-react';
 import { formatBytes } from '../../../lib/format';
-import { fetchShares, revokeShare } from '../../../lib/shares';
+import { revokeShare } from '../../../lib/shares';
 
 const APP_BASE = process.env.NEXT_PUBLIC_APP_URL ?? '';
 
@@ -13,22 +13,16 @@ function buildShareLink(shareId) {
 	return `${APP_BASE}/s/${shareId}`;
 }
 
+const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
 function formatRelativeTime(isoString) {
 	if (!isoString) return '—';
-	const diff = new Date(isoString) - Date.now();
-	const abs = Math.abs(diff);
-	const past = diff < 0;
-	if (abs < 60_000) return past ? 'just now' : 'in a moment';
-	if (abs < 3_600_000) {
-		const m = Math.round(abs / 60_000);
-		return past ? `${m}m ago` : `in ${m}m`;
-	}
-	if (abs < 86_400_000) {
-		const h = Math.round(abs / 3_600_000);
-		return past ? `${h}h ago` : `in ${h}h`;
-	}
-	const d = Math.round(abs / 86_400_000);
-	return past ? `${d}d ago` : `in ${d}d`;
+	const diffMs = new Date(isoString) - Date.now();
+	const abs = Math.abs(diffMs);
+	if (abs < 60_000) return diffMs < 0 ? 'just now' : 'in a moment';
+	if (abs < 3_600_000) return rtf.format(Math.round(diffMs / 60_000), 'minute');
+	if (abs < 86_400_000) return rtf.format(Math.round(diffMs / 3_600_000), 'hour');
+	return rtf.format(Math.round(diffMs / 86_400_000), 'day');
 }
 
 function StatusBadge({ status }) {

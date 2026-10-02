@@ -14,14 +14,7 @@ const LOCATIONS = [
 	{ id: 'dhaka', name: 'Dhaka', location: [23.81, 90.41] },
 ];
 
-const SAMPLE_FILES = [
-	'encrypted_vault.bin',
-	'project_report.pdf',
-	'dataset_v2.csv',
-	'secure_backup.zip',
-	'credentials.enc',
-	'architecture.png',
-];
+const SAMPLE_FILES = ['encrypted_vault.bin', 'project_report.pdf', 'dataset_v2.csv', 'secure_backup.zip', 'credentials.enc', 'architecture.png'];
 
 const TRANSFER_DURATION = 3000;
 const BROADCAST_GAP_MIN = 400;
@@ -114,73 +107,86 @@ export default function CobeGlobe() {
 
 		let destroyed = false;
 		let animId;
-
-		const parentWidth = canvas.parentElement?.clientWidth || canvas.clientWidth || 0;
-
-		const size = Math.min(parentWidth || 400, 700);
-		const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-
 		let globe;
-		try {
-			globe = createGlobe(canvas, {
-				devicePixelRatio: pixelRatio,
-				width: size * pixelRatio,
-				height: size * pixelRatio,
-				phi: phiRef.current,
-				theta: thetaRef.current,
-				dark: 1,
-				diffuse: 1.1,
-				mapSamples: 16000,
-				mapBrightness: 5,
-				mapBaseBrightness: 0.15,
-				baseColor: [0.22, 0.22, 0.32],
-				markerColor: [0.56, 0.55, 0.66],
-				glowColor: [0.95, 0.68, 0.44],
-				markers: LOCATIONS.map((item) => ({
-					location: item.location,
-					size: 0.04,
-					id: item.id,
-				})),
-				arcs: [],
-				arcWidth: 0.45,
-				arcHeight: 0.3,
-				markerElevation: 0.02,
-				scale: 1,
-				offset: [0, 0],
-				opacity: 1,
-			});
-		} catch (err) {
-			console.warn('WebGL context initialization failed:', err);
-			return;
-		}
 
-		globeRef.current = globe;
+		const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+		if (!gl) return;
 
-		const animate = () => {
-			if (destroyed) return;
+		const initTimeout = setTimeout(() => {
+			if (destroyed || !canvas) return;
 
-			if (!dragRef.current.active) {
-				phiRef.current += 0.0025;
-			}
+			const parentWidth = canvas.parentElement?.clientWidth || canvas.clientWidth || 0;
+			const size = Math.min(parentWidth || 400, 700);
+			const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
-			if (globeRef.current) {
-				globeRef.current.update({
+			try {
+				globe = createGlobe(canvas, {
+					devicePixelRatio: pixelRatio,
+					width: size * pixelRatio,
+					height: size * pixelRatio,
 					phi: phiRef.current,
 					theta: thetaRef.current,
+					dark: 1,
+					diffuse: 1.1,
+					mapSamples: 16000,
+					mapBrightness: 5,
+					mapBaseBrightness: 0.15,
+					baseColor: [0.22, 0.22, 0.32],
+					markerColor: [0.56, 0.55, 0.66],
+					glowColor: [0.95, 0.68, 0.44],
+					markers: LOCATIONS.map((item) => ({
+						location: item.location,
+						size: 0.04,
+						id: item.id,
+					})),
+					arcs: [],
+					arcWidth: 0.45,
+					arcHeight: 0.3,
+					markerElevation: 0.02,
+					scale: 1,
+					offset: [0, 0],
+					opacity: 1,
 				});
+				globeRef.current = globe;
+
+				const animate = () => {
+					if (destroyed || !globeRef.current) return;
+
+					if (!dragRef.current.active) {
+						phiRef.current += 0.0025;
+					}
+
+					try {
+						globeRef.current.update({
+							phi: phiRef.current,
+							theta: thetaRef.current,
+						});
+					} catch {
+						// Silent catch if context is lost
+					}
+
+					animId = requestAnimationFrame(animate);
+				};
+
+				animId = requestAnimationFrame(animate);
+			} catch (err) {
+				console.warn('WebGL initialization warning:', err);
 			}
-
-			animId = requestAnimationFrame(animate);
-		};
-
-		animId = requestAnimationFrame(animate);
+		}, 0);
 
 		return () => {
 			destroyed = true;
+			clearTimeout(initTimeout);
 			if (animId) {
 				cancelAnimationFrame(animId);
 			}
-			globe.destroy();
+			if (globe) {
+				try {
+					globe.destroy();
+				} catch {
+					// Ignore cleanup errors
+				}
+			}
 			globeRef.current = null;
 		};
 	}, []);

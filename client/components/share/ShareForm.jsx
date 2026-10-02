@@ -7,14 +7,14 @@ import { toast } from 'sonner';
 import { Check, CheckCircle2, Clock, CloudUpload, Copy, ExternalLink, Hash, Infinity as InfinityIcon, Loader2, Lock, RotateCcw, ShieldCheck, Zap } from 'lucide-react';
 import FileDropzone from './FileDropzone';
 import { Card, CardHeader } from '../ui/Card';
-import { inputClass, labelClass } from '../../lib/fieldClasses';
+import { labelClass, fieldClass } from '../../lib/fieldClasses';
 import { formatBytes, formatDuration } from '../../lib/format';
 import { generateCEK, encodeCEK } from '../../lib/crypto/keys.js';
 import { createPipeline } from '../../lib/pipeline/client.js';
 import { initiateShare, completeShare } from '../../lib/shares.js';
 import api from '../../lib/api.js';
+import { MAX_UPLOAD_BYTES as MAX_TOTAL_BYTES } from '../../lib/limits';
 
-const MAX_TOTAL_BYTES = 250 * 1024 * 1024;
 const MAX_DURATION_MIN = 12 * 60;
 
 const USE_MODES = [
@@ -47,15 +47,21 @@ export default function ShareForm() {
 	const pipelineRef = useRef(null);
 	const shareIdRef = useRef(null);
 	const abortedRef = useRef(false);
+	const abortControllerRef = useRef(null);
+	const progressRafRef = useRef(null);
+	const pendingProgressRef = useRef(null);
 
-	const { register, control, getValues, setValue } = useForm({
+	const { register, control, getValues, setValue, handleSubmit, formState } = useForm({
 		defaultValues: {
 			useMode: 'unlimited',
 			uses: 1,
 			hours: 0,
 			minutes: 10,
 		},
+		mode: 'onChange',
 	});
+
+	const { errors } = formState;
 
 	const { mutate: globalMutate } = useSWRConfig();
 	const useMode = useWatch({ control, name: 'useMode' });
@@ -68,19 +74,37 @@ export default function ShareForm() {
 	const totalMinutes = Number(hoursVal) * 60 + Number(minutesVal);
 	const durationValid = totalMinutes > 0 && totalMinutes <= MAX_DURATION_MIN;
 	const usesValid = useMode !== 'limited' || (Number.isFinite(Number(usesVal)) && Number(usesVal) >= 1);
-	const canSubmit = files.length > 0 && !overLimit && durationValid && usesValid && phase === 'idle';
+	const canSubmit = files.length > 0 && !overLimit && durationValid && usesValid && Object.keys(errors).length === 0 && phase === 'idle';
 
 	const progressPercent = progress.totalBytes > 0 ? Math.min(100, Math.round((progress.bytesProcessed / progress.totalBytes) * 100)) : 0;
 
 	useEffect(() => {
 		return () => {
 			pipelineRef.current?.destroy();
+			if (progressRafRef.current != null) cancelAnimationFrame(progressRafRef.current);
 		};
 	}, []);
+
+	const flushProgress = () => {
+		progressRafRef.current = null;
+		if (pendingProgressRef.current) {
+			setProgress(pendingProgressRef.current);
+			pendingProgressRef.current = null;
+		}
+	};
+
+	const scheduleProgressFlush = (next) => {
+		pendingProgressRef.current = next;
+		if (progressRafRef.current == null) {
+			progressRafRef.current = requestAnimationFrame(flushProgress);
+		}
+	};
 
 	const resetToIdle = () => {
 		pipelineRef.current?.destroy();
 		pipelineRef.current = null;
+		abortControllerRef.current?.abort();
+		abortControllerRef.current = null;
 		partsRef.current = [];
 		objectSizeRef.current = 0;
 		shareIdRef.current = null;
@@ -94,13 +118,19 @@ export default function ShareForm() {
 	};
 
 	const handleAddFiles = (newFiles) => {
+		if (phase !== 'idle') {
+			toast.error("Files can't be changed while a share is in progress.");
+			return;
+		}
 		setFiles((prev) => [...prev, ...newFiles]);
-		if (phase !== 'idle') resetToIdle();
 	};
 
 	const handleRemoveFile = (id) => {
+		if (phase !== 'idle') {
+			toast.error("Files can't be changed while a share is in progress.");
+			return;
+		}
 		setFiles((prev) => prev.filter((f) => f.id !== id));
-		if (phase !== 'idle') resetToIdle();
 	};
 
 	const handleGenerate = async () => {
@@ -109,15 +139,7 @@ export default function ShareForm() {
 			return;
 		}
 		if (overLimit) {
-			toast.error(`Files exceed 250 MB limit (currently ${formatBytes(totalBytes)}).`);
-			return;
-		}
-		if (!durationValid) {
-			toast.error('Set an expiration between 1 minute and 12 hours.');
-			return;
-		}
-		if (!usesValid) {
-			toast.error('Max opens must be at least 1.');
+			toast.error(`Files exceed ${formatBytes(MAX_TOTAL_BYTES)} limit (currently ${formatBytes(totalBytes)}).`);
 			return;
 		}
 
@@ -129,7 +151,7 @@ export default function ShareForm() {
 		let cekBytes;
 		try {
 			cekBytes = await generateCEK();
-		} catch (err) {
+		} catch {
 			toast.error('Failed to initialise encryption. Please reload and try again.');
 			setPhase('error');
 			return;
@@ -140,7 +162,7 @@ export default function ShareForm() {
 
 		const pipeline = createPipeline({
 			onProgress(bytesProcessed, total) {
-				setProgress({ bytesProcessed, totalBytes: total });
+				scheduleProgressFlush({ bytesProcessed, totalBytes: total });
 			},
 
 			onPart(partNumber, blob, isFinal) {
@@ -156,6 +178,8 @@ export default function ShareForm() {
 
 				setPhase('uploading');
 				setUploadProgress({ uploadedParts: 0, totalParts: partCount });
+
+				abortControllerRef.current = new AbortController();
 
 				let shareId, partUrls;
 				try {
@@ -173,6 +197,8 @@ export default function ShareForm() {
 				} catch (err) {
 					if (abortedRef.current) return;
 					toast.error(`Could not register share: ${err.message}`);
+					pipelineRef.current?.destroy();
+					pipelineRef.current = null;
 					setPhase('error');
 					return;
 				}
@@ -199,11 +225,13 @@ export default function ShareForm() {
 								method: 'PUT',
 								body: blob,
 								headers: { 'Content-Type': 'application/octet-stream' },
+								signal: abortControllerRef.current?.signal,
 							});
 							if (!res.ok) throw new Error(`HTTP ${res.status}`);
 							etag = res.headers.get('ETag') ?? res.headers.get('etag');
 							break;
 						} catch (err) {
+							if (err?.name === 'AbortError') return;
 							if (attempt === 2) {
 								if (!abortedRef.current) {
 									toast.error(`Upload failed on part ${partNumber}: ${err.message}`);
@@ -255,11 +283,14 @@ export default function ShareForm() {
 	const handleAbort = async () => {
 		abortedRef.current = true;
 		pipelineRef.current?.abort();
+		abortControllerRef.current?.abort();
 
 		if (shareIdRef.current) {
 			try {
 				await api.post(`/api/v1/shares/${shareIdRef.current}/abort`);
-			} catch {}
+			} catch (err) {
+				console.warn('[ShareForm] abort request failed', err);
+			}
 		}
 		resetToIdle();
 		toast.info('Upload cancelled.');
@@ -291,7 +322,7 @@ export default function ShareForm() {
 					<CardHeader
 						eyebrow="Step 1"
 						title="Select files"
-						description="Drop one or more files. Encrypted before upload, max 250 MB total."
+						description={`Drop one or more files. Encrypted before upload, max ${formatBytes(MAX_TOTAL_BYTES)} total.`}
 						action={
 							files.length > 0 &&
 							!isBusy && (
@@ -350,7 +381,9 @@ export default function ShareForm() {
 								Max opens
 							</label>
 
-							<input id="uses-input" type="number" min={1} max={9999} disabled={isBusy} className={inputClass} {...register('uses', { min: 1, max: 9999, valueAsNumber: true })} />
+							<input id="uses-input" type="number" min={1} max={9999} disabled={isBusy} className={fieldClass(errors.uses)} {...register('uses', { required: 'Required.', min: { value: 1, message: 'Minimum 1.' }, max: { value: 9999, message: 'Maximum 9999.' }, valueAsNumber: true })} />
+
+							{errors.uses && <p className="mt-1.5 text-[11px] text-red-400">{errors.uses.message}</p>}
 						</div>
 					)}
 				</div>
@@ -366,16 +399,18 @@ export default function ShareForm() {
 					<div className="grid grid-cols-2 gap-3">
 						<div>
 							<div className="relative">
-								<input id="hours-input" type="number" min={0} max={12} disabled={isBusy} className={`${inputClass} pr-9`} {...register('hours', { min: 0, max: 12, valueAsNumber: true })} />
+								<input id="hours-input" type="number" min={0} max={12} disabled={isBusy} className={`${fieldClass(errors.hours)} pr-9`} {...register('hours', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: 12, message: 'Maximum 12.' }, valueAsNumber: true })} />
 								<span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-secondary">h</span>
 							</div>
+							{errors.hours && <p className="mt-1.5 text-[11px] text-red-400">{errors.hours.message}</p>}
 						</div>
 
 						<div>
 							<div className="relative">
-								<input id="minutes-input" type="number" min={0} max={59} disabled={isBusy} className={`${inputClass} pr-9`} {...register('minutes', { min: 0, max: 59, valueAsNumber: true })} />
+								<input id="minutes-input" type="number" min={0} max={59} disabled={isBusy} className={`${fieldClass(errors.minutes)} pr-9`} {...register('minutes', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: 59, message: 'Maximum 59.' }, valueAsNumber: true })} />
 								<span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-secondary">m</span>
 							</div>
+							{errors.minutes && <p className="mt-1.5 text-[11px] text-red-400">{errors.minutes.message}</p>}
 						</div>
 					</div>
 
@@ -390,7 +425,7 @@ export default function ShareForm() {
 
 			{phase === 'idle' && (
 				<div className="pt-1">
-					<button type="button" onClick={handleGenerate} disabled={!canSubmit} className={`group flex h-11 w-full items-center justify-center gap-2 rounded-lg px-6 font-semibold transition-all duration-200 ${canSubmit ? 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]' : 'bg-tertiary/40 text-background/80 disabled:cursor-not-allowed'}`}>
+					<button type="button" onClick={() => handleSubmit(handleGenerate)()} disabled={!canSubmit} className={`group flex h-11 w-full items-center justify-center gap-2 rounded-lg px-6 font-semibold transition-all duration-200 ${canSubmit ? 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98]' : 'bg-tertiary/40 text-background/80 disabled:cursor-not-allowed'}`}>
 						<Lock className="size-4 transition-transform group-hover:scale-110" />
 						Encrypt &amp; Upload
 					</button>

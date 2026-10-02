@@ -2,9 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { AuthGuard } from '../../components/auth/AuthGuard';
 
-function DashboardContent() {
+export default function DashboardPage() {
 	const router = useRouter();
 
 	useEffect(() => {
@@ -12,12 +11,4 @@ function DashboardContent() {
 	}, [router]);
 
 	return null;
-}
-
-export default function DashboardPage() {
-	return (
-		<AuthGuard>
-			<DashboardContent />
-		</AuthGuard>
-	);
 }
