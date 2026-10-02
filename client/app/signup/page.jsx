@@ -280,24 +280,6 @@ export default function SignUp() {
 									Sign up
 								</button>
 
-								{/* Terms */}
-								<p className="pt-1 text-center text-[11px] leading-[1.4] text-secondary sm:text-[12px]">
-									By creating an account you agree to the{' '}
-									<Link
-										href="#"
-										className="text-primary underline underline-offset-2"
-									>
-										Terms
-									</Link>{' '}
-									and{' '}
-									<Link
-										href="#"
-										className="text-primary underline underline-offset-2"
-									>
-										Privacy Policy
-									</Link>
-								</p>
-
 								{/* Login */}
 								<p className="pt-1 text-center text-[12px] text-secondary">
 									Already have an account?{' '}
