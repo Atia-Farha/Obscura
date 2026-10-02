@@ -1,3 +1,10 @@
+import Banner from "../components/layouts/Banner";
+import Navbar from "../components/layouts/Navbar";
+
 export default function Home() {
-	return <div>this is home page</div>;
+	return <>
+	
+	<Navbar />
+	<Banner />
+	</>;
 }
