@@ -11,6 +11,10 @@ const swaggerDocument = {
   },
   servers: [
     {
+      url: process.env.BETTER_AUTH_URL || "https://obscura-backend-olive.vercel.app",
+      description: "Production Server",
+    },
+    {
       url: "http://localhost:4000",
       description: "Local Development Server",
     },
@@ -43,6 +47,75 @@ const swaggerDocument = {
         summary: "Liveness & Health Check",
         responses: {
           "200": { description: "Server is online and healthy" },
+        },
+      },
+    },
+    "/api/v1/auth/register": {
+      post: {
+        tags: ["Authentication V1"],
+        summary: "Custom Register Email & Password (sendResponse)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password", "name"],
+                properties: {
+                  email: { type: "string", example: "user@example.com" },
+                  password: { type: "string", example: "UserPassword123!" },
+                  name: { type: "string", example: "Mahir Ashhab" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "User registered successfully with sendResponse wrapper" },
+        },
+      },
+    },
+    "/api/v1/auth/login": {
+      post: {
+        tags: ["Authentication V1"],
+        summary: "Custom Login Email & Password (sendResponse)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password"],
+                properties: {
+                  email: { type: "string", example: "user@example.com" },
+                  password: { type: "string", example: "UserPassword123!" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Logged in successfully with sendResponse wrapper" },
+        },
+      },
+    },
+    "/api/v1/auth/session": {
+      get: {
+        tags: ["Authentication V1"],
+        summary: "Get Current Active Session Profile",
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": { description: "Active session profile data" },
+        },
+      },
+    },
+    "/api/v1/auth/logout": {
+      post: {
+        tags: ["Authentication V1"],
+        summary: "Logout Current User Session",
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": { description: "Logged out successfully" },
         },
       },
     },
