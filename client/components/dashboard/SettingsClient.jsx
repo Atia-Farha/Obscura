@@ -276,7 +276,7 @@ function PasswordCard() {
 
 							<div className="mt-2.5 grid grid-cols-4 gap-1.5">
 								{[0, 1, 2, 3].map((item) => (
-									<div key={item} className={`h-1 rounded-full transition-all duration-300 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/40'}`} />
+									<div key={item} className={`h-1 rounded-full transition-all duration-500 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/40'}`} />
 								))}
 							</div>
 						</div>
@@ -346,7 +346,7 @@ function SessionCard() {
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<CardHeader eyebrow="Session" title="Active Session" description="End your current session safely on this browser." />
 
-				<button type="button" onClick={handleSignOut} className="btn-secondary flex shrink-0 items-center justify-center gap-2">
+				<button type="button" onClick={handleSignOut} className="btn-secondary flex shrink-0 items-center justify-center gap-2 hover:!border-tertiary/40 hover:!text-tertiary [&_svg]:hover:!text-tertiary">
 					<LogOut size={14} />
 					Sign Out
 				</button>
@@ -407,7 +407,7 @@ function DeleteCard() {
 
 			<form onSubmit={handleSubmit(onDelete)}>
 				<label className="mt-4 flex cursor-pointer items-start gap-2.5">
-					<input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-quaternary bg-input-bg accent-red-500" {...register('deleteConfirm')} />
+					<input type="checkbox" className="mt-0.5 h-4 w-4 cursor-pointer rounded border-quaternary bg-input-bg accent-red-500 transition-all duration-500 hover:border-tertiary/60" {...register('deleteConfirm')} />
 
 					<span className="text-[12px] leading-relaxed text-secondary">I understand that deleting my account is irreversible and all my data will be permanently wiped.</span>
 				</label>
@@ -433,7 +433,7 @@ function DeleteCard() {
 				)}
 
 				<div className="mt-5">
-					<button type="submit" disabled={!deleteConfirm || isSubmitting} className="flex h-10 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/15 px-5 text-[13px] font-semibold text-red-400 transition-all hover:bg-red-500/25 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-30">
+					<button type="submit" disabled={!deleteConfirm || isSubmitting} className="flex h-10 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/15 px-5 text-[13px] font-semibold text-red-400 transition-all duration-500 hover:bg-red-500/25 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-30">
 						<Trash2 size={14} />
 
 						{isSubmitting ? 'Deleting…' : 'Delete Account'}

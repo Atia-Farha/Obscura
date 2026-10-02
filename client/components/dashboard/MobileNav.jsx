@@ -6,10 +6,11 @@ import { useEffect } from 'react';
 
 import { useSession } from '../../lib/auth-client';
 
+import Logo from '../ui/Logo';
 import NavLinks from './NavLinks';
 import UserBadge from './UserBadge';
 
-const navLinkClass = (isActive) => `group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${isActive ? 'text-primary' : 'text-secondary hover:bg-quaternary/40 hover:text-primary'}`;
+const navLinkClass = (isActive) => `group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-500 ${isActive ? 'text-primary' : 'text-secondary hover:bg-quaternary/40 hover:text-tertiary'}`;
 
 export default function MobileNav({ open, onClose }) {
 	const pathname = usePathname();
@@ -18,9 +19,11 @@ export default function MobileNav({ open, onClose }) {
 	const userName = session?.user?.name ?? '';
 	const userEmail = session?.user?.email ?? '';
 
+	// Close the menu whenever the route changes, but only if it's currently open.
 	useEffect(() => {
-		onClose?.();
-	}, [pathname, onClose]);
+		if (open) onClose?.();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [pathname]);
 
 	useEffect(() => {
 		if (typeof document === 'undefined') return;
@@ -32,18 +35,13 @@ export default function MobileNav({ open, onClose }) {
 
 	return (
 		<>
-			<div onClick={onClose} className={`fixed inset-0 z-40 bg-background/70 backdrop-blur-sm transition-opacity duration-200 lg:hidden ${open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden="true" />
+			<div onClick={onClose} className={`fixed inset-0 z-40 bg-background/70 backdrop-blur-sm will-change-transform transition-opacit duration-500 lg:hidden ${open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden="true" />
 
-			<aside aria-hidden={!open} className={`fixed left-0 top-0 z-50 flex h-screen w-72 max-w-[85vw] flex-col border-r border-quaternary/80 bg-background transition-transform duration-300 ease-out lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+			<aside aria-hidden={!open} className={`fixed left-0 top-0 z-50 flex h-screen w-72 max-w-[85vw] flex-col border-r border-quaternary/80 bg-background transition-transfor duration-500 ease-out lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}>
 				<div className="flex items-center justify-between px-5 pb-4 pt-5">
-					<div className="flex items-center gap-2">
-						<div className="flex h-7 w-7 items-center justify-center rounded-lg border border-tertiary/60">
-							<div className="h-2 w-2 rounded-full bg-tertiary shadow-[0_0_8px_rgba(242,174,112,0.7)]" />
-						</div>
-						<span className="text-[13px] font-semibold tracking-[0.16em] text-primary">OBSCURA</span>
-					</div>
+					<Logo size="lg" />
 
-					<button type="button" onClick={onClose} aria-label="Close menu" className="flex h-7 w-7 items-center justify-center rounded-md text-secondary transition-colors hover:bg-quaternary/40 hover:text-primary">
+					<button type="button" onClick={onClose} aria-label="Close menu" className="flex h-7 w-7 items-center justify-center rounded-md text-secondary transition-colors duration-500 hover:bg-quaternary/40 hover:text-primary">
 						<X size={15} strokeWidth={1.75} />
 					</button>
 				</div>

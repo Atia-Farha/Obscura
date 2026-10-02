@@ -18,7 +18,7 @@ export default function UserBadge({ userName, userEmail }) {
 					<p className="truncate text-[10px] text-secondary">{userEmail}</p>
 				</div>
 
-				<Link href="/dashboard/settings" aria-label="Settings" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-quaternary/60 hover:text-primary">
+				<Link href="/dashboard/settings" aria-label="Settings" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary transition-colors duration-500 hover:bg-quaternary/60 hover:text-tertiary">
 					<SettingsIcon size={13} strokeWidth={1.75} />
 				</Link>
 			</div>

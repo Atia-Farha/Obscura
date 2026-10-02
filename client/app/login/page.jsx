@@ -7,7 +7,8 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { GuestGuard } from '../../components/auth/GuestGuard';
-import CobeGlobe from '../../components/layouts/CobeGlobe';
+import BackButton from '../../components/ui/BackButton';
+import LazyCobeGlobe from '../../components/layouts/LazyCobeGlobe';
 import FullPageLoader from '../../components/ui/FullPageLoader';
 import Logo from '../../components/ui/Logo';
 import Modal from '../../components/ui/Modal';
@@ -78,9 +79,13 @@ function SignInForm() {
 	return (
 		<>
 			<div className="flex min-h-screen flex-col bg-background">
-				{/* Mobile logo */}
-				<div className="flex items-center px-5 pt-6 lg:hidden">
-					<Logo />
+				{/* Top bar: logo on mobile only, back button right-aligned on all sizes */}
+				<div className="flex items-center justify-between px-5 pt-6 sm:px-8 sm:pt-7">
+					<div className="lg:hidden">
+						<Logo size="lg" />
+					</div>
+
+					<BackButton className="ml-auto" />
 				</div>
 
 				<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
@@ -123,7 +128,7 @@ function SignInForm() {
 										Password
 									</label>
 
-									<button type="button" onClick={() => setShowForgotModal(true)} className="text-[11px] text-secondary underline underline-offset-2 transition hover:text-primary sm:text-[12px]">
+									<button type="button" onClick={() => setShowForgotModal(true)} className="text-[11px] text-secondary underline underline-offset-2 transition duration-500 hover:text-tertiary sm:text-[12px]">
 										Forgot password?
 									</button>
 								</div>
@@ -154,7 +159,7 @@ function SignInForm() {
 							{/* Create account */}
 							<p className="pt-1 text-center text-[12px] text-secondary">
 								Don&apos;t have an account?{' '}
-								<Link href="/signup" className="font-medium text-primary underline underline-offset-2">
+								<Link href="/signup" className="font-medium text-primary underline underline-offset-2 transition-colors duration-500 hover:text-tertiary">
 									Sign up
 								</Link>
 							</p>
@@ -208,10 +213,10 @@ export default function SignIn() {
 			<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
 				{/* LEFT: branding + globe */}
 				<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
-					<Logo />
+					<Logo size="lg" />
 
 					<div className="flex flex-1 items-center justify-center">
-						<CobeGlobe />
+						<LazyCobeGlobe />
 					</div>
 				</div>
 

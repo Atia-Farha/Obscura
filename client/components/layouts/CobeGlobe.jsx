@@ -251,7 +251,7 @@ export default function CobeGlobe() {
 				</div>
 
 				<div className="relative mx-auto mt-3 flex w-full max-w-[350px] items-center justify-center">
-					<div className={`pointer-events-none absolute inset-[15%] rounded-full bg-tertiary/10 blur-[80px] transition-opacity duration-700 ${activeBroadcasts.length > 0 ? 'opacity-100' : 'opacity-60'}`} />
+					<div className={`pointer-events-none absolute inset-[15%] rounded-full bg-tertiary/10 blur-[80px] transition-opacit duration-500 ${activeBroadcasts.length > 0 ? 'opacity-100' : 'opacity-60'}`} />
 
 					<div className="relative aspect-square w-full max-w-[400px]">
 						<canvas

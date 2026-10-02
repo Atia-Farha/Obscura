@@ -1,4 +1,3 @@
-import { Toaster } from 'sonner';
 import { AuthGuard } from '../../components/auth/AuthGuard';
 import DashboardShell from '../../components/dashboard/DashboardShell';
 import Sidebar from '../../components/dashboard/Sidebar';
@@ -21,21 +20,6 @@ export default function DashboardLayout({ children }) {
 				<div className="flex min-h-screen w-full flex-col lg:pl-64">
 					<DashboardShell>{children}</DashboardShell>
 				</div>
-
-				<Toaster
-					position="top-right"
-					theme="dark"
-					richColors
-					closeButton
-					toastOptions={{
-						style: {
-							background: 'var(--input-bg)',
-							border: '1px solid rgba(242,174,112,0.25)',
-							color: '#ffffff',
-						},
-						className: 'font-sans',
-					}}
-				/>
 			</div>
 		</AuthGuard>
 	);

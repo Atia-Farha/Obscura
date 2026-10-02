@@ -1,4 +1,4 @@
-import ShareForm from '../../../components/share/ShareForm';
+import LazyShareForm from '../../../components/share/LazyShareForm';
 
 export const metadata = {
 	title: 'Share · Obscura',
@@ -12,7 +12,7 @@ export default function SharePage() {
 				<p className="text-[12px] text-secondary sm:text-sm">Drop your files, set the rules, and we&apos;ll hand you a temporary encrypted link. Nothing is stored on our servers once it expires.</p>
 			</header>
 
-			<ShareForm />
+			<LazyShareForm />
 		</div>
 	);
 }

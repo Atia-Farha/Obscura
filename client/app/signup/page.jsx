@@ -6,7 +6,8 @@ import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { GuestGuard } from '../../components/auth/GuestGuard';
-import CobeGlobe from '../../components/layouts/CobeGlobe';
+import BackButton from '../../components/ui/BackButton';
+import LazyCobeGlobe from '../../components/layouts/LazyCobeGlobe';
 import Logo from '../../components/ui/Logo';
 import PasswordInput from '../../components/ui/PasswordInput';
 import PasswordRule from '../../components/ui/PasswordRule';
@@ -54,10 +55,10 @@ export default function SignUp() {
 			<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
 				{/* LEFT: branding + globe */}
 				<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
-					<Logo />
+					<Logo size="lg" />
 
 					<div className="flex flex-1 items-center justify-center">
-						<CobeGlobe />
+						<LazyCobeGlobe />
 					</div>
 				</div>
 
@@ -65,7 +66,12 @@ export default function SignUp() {
 				<div className="flex min-h-screen flex-col bg-background">
 					{/* Mobile logo */}
 					<div className="flex items-center px-5 pt-6 lg:hidden">
-						<Logo />
+						<Logo size="lg" />
+					</div>
+
+					{/* Back button (top-right, visible on all sizes) */}
+					<div className="flex items-center justify-end px-5 pt-5 lg:px-8 lg:pt-7">
+						<BackButton />
 					</div>
 
 					<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">
@@ -148,7 +154,7 @@ export default function SignUp() {
 									<div className="mt-2.5 space-y-2">
 										<div className="flex items-center gap-1.5">
 											{STRENGTH_BARS.map((item) => (
-												<div key={item} className={`h-[3px] flex-1 rounded-full transition-colors duration-300 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/60'}`} />
+												<div key={item} className={`h-[3px] flex-1 rounded-full transition-color duration-500 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/60'}`} />
 											))}
 
 											<span className="w-10 shrink-0 text-right text-[10px] font-medium text-secondary">{password ? strengthLabel : ''}</span>
@@ -191,7 +197,7 @@ export default function SignUp() {
 								{/* Login */}
 								<p className="pt-1 text-center text-[12px] text-secondary">
 									Already have an account?{' '}
-									<Link href="/login" className="font-medium text-primary underline underline-offset-2">
+									<Link href="/login" className="font-medium text-primary underline underline-offset-2 transition-colors duration-500 hover:text-tertiary">
 										Sign in
 									</Link>
 								</p>

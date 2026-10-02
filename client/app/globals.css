@@ -53,10 +53,61 @@ input[type='reset']:disabled,
 
 @layer components {
 	.btn-primary {
-		@apply h-10 rounded-lg bg-tertiary px-5 text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-200 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+		@apply h-10 rounded-lg bg-tertiary px-5 text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 	}
 
 	.btn-secondary {
-		@apply h-10 rounded-lg border border-quaternary/80 bg-quaternary/20 px-5 text-[13px] font-semibold text-primary transition-all duration-200 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-primary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+		@apply h-10 rounded-lg border border-quaternary/80 bg-quaternary/20 px-5 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-primary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 	}
+}
+
+/* Sonner toast: success variant — tertiary color for text, border and icon. */
+[data-sonner-toast][data-type='success'] {
+	color: var(--tertiary) !important;
+	border-color: var(--tertiary) !important;
+}
+
+[data-sonner-toast][data-type='success'] [data-icon] {
+	color: var(--tertiary) !important;
+	fill: var(--tertiary) !important;
+}
+
+[data-sonner-toast][data-type='success'] svg {
+	color: var(--tertiary) !important;
+}
+
+/* Close button on success toast — recolor its circle and icon to tertiary. */
+[data-sonner-toast][data-type='success'] [data-close-button] {
+	background-color: var(--tertiary) !important;
+	color: var(--input-bg) !important;
+	border-color: var(--tertiary) !important;
+}
+
+[data-sonner-toast][data-type='success'] [data-close-button] svg {
+	color: var(--input-bg) !important;
+}
+
+/* Sonner toast: error variant — neon red color for text, border, icon and close button. */
+[data-sonner-toast][data-type='error'] {
+	color: #ff0040 !important;
+	border-color: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] [data-icon] {
+	color: #ff0040 !important;
+	fill: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] svg {
+	color: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] [data-close-button] {
+	background-color: #ff0040 !important;
+	color: var(--input-bg) !important;
+	border-color: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] [data-close-button] svg {
+	color: var(--input-bg) !important;
 }

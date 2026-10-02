@@ -62,7 +62,7 @@ function ResetPasswordForm() {
 				{!token ? (
 					<p className="mt-4 text-[12px] text-red-400">
 						This link is missing a reset token. Request a new one from the{' '}
-						<Link href="/login" className="underline">
+						<Link href="/login" className="underline transition-colors duration-500 hover:text-tertiary">
 							sign-in page
 						</Link>
 						.
@@ -94,7 +94,7 @@ function ResetPasswordForm() {
 
 							<div className="mt-2.5 grid grid-cols-4 gap-1.5">
 								{STRENGTH_BARS.map((item) => (
-									<div key={item} className={`h-1 rounded-full transition-all duration-300 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/40'}`} />
+									<div key={item} className={`h-1 rounded-full transition-all duration-500 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/40'}`} />
 								))}
 							</div>
 

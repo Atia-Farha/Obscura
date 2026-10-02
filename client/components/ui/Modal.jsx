@@ -39,7 +39,7 @@ export default function Modal({ open, onClose, title, description, ariaLabel, ch
 				}
 			}}>
 			<div ref={dialogRef} role="dialog" aria-modal="true" aria-label={ariaLabel ?? title} tabIndex={-1} className="relative w-full max-w-[400px] rounded-2xl border border-quaternary/80 bg-background p-6 shadow-xl outline-none">
-				<button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 text-secondary transition hover:text-primary">
+				<button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 text-secondary transition duration-500 hover:text-primary">
 					<X size={17} />
 				</button>
 

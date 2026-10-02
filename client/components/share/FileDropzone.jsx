@@ -105,13 +105,13 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes, di
 				onDragEnter={handleDragOver}
 				onDragLeave={handleDragLeave}
 				onDrop={handleDrop}
-				className={`group relative overflow-hidden rounded-xl border-2 border-dashed px-6 py-12 text-center transition-all duration-200 ${disabled ? 'cursor-not-allowed border-quaternary/40 bg-quaternary/10 opacity-60' : dragActive ? 'cursor-pointer border-tertiary bg-tertiary/8 shadow-[0_0_0_4px_rgba(242,174,112,0.08)]' : 'cursor-pointer border-quaternary/80 bg-quaternary/15 hover:border-tertiary/50 hover:bg-quaternary/25'}`}>
+				className={`group relative overflow-hidden rounded-xl border-2 border-dashed px-6 py-12 text-center transition-all duration-500 ${disabled ? 'cursor-not-allowed border-quaternary/40 bg-quaternary/10 opacity-60' : dragActive ? 'cursor-pointer border-tertiary bg-tertiary/8 shadow-[0_0_0_4px_rgba(242,174,112,0.08)]' : 'cursor-pointer border-quaternary/80 bg-quaternary/15 hover:border-tertiary/50 hover:bg-quaternary/25'}`}>
 				<input ref={inputRef} id={inputId} type="file" multiple disabled={disabled} className="sr-only" onChange={handleInputChange} />
 
-				<div aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-8 h-32 w-32 -translate-x-1/2 rounded-full bg-tertiary/15 blur-2xl transition-opacity duration-300 ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}`} />
+				<div aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-8 h-32 w-32 -translate-x-1/2 rounded-full bg-tertiary/15 blur-2xl transition-opacit duration-500 ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}`} />
 
 				<div className="relative flex flex-col items-center gap-4">
-					<div className={`relative flex h-14 w-14 items-center justify-center rounded-2xl border transition-all duration-200 ${dragActive ? 'border-tertiary/60 bg-tertiary/15 text-tertiary shadow-[0_0_24px_rgba(242,174,112,0.25)]' : 'border-quaternary bg-quaternary/40 text-secondary group-hover:border-tertiary/40 group-hover:text-tertiary'}`}>
+					<div className={`relative flex h-14 w-14 items-center justify-center rounded-2xl border transition-all duration-500 ${dragActive ? 'border-tertiary/60 bg-tertiary/15 text-tertiary shadow-[0_0_24px_rgba(242,174,112,0.25)]' : 'border-quaternary bg-quaternary/40 text-secondary group-hover:border-tertiary/40 group-hover:text-tertiary'}`}>
 						<UploadCloud size={22} strokeWidth={1.5} />
 					</div>
 
@@ -125,8 +125,8 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes, di
 			{files.length > 0 && (
 				<ul className="overflow-hidden rounded-xl border border-quaternary/80 bg-quaternary/15">
 					{files.map((entry, idx) => (
-						<li key={entry.id} className={`group/item flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-quaternary/30 ${idx !== files.length - 1 ? 'border-b border-quaternary/60' : ''}`}>
-							<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors group-hover/item:text-primary">
+						<li key={entry.id} className={`group/item flex items-center gap-3 px-3.5 py-2.5 transition-colors duration-500 hover:bg-quaternary/30 ${idx !== files.length - 1 ? 'border-b border-quaternary/60' : ''}`}>
+							<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors duration-500 group-hover/item:text-primary">
 								<FileText size={15} strokeWidth={1.5} />
 							</div>
 
@@ -135,7 +135,7 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes, di
 								<p className="mt-0.5 text-[10.5px] text-secondary sm:text-[11px]">{formatBytes(entry.size)}</p>
 							</div>
 
-							<button type="button" onClick={() => handleRemove(entry.id)} disabled={disabled} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary opacity-60 transition-all hover:bg-quaternary/60 hover:text-primary hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label={`Remove ${entry.name}`}>
+							<button type="button" onClick={() => handleRemove(entry.id)} disabled={disabled} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary opacity-60 transition-all duration-500 hover:bg-quaternary/60 hover:text-primary hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label={`Remove ${entry.name}`}>
 								<X size={14} strokeWidth={1.75} />
 							</button>
 						</li>
@@ -154,7 +154,7 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes, di
 				</div>
 
 				<div className="h-1 w-full overflow-hidden rounded-full bg-quaternary/60">
-					<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-300" style={{ width: `${Math.min(100, percent)}%` }} />
+					<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: `${Math.min(100, percent)}%` }} />
 				</div>
 			</div>
 		</div>
