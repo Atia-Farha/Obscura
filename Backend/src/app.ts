@@ -48,8 +48,24 @@ app.use(
 			return callback(null, origin);
 		},
 		credentials: true,
+		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+		allowedHeaders: [
+			"Content-Type",
+			"Authorization",
+			"X-Requested-With",
+			"Accept",
+			"Origin",
+			"Cookie",
+		],
 	}),
 );
+
+app.use((req: Request, res: Response, next) => {
+	if (req.method === "OPTIONS") {
+		return res.sendStatus(204);
+	}
+	next();
+});
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
