@@ -2,25 +2,34 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, ChevronDown, Menu, User, Settings, LogOut } from 'lucide-react';
+import { Bell, ChevronDown, Menu, User, Settings, LogOut, X } from 'lucide-react';
 import { useState } from 'react';
 import Container from './Container';
 
 const Navbar = ({ onMenuClick }) => {
 	const pathname = usePathname();
-	const [isProfileOpen, setIsProfileOpen] = useState(false);
+	const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
 	const isActive = (href) => pathname === href;
 
+	const handleMenuClick = () => {
+		setIsMobileMenuOpen(!isMobileMenuOpen);
+
+		if (onMenuClick) {
+			onMenuClick();
+		}
+	};
+
 	return (
-		<header className="fixed w-full z-[9999] bg-background">
+		<header className="fixed w-full z-[9999] bg-background mt-2">
 			<nav className="absolute w-full">
 				<Container>
 					<div className="flex justify-between items-center py-3 backdrop-blur-lg shadow-md rounded-xl dark:bg-background/80 dark:shadow-black/30 px-2">
 						{/* LEFT */}
 						<div className="flex items-center gap-3">
-							<button type="button" onClick={onMenuClick} className="flex h-9 w-9 items-center justify-center rounded-full text-secondary transition hover:bg-[#211f30] hover:text-primary lg:hidden">
-								<Menu size={18} />
+							{/* Mobile Menu Button */}
+							<button type="button" onClick={handleMenuClick} className="flex h-9 w-9 items-center justify-center rounded-full text-secondary transition hover:bg-[#211f30] hover:text-primary lg:hidden">
+								{isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
 							</button>
 
 							<Link href="/" className="flex items-center gap-2">
@@ -34,73 +43,60 @@ const Navbar = ({ onMenuClick }) => {
 							</Link>
 						</div>
 
-						{/* NAVIGATION */}
 						<div className="hidden items-center gap-7 md:flex">
 							<Link href="/" className={`font-bricolage transition ${isActive('/') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-primary hover:text-tertiary'}`}>
 								Home
 							</Link>
 
-							<Link href="/dashboard" className={`font-bricolage transition ${isActive('/dashboard') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
-								Dashboard
+							<Link href="/features" className={`font-bricolage transition ${isActive('/features') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
+								Features
 							</Link>
 
-							<Link href="/links" className={`font-bricolage transition ${isActive('/links') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
-								My Links
+							<Link href="/update" className={`font-bricolage transition ${isActive('/update') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
+								Update
 							</Link>
 
-							<Link href="/files" className={`font-bricolage transition ${isActive('/files') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
-								Files
+							<Link href="/pricing" className={`font-bricolage transition ${isActive('/pricing') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
+								Pricing
 							</Link>
 
-							<Link href="/settings" className={`font-bricolage transition ${isActive('/settings') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
-								Settings
+							<Link href="/resources" className={`font-bricolage transition ${isActive('/resources') ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
+								Resources
 							</Link>
 						</div>
 
-						<div className="flex items-center gap-1.5 sm:gap-2">
-							<button type="button" className="relative flex h-9 w-9 items-center justify-center rounded-full text-secondary transition hover:bg-[#211f30] hover:text-primary">
-								<Bell size={16} />
-
-								<span className="absolute right-[8px] top-[7px] h-1.5 w-1.5 rounded-full bg-tertiary" />
-							</button>
-
-							<div className="relative">
-								<button type="button" onClick={() => setIsProfileOpen(!isProfileOpen)} className="flex h-9 items-center gap-2 rounded-full border border-[#343145] bg-background/10 px-2.5 transition hover:border-[#4b465f]">
-									<div className="flex h-6 w-6 items-center justify-center rounded-full bg-tertiary text-[12px] font-semibold text-black">H</div>
-
-									<span className="hidden text-[14px] font-medium text-primary sm:block">Hamim</span>
-
-									<ChevronDown size={13} className={`hidden text-secondary transition-transform sm:block ${isProfileOpen ? 'rotate-180' : ''}`} />
-								</button>
-
-								{isProfileOpen && (
-									<div className="absolute right-0 top-12 w-[210px] overflow-hidden rounded-xl border border-[#343145] bg-[#151421] p-1.5 shadow-xl">
-										{/* User Info */}
-										<div className="border-b border-[#343145] px-3 py-3">
-											<p className="text-[16px] font-bricolage font-semibold text-primary">Hamim Sardar</p>
-
-											<p className="mt-0.5 truncate text-[14px] text-secondary">hamim@example.com</p>
-										</div>
-
-										<Link href="/profile" onClick={() => setIsProfileOpen(false)} className="mt-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] text-secondary transition hover:bg-[#211f30] hover:text-primary">
-											<User size={15} />
-											<span>Profile</span>
-										</Link>
-
-										<Link href="/settings" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] text-secondary transition hover:bg-[#211f30] hover:text-primary">
-											<Settings size={15} />
-											<span>Settings</span>
-										</Link>
-
-										<button type="button" onClick={() => setIsProfileOpen(false)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] text-red-400 transition hover:bg-red-500/10">
-											<LogOut size={15} />
-											<span>Logout</span>
-										</button>
-									</div>
-								)}
-							</div>
+						<div>
+							<Link href="/login" className="btn-primary">
+								Log In
+							</Link>
 						</div>
 					</div>
+
+					{isMobileMenuOpen && (
+						<div className="mt-2 rounded-xl border border-[#343145] bg-[#151421] p-4 shadow-lg md:hidden">
+							<div className="flex flex-col gap-2">
+								<Link href="/" onClick={() => setIsMobileMenuOpen(false)} className={`rounded-lg px-4 py-3 font-bricolage transition ${isActive('/') ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-primary hover:bg-[#211f30] hover:text-tertiary'}`}>
+									Home
+								</Link>
+
+								<Link href="/features" onClick={() => setIsMobileMenuOpen(false)} className={`rounded-lg px-4 py-3 font-bricolage transition ${isActive('/features') ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
+									Features
+								</Link>
+
+								<Link href="/update" onClick={() => setIsMobileMenuOpen(false)} className={`rounded-lg px-4 py-3 font-bricolage transition ${isActive('/update') ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
+									Update
+								</Link>
+
+								<Link href="/pricing" onClick={() => setIsMobileMenuOpen(false)} className={`rounded-lg px-4 py-3 font-bricolage transition ${isActive('/pricing') ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
+									Pricing
+								</Link>
+
+								<Link href="/resources" onClick={() => setIsMobileMenuOpen(false)} className={`rounded-lg px-4 py-3 font-bricolage transition ${isActive('/resources') ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
+									Resources
+								</Link>
+							</div>
+						</div>
+					)}
 				</Container>
 			</nav>
 		</header>
