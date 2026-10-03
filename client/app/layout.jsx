@@ -76,6 +76,12 @@ export default function RootLayout({ children }) {
 								color: 'var(--tertiary)',
 							},
 						},
+						error: {
+							style: {
+								border: '1px solid rgb(239, 68, 68)',
+								color: 'rgb(239, 68, 68)',
+							},
+						},
 					}}
 				/>
 			</body>

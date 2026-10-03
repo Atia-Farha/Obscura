@@ -10,6 +10,7 @@ import { decodeCEK } from '../../../lib/crypto/keys';
 import { fetchShare, fetchShareDownloadUrl } from '../../../lib/download';
 import { useDownloadShare } from '../../../lib/download/useDownloadShare';
 import { formatBytes } from '../../../lib/format';
+import { formatErrorMessage } from '../../../lib/formatError';
 import { formatRelativeTime } from '../../../lib/time';
 
 export default function SharePage() {
@@ -71,7 +72,7 @@ export default function SharePage() {
 			const cekBytes = await decodeCEK(cekBase64);
 			await download({ url: downloadUrl, cekBytes });
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not start download.');
+			toast.error(formatErrorMessage(err, 'Could not start download.'));
 		}
 	};
 
@@ -83,7 +84,7 @@ export default function SharePage() {
 			setDownloadUrl(data.downloadUrl ?? null);
 			toast.success('Download link refreshed.');
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not refresh download link.');
+			toast.error(formatErrorMessage(err, 'Could not refresh download link.'));
 		}
 	};
 
@@ -190,7 +191,7 @@ export default function SharePage() {
 
 				{downloadStatus === 'error' && (
 					<div className="mt-6 space-y-3">
-						<div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-[12px] leading-relaxed text-red-400">{downloadError?.message ?? 'Decryption failed.'}</div>
+						<div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-[12px] leading-relaxed text-red-400">{formatErrorMessage(downloadError, 'Decryption failed.')}</div>
 
 						<button type="button" onClick={handleStartDownload} className="btn-secondary w-full">
 							Try again
@@ -247,7 +248,7 @@ function MissingKeyScreen() {
 }
 
 function ShareErrorScreen({ error }) {
-	const message = error?.message ?? 'This share is unavailable.';
+	const message = formatErrorMessage(error, 'This share is unavailable.');
 	const isNotFound = error?.status === 404 || /not found/i.test(message);
 	const isGone = error?.status === 410 || /expired/i.test(message) || /revoked/i.test(message);
 

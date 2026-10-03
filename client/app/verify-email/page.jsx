@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import FullPageLoader from '../../components/ui/FullPageLoader';
 import Logo from '../../components/ui/Logo';
 import { authClient, signOut, useSession } from '../../lib/auth-client';
+import { formatErrorMessage } from '../../lib/formatError';
 
 function VerifyEmailInner() {
 	const router = useRouter();
@@ -35,7 +36,7 @@ function VerifyEmailInner() {
 				if (cancelled) return;
 
 				if (error) {
-					toast.error(error.message ?? 'Verification link is invalid or has expired.');
+					toast.error(formatErrorMessage(error, 'Verification link is invalid or has expired.'));
 					return;
 				}
 
@@ -43,8 +44,8 @@ function VerifyEmailInner() {
 				toast.success('Email verified successfully!');
 				const targetUrl = callbackParam === '/verify-email' ? '/dashboard' : callbackParam;
 				router.replace(targetUrl);
-			} catch {
-				if (!cancelled) toast.error('Could not verify your email.');
+			} catch (err) {
+				if (!cancelled) toast.error(formatErrorMessage(err, 'Could not verify your email.'));
 			}
 		})();
 
@@ -74,8 +75,8 @@ function VerifyEmailInner() {
 			}
 
 			toast.error('Your email is not verified yet.');
-		} catch {
-			toast.error('Could not check verification status.');
+		} catch (err) {
+			toast.error(formatErrorMessage(err, 'Could not check verification status.'));
 		} finally {
 			setIsChecking(false);
 		}
@@ -91,13 +92,13 @@ function VerifyEmailInner() {
 			});
 
 			if (error) {
-				toast.error(error.message ?? "Couldn't resend verification email.");
+				toast.error(formatErrorMessage(error, "Couldn't resend verification email."));
 				return;
 			}
 
 			toast.success('Verification email sent. Check your inbox.');
-		} catch {
-			toast.error('Could not resend verification email.');
+		} catch (err) {
+			toast.error(formatErrorMessage(err, 'Could not resend verification email.'));
 		} finally {
 			setIsResending(false);
 		}
@@ -107,7 +108,7 @@ function VerifyEmailInner() {
 		const { error } = await signOut();
 
 		if (error) {
-			toast.error(error.message ?? "Couldn't sign out.");
+			toast.error(formatErrorMessage(error, "Couldn't sign out."));
 			return;
 		}
 

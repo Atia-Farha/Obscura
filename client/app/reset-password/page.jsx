@@ -10,6 +10,7 @@ import FullPageLoader from '../../components/ui/FullPageLoader';
 import PasswordInput from '../../components/ui/PasswordInput';
 import PasswordRule from '../../components/ui/PasswordRule';
 import { resetPassword } from '../../lib/auth-client';
+import { formatErrorMessage } from '../../lib/formatError';
 import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
 
 const STRENGTH_BARS = [0, 1, 2, 3];
@@ -46,7 +47,7 @@ function ResetPasswordForm() {
 		const { error } = await resetPassword({ newPassword: data.newPassword, token });
 
 		if (error) {
-			setError('root', { message: error.message ?? 'This reset link has expired. Request a new one.' });
+			setError('root', { message: formatErrorMessage(error, 'This reset link has expired. Request a new one.') });
 			return;
 		}
 

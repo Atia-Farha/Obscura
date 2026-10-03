@@ -1,14 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Check, CheckCircle2, Clock, CloudUpload, Copy, Crown, ExternalLink, Hash, Infinity as InfinityIcon, Loader2, Lock, RotateCcw, ShieldCheck, Sparkles, Zap } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clock, CloudUpload, Copy, Crown, Download, ExternalLink, Hash, Infinity as InfinityIcon, Loader2, Lock, RotateCcw, ShieldCheck, Share2, Sparkles, Zap } from 'lucide-react';
 import FileDropzone from './FileDropzone';
 import { useEncryptShare } from './useEncryptShare';
 import { Card, CardHeader } from '../ui/Card';
 import { labelClass, fieldClass } from '../../lib/fieldClasses';
 import { formatBytes, formatDuration } from '../../lib/format';
+import { formatErrorMessage } from '../../lib/formatError';
 import { useTier } from '../../lib/useTier';
 
 const USE_MODES = [
@@ -38,6 +39,9 @@ export default function ShareForm() {
 	const [encryptedSummary, setEncryptedSummary] = useState({ objectSize: 0, partCount: 0 });
 	const [shareUrl, setShareUrl] = useState('');
 	const [copied, setCopied] = useState(false);
+	const [downloaded, setDownloaded] = useState(false);
+	const [shared, setShared] = useState(false);
+	const securedRef = useRef(false);
 
 	const { register, control, getValues, setValue, handleSubmit, formState } = useForm({
 		defaultValues: {
@@ -90,7 +94,7 @@ export default function ShareForm() {
 				toast.success('Share link created!');
 				break;
 			case 'error':
-				toast.error(rest.message);
+				toast.error(formatErrorMessage(rest.message, 'Failed to create share link.'));
 				setPhase('error');
 				break;
 			case 'aborted':
@@ -121,11 +125,28 @@ export default function ShareForm() {
 		}
 	}, [maxExpiryHours, hoursVal, setValue]);
 
+	useEffect(() => {
+		if (phase !== 'ready') return undefined;
+
+		const handleBeforeUnload = (event) => {
+			if (securedRef.current) return;
+			event.preventDefault();
+			event.returnValue = '';
+			return '';
+		};
+
+		window.addEventListener('beforeunload', handleBeforeUnload);
+		return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+	}, [phase]);
+
 	const resetToIdle = () => {
 		cleanup();
 		setEncryptedSummary({ objectSize: 0, partCount: 0 });
 		setShareUrl('');
 		setCopied(false);
+		setDownloaded(false);
+		setShared(false);
+		securedRef.current = false;
 		setPhase('idle');
 		setProgress({ bytesProcessed: 0, totalBytes: 0 });
 		setUploadProgress({ uploadedParts: 0, totalParts: 0 });
@@ -166,6 +187,10 @@ export default function ShareForm() {
 	};
 
 	const handleReset = () => {
+		if (!securedRef.current) {
+			const ok = window.confirm('You haven\u2019t saved this link yet. Once you start a new share, this link will be gone forever and the files will be unrecoverable.\n\nContinue anyway?');
+			if (!ok) return;
+		}
 		resetToIdle();
 		setFiles([]);
 	};
@@ -177,12 +202,63 @@ export default function ShareForm() {
 		try {
 			await navigator.clipboard.writeText(shareUrl);
 			setCopied(true);
+			securedRef.current = true;
 			toast.success('Link copied to clipboard!');
 			setTimeout(() => setCopied(false), 2500);
 		} catch {
 			toast.error('Could not copy — please copy the link manually.');
 		}
 	};
+
+	const handleSelectAll = (event) => {
+		const range = document.createRange();
+		range.selectNodeContents(event.currentTarget);
+		const selection = window.getSelection();
+		selection.removeAllRanges();
+		selection.addRange(range);
+	};
+
+	const handleDownload = () => {
+		const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+		const body = [`Obscura share link`, `Generated: ${new Date().toLocaleString()}`, `Uses: ${usesSummary}`, `Expires in: ${formatDuration(Number(hoursVal), Number(minutesVal))}`, ``, shareUrl, ``, `Keep this file private — anyone with the link can download the files.`].join('\n');
+
+		const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `obscura-share-${stamp}.txt`;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		URL.revokeObjectURL(url);
+
+		setDownloaded(true);
+		securedRef.current = true;
+		toast.success('Saved to your downloads folder.');
+	};
+
+	const handleNativeShare = async () => {
+		if (typeof navigator === 'undefined' || !navigator.share) {
+			toast.error('Native sharing is not supported in this browser. Use Copy or Download instead.');
+			return;
+		}
+
+		try {
+			await navigator.share({
+				title: 'Obscura share link',
+				text: shareUrl,
+			});
+			setShared(true);
+			securedRef.current = true;
+		} catch (err) {
+			if (err?.name !== 'AbortError') {
+				toast.error('Could not open the share sheet.');
+			}
+		}
+	};
+
+	const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+	const isSecured = copied || downloaded || shared;
 
 	return (
 		<div className="space-y-6">
@@ -412,18 +488,53 @@ export default function ShareForm() {
 							/>
 						</div>
 
-						<div className="mt-2 flex items-center gap-2 rounded-xl border border-tertiary/30 bg-tertiary/6 p-1 pl-4">
-							<p className="min-w-0 flex-1 truncate font-mono text-[11px] text-primary">{shareUrl}</p>
-							<div className="flex shrink-0 items-center gap-1">
-								<button type="button" onClick={handleCopyLink} className="flex h-8 items-center gap-1.5 rounded-lg bg-tertiary px-3 text-[11px] font-semibold text-background transition-all duration-500 hover:bg-tertiary/90 active:scale-[0.97]">
-									{copied ? <CheckCircle2 size={12} /> : <Copy size={12} />}
-									{copied ? 'Copied!' : 'Copy'}
-								</button>
-								<a href={shareUrl} target="_blank" rel="noopener noreferrer" className="flex h-8 w-8 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
-									<ExternalLink size={12} />
-								</a>
+						<div className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${isSecured ? 'border-emerald-500/25 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'}`} role="status">
+							{isSecured ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" strokeWidth={2} /> : <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-400" strokeWidth={2} />}
+							<div className="min-w-0 flex-1">
+								<p className={`text-[12.5px] font-semibold ${isSecured ? 'text-emerald-300' : 'text-red-300'}`}>{isSecured ? 'Link saved — you can safely leave this page.' : 'Save this link now. You will not see it again.'}</p>
+								<p className="mt-1 text-[11.5px] leading-relaxed text-secondary">{isSecured ? 'The decryption key lives in the link. Anyone who has it can open the share.' : 'The decryption key is baked into this link. Once you leave, it is unrecoverable — even for you.'}</p>
 							</div>
 						</div>
+
+						<button type="button" onClick={handleCopyLink} className={`mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition-all duration-500 active:scale-[0.98] ${copied ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30' : 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)]'}`}>
+							{copied ? <CheckCircle2 size={15} strokeWidth={2.25} /> : <Copy size={15} strokeWidth={2.25} />}
+							{copied ? 'Link copied to clipboard' : 'Copy link to clipboard'}
+						</button>
+
+						<div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+							{canNativeShare && (
+								<button type="button" onClick={handleNativeShare} className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 active:scale-[0.98] ${shared ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40'}`}>
+									{shared ? <CheckCircle2 size={12} strokeWidth={2.25} /> : <Share2 size={12} strokeWidth={2.25} />}
+									{shared ? 'Shared' : 'Share via…'}
+								</button>
+							)}
+
+							<button type="button" onClick={handleDownload} className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 active:scale-[0.98] ${downloaded ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40'}`}>
+								{downloaded ? <CheckCircle2 size={12} strokeWidth={2.25} /> : <Download size={12} strokeWidth={2.25} />}
+								{downloaded ? 'Downloaded' : 'Download .txt'}
+							</button>
+
+							<a href={shareUrl} target="_blank" rel="noopener noreferrer" className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 ${canNativeShare ? 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40' : 'col-span-2 border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40'}`}>
+								<ExternalLink size={12} strokeWidth={2.25} />
+								Open preview
+							</a>
+						</div>
+
+						<details className="group mt-3 rounded-xl border border-quaternary/60 bg-quaternary/10 px-4 py-2.5 [&_summary::-webkit-details-marker]:hidden">
+							<summary className="flex cursor-pointer list-none items-center justify-between text-[11.5px] font-medium text-secondary transition-colors duration-500 hover:text-primary">
+								<span>Reveal full link</span>
+								<span className="text-[10px] uppercase tracking-[0.14em] text-secondary/70 group-open:hidden">Tap to show</span>
+								<span className="hidden text-[10px] uppercase tracking-[0.14em] text-secondary/70 group-open:inline">Tap to hide</span>
+							</summary>
+
+							<div className="mt-2.5 flex items-start gap-2 rounded-lg border border-quaternary bg-input-bg p-1 pl-3">
+								<p onClick={handleSelectAll} className="min-w-0 flex-1 select-all break-all font-mono text-[10.5px] leading-relaxed text-primary">
+									{shareUrl}
+								</p>
+							</div>
+
+							<p className="mt-2 text-[10.5px] leading-relaxed text-secondary/70">Tap the link to select all of it. The string after the # symbol is the decryption key — never share it without the rest of the URL.</p>
+						</details>
 
 						<div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
 							<MetaTile label="Files" value={`${files.length} file${files.length === 1 ? '' : 's'}`} sub={formatBytes(totalBytes)} />

@@ -3,78 +3,61 @@
 import { AlertTriangle, LogOut, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { FormProvider, useForm, useFormContext } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { authClient, signOut, useSession } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
+import { formatErrorMessage } from '../../lib/formatError';
 import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
 import { updateMe, deleteMe } from '../../lib/user';
 import { Card, CardHeader } from '../ui/Card';
+import PageLoader from '../ui/PageLoader';
 import PasswordInput from '../ui/PasswordInput';
 import PasswordRule from '../ui/PasswordRule';
 
 const SettingsClient = () => {
 	const { data: session, isPending: sessionLoading, refetch: refetchSession } = useSession();
 
-	const methods = useForm({
+	if (sessionLoading) {
+		return <PageLoader label="Loading settings…" />;
+	}
+
+	return (
+		<div className="space-y-6">
+			<NameCard user={session?.user} refetchSession={refetchSession} />
+			<EmailCard user={session?.user} />
+			<PasswordCard />
+			<SessionCard />
+			<DeleteCard />
+		</div>
+	);
+};
+
+function NameCard({ user, refetchSession }) {
+	const {
+		register,
+		handleSubmit,
+		reset,
+		formState: { errors, isSubmitting },
+	} = useForm({
 		defaultValues: {
-			fullName: '',
-			email: '',
-			currentPassword: '',
-			newPassword: '',
-			confirmPassword: '',
-			deleteConfirm: false,
-			deletePassword: '',
+			fullName: user?.name ?? '',
 		},
 		mode: 'onChange',
 	});
 
-	const { reset } = methods;
-
 	useEffect(() => {
-		if (session?.user) {
-			reset({
-				fullName: session.user.name ?? '',
-				email: session.user.email ?? '',
-				currentPassword: '',
-				newPassword: '',
-				confirmPassword: '',
-				deleteConfirm: false,
-				deletePassword: '',
-			});
+		if (user?.name !== undefined) {
+			reset({ fullName: user.name });
 		}
-	}, [session, reset]);
-
-	if (sessionLoading) {
-		return <div className="flex min-h-[300px] items-center justify-center text-sm text-secondary">Loading settings…</div>;
-	}
-
-	return (
-		<FormProvider {...methods}>
-			<div className="space-y-6">
-				<NameCard refetchSession={refetchSession} />
-				<EmailCard />
-				<PasswordCard />
-				<SessionCard />
-				<DeleteCard />
-			</div>
-		</FormProvider>
-	);
-};
-
-function NameCard({ refetchSession }) {
-	const {
-		register,
-		handleSubmit,
-		formState: { errors, isSubmitting },
-	} = useFormContext();
+	}, [user?.name, reset]);
 
 	const onSave = async (data) => {
 		try {
 			await updateMe({ name: data.fullName });
 		} catch (err) {
-			toast.error(err?.message ?? "Couldn't update your name.");
+			toast.error(formatErrorMessage(err, "Couldn't update your name."));
 			return;
 		}
 
@@ -124,14 +107,26 @@ function NameCard({ refetchSession }) {
 	);
 }
 
-function EmailCard() {
+function EmailCard({ user }) {
 	const router = useRouter();
 
 	const {
 		register,
 		handleSubmit,
+		reset,
 		formState: { errors, isSubmitting },
-	} = useFormContext();
+	} = useForm({
+		defaultValues: {
+			email: user?.email ?? '',
+		},
+		mode: 'onChange',
+	});
+
+	useEffect(() => {
+		if (user?.email !== undefined) {
+			reset({ email: user.email });
+		}
+	}, [user?.email, reset]);
 
 	const onSave = async (data) => {
 		const { error } = await authClient.changeEmail({
@@ -139,7 +134,7 @@ function EmailCard() {
 		});
 
 		if (error) {
-			toast.error(error.message ?? "Couldn't update your email address.");
+			toast.error(formatErrorMessage(error, "Couldn't update your email address."));
 			return;
 		}
 
@@ -192,12 +187,19 @@ function PasswordCard() {
 	const {
 		register,
 		handleSubmit,
-		watch,
+		control,
 		resetField,
 		formState: { errors, isSubmitting },
-	} = useFormContext();
+	} = useForm({
+		defaultValues: {
+			currentPassword: '',
+			newPassword: '',
+			confirmPassword: '',
+		},
+		mode: 'onChange',
+	});
 
-	const newPassword = watch('newPassword') ?? '';
+	const newPassword = useWatch({ control, name: 'newPassword', defaultValue: '' });
 	const { hasMinLength, hasNumber, hasUpperLower, hasSpecial, strengthBars } = evaluatePassword(newPassword);
 	const passwordValidators = getPasswordValidators();
 
@@ -214,7 +216,7 @@ function PasswordCard() {
 		});
 
 		if (error) {
-			toast.error(error.message ?? "Couldn't change your password.");
+			toast.error(formatErrorMessage(error, "Couldn't change your password."));
 			return;
 		}
 
@@ -361,11 +363,17 @@ function DeleteCard() {
 	const {
 		register,
 		handleSubmit,
-		watch,
+		control,
 		formState: { errors, isSubmitting },
-	} = useFormContext();
+	} = useForm({
+		defaultValues: {
+			deleteConfirm: false,
+			deletePassword: '',
+		},
+		mode: 'onChange',
+	});
 
-	const deleteConfirm = watch('deleteConfirm');
+	const deleteConfirm = useWatch({ control, name: 'deleteConfirm', defaultValue: false });
 
 	const onDelete = async (data) => {
 		if (!data.deleteConfirm) {
@@ -381,7 +389,7 @@ function DeleteCard() {
 		try {
 			await deleteMe();
 		} catch (err) {
-			toast.error(err?.message ?? "Couldn't delete your account.");
+			toast.error(formatErrorMessage(err, "Couldn't delete your account."));
 			return;
 		}
 

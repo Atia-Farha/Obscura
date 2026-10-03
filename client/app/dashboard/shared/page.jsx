@@ -4,12 +4,15 @@ import { useState } from 'react';
 import Image from 'next/image';
 import useSWR from 'swr';
 import { toast } from 'sonner';
-import { CheckCircle2, Clock, Copy, ExternalLink, Loader2, RefreshCw, ShieldOff, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Copy, ExternalLink, RefreshCw, ShieldOff, XCircle } from 'lucide-react';
 import { APP_BASE_URL } from '../../../lib/env';
 import { formatBytes } from '../../../lib/format';
+import { formatErrorMessage } from '../../../lib/formatError';
 import { revokeShare } from '../../../lib/shares';
 import { formatRelativeTime } from '../../../lib/time';
 import { useTier } from '../../../lib/useTier';
+import { useSession } from '../../../lib/auth-client';
+import Spinner from '../../../components/ui/Spinner';
 
 function buildShareLink(shareId) {
 	return `${APP_BASE_URL}/s/${shareId}`;
@@ -69,7 +72,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 						</a>
 						{isActive && (
 							<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this link" className="flex h-8 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 text-[11px] font-medium text-red-400 transition-all duration-500 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50">
-								{isRevoking ? <Loader2 size={12} className="animate-spin" /> : <ShieldOff size={12} />}
+								{isRevoking ? <Spinner size="sm" /> : <ShieldOff size={12} />}
 								{isRevoking ? 'Revoking…' : 'Revoke'}
 							</button>
 						)}
@@ -89,7 +92,9 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 						</span>
 					)}
 
-					{share.createdAt && <span className="text-secondary/60">Created {formatRelativeTime(share.createdAt)}</span>}
+					{(share.activatedAt || share.createdAt) && <span className="text-secondary/60">{share.activatedAt ? `Activated ${formatRelativeTime(share.activatedAt)}` : `Created ${formatRelativeTime(share.createdAt)}`}</span>}
+
+					{share.status === 'REVOKED' && share.revokedAt && <span className="text-red-400/80">Revoked {formatRelativeTime(share.revokedAt)}</span>}
 				</div>
 			</div>
 		</article>
@@ -98,8 +103,9 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 
 export default function SharedPage() {
 	const [revokingId, setRevokingId] = useState(null);
+	const { data: session } = useSession();
 
-	const swrKey = '/api/v1/shares';
+	const swrKey = session?.user ? '/api/v1/shares' : null;
 	const { data, error, isLoading, mutate } = useSWR(swrKey);
 
 	const shares = Array.isArray(data) ? data : [];
@@ -121,7 +127,7 @@ export default function SharedPage() {
 			);
 			toast.success('Share link revoked. Recipients can no longer access it.');
 		} catch (err) {
-			toast.error(`Could not revoke share: ${err.message}`);
+			toast.error(formatErrorMessage(err, 'Could not revoke share.'));
 		} finally {
 			setRevokingId(null);
 		}
@@ -161,7 +167,7 @@ export default function SharedPage() {
 				<section className="flex flex-col items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/5 px-6 py-12 text-center">
 					<XCircle size={28} className="text-red-400" />
 					<p className="text-[13px] font-semibold text-primary">Failed to load shares</p>
-					<p className="text-[11px] text-secondary">{error.message ?? 'An unexpected error occurred.'}</p>
+					<p className="text-[11px] text-secondary">{formatErrorMessage(error, 'An unexpected error occurred.')}</p>
 					<button type="button" onClick={() => mutate()} className="mt-1 flex items-center gap-2 rounded-lg border border-quaternary bg-quaternary/30 px-4 py-2 text-[12px] font-medium text-primary transition-colors duration-500 hover:bg-quaternary/50">
 						<RefreshCw size={12} />
 						Retry

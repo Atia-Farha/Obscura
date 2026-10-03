@@ -19,7 +19,8 @@ export function useTier() {
 	const swrKey = session?.user ? '/api/v1/subscriptions/tier' : null;
 
 	const { data, error, isLoading, mutate } = useSWR(swrKey, getMyTier, {
-		revalidateOnFocus: true,
+		revalidateOnFocus: false,
+		revalidateOnReconnect: false,
 		dedupingInterval: 60_000,
 	});
 

@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import OverviewClient from '../../components/dashboard/OverviewClient';
 
 export default function DashboardPage() {
-	redirect('/dashboard/share');
+	return <OverviewClient />;
 }

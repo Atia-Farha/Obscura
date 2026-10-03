@@ -94,8 +94,16 @@ export async function getUserSharesService(userId: string) {
     orderBy: { createdAt: "desc" },
   });
   return shares.map((s) => ({
-    ...s,
+    id: s.id,
+    status: s.status,
     objectSize: Number(s.objectSize),
+    fileCount: s.fileCount,
+    maxUses: s.maxUses,
+    usedCount: s.usedCount,
+    expiresAt: s.expiresAt,
+    createdAt: s.createdAt,
+    activatedAt: s.activatedAt,
+    revokedAt: s.revokedAt,
   }));
 }
 

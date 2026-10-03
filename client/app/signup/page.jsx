@@ -13,6 +13,7 @@ import PasswordInput from '../../components/ui/PasswordInput';
 import PasswordRule from '../../components/ui/PasswordRule';
 import { signUp } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
+import { formatErrorMessage } from '../../lib/formatError';
 import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
 
 const STRENGTH_BARS = [0, 1, 2, 3];
@@ -42,7 +43,7 @@ export default function SignUp() {
 		});
 
 		if (error) {
-			toast.error(error.message ?? "Couldn't create your account. Try again.");
+			toast.error(formatErrorMessage(error, "Couldn't create your account. Try again."));
 			return;
 		}
 
@@ -63,12 +64,12 @@ export default function SignUp() {
 				</div>
 
 				<div className="flex min-h-screen flex-col bg-background">
-					<div className="flex items-center px-5 pt-6 lg:hidden">
-						<Logo size="lg" />
-					</div>
+					<div className="flex items-center justify-between px-5 pt-6 sm:px-8 sm:pt-7">
+						<div className="lg:hidden">
+							<Logo size="lg" />
+						</div>
 
-					<div className="flex items-center justify-end px-5 pt-5 lg:px-8 lg:pt-7">
-						<BackButton />
+						<BackButton className="ml-auto" />
 					</div>
 
 					<div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 sm:py-12">

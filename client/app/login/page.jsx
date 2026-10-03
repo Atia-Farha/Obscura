@@ -15,6 +15,7 @@ import Modal from '../../components/ui/Modal';
 import PasswordInput from '../../components/ui/PasswordInput';
 import { authClient, signIn } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
+import { formatErrorMessage } from '../../lib/formatError';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -52,7 +53,7 @@ function SignInForm() {
 		});
 
 		if (error) {
-			toast.error(error.message ?? 'Incorrect email or password.');
+			toast.error(formatErrorMessage(error, 'Incorrect email or password.'));
 			return;
 		}
 
@@ -70,7 +71,7 @@ function SignInForm() {
 		});
 
 		if (error) {
-			toast.error(error.message ?? 'Something went wrong. Try again.');
+			toast.error(formatErrorMessage(error, 'Something went wrong. Try again.'));
 			return;
 		}
 
