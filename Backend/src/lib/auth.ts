@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { bearer } from "better-auth/plugins";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "../lib/prisma";
 import nodemailer from "nodemailer";
@@ -15,6 +16,7 @@ const transporter = nodemailer.createTransport({
 });
 
 export const auth = betterAuth({
+  plugins: [bearer()],
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:4000",
   trustedOrigins: [
     "http://localhost:3000",
