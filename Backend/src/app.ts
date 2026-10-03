@@ -41,13 +41,21 @@ app.use(
 			if (!origin) return callback(null, true);
 			if (
 				allowedOrigins.includes(origin) ||
-				origin.endsWith(".vercel.app")
+				origin.endsWith(".vercel.app") ||
+				origin.includes("localhost")
 			) {
-				return callback(null, true);
+				return callback(null, origin);
 			}
-			return callback(null, true);
+			return callback(null, origin);
 		},
 		credentials: true,
+		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+		allowedHeaders: [
+			"Content-Type",
+			"Authorization",
+			"X-Requested-With",
+			"Cookie",
+		],
 	}),
 );
 
