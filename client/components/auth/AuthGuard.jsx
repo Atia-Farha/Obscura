@@ -29,13 +29,9 @@ export function AuthGuard({ children }) {
 
 	// if (DISABLED) return children;
 
-	if (isPending) {
+	if (isPending || !session || !session.user?.emailVerified) {
 		return <FullPageLoader />;
 	}
-
-	if (!session) return null;
-
-	if (!session.user.emailVerified) return null;
 
 	return children;
 }

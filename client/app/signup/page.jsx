@@ -38,7 +38,7 @@ export default function SignUp() {
 			name,
 			email,
 			password: pwd,
-			callbackURL: '/verify-email',
+			callbackURL: '/dashboard',
 		});
 
 		if (error) {

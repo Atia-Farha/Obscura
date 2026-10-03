@@ -1,10 +1,11 @@
-import Banner from "../components/layouts/Banner";
-import Navbar from "../components/layouts/Navbar";
+import Banner from '../components/layouts/Banner';
+import Navbar from '../components/layouts/Navbar';
 
 export default function Home() {
-	return <>
-	
-	<Navbar />
-	<Banner />
-	</>;
+	return (
+		<>
+			<Navbar />
+			<Banner />
+		</>
+	);
 }

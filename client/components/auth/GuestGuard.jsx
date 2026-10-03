@@ -20,11 +20,9 @@ export function GuestGuard({ children }) {
 		router.replace('/dashboard');
 	}, [isPending, session, router]);
 
-	if (isPending) {
+	if (isPending || session) {
 		return <FullPageLoader />;
 	}
-
-	if (session) return null;
 
 	return children;
 }

@@ -41,7 +41,8 @@ function VerifyEmailInner() {
 
 				await refetch();
 				toast.success('Email verified successfully!');
-				router.replace(callbackParam);
+				const targetUrl = callbackParam === '/verify-email' ? '/dashboard' : callbackParam;
+				router.replace(targetUrl);
 			} catch {
 				if (!cancelled) toast.error('Could not verify your email.');
 			}
@@ -55,10 +56,10 @@ function VerifyEmailInner() {
 	useEffect(() => {
 		if (isPending || !session) return;
 
-		if (!session.user?.emailVerified) return;
-
-		if (tokenParam) router.replace('/dashboard');
-	}, [isPending, session, router, tokenParam]);
+		if (session.user?.emailVerified) {
+			router.replace('/dashboard');
+		}
+	}, [isPending, session, router]);
 
 	const handleCheckVerification = async () => {
 		setIsChecking(true);
@@ -86,7 +87,7 @@ function VerifyEmailInner() {
 		try {
 			const { error } = await authClient.sendVerificationEmail({
 				email: session?.user?.email,
-				callbackURL: '/verify-email',
+				callbackURL: '/dashboard',
 			});
 
 			if (error) {

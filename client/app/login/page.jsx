@@ -56,6 +56,8 @@ function SignInForm() {
 			return;
 		}
 
+		await authClient.getSession();
+
 		const redirectTo = searchParams.get('redirectTo') || '/dashboard';
 
 		router.replace(redirectTo);
