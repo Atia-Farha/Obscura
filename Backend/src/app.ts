@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, {
 	type Application,
+	type NextFunction,
 	type Request,
 	type Response,
 } from "express";
@@ -10,6 +11,7 @@ import httpStatus from "http-status";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth";
 import { setupSwagger } from "./lib/swagger";
+import { authRouter } from "./modules/auth/auth.route";
 import { shareRouter } from "./modules/shares/shares.route";
 import { userRouter } from "./modules/user/user.route";
 import { accessRouter } from "./modules/access/access.route";
@@ -26,12 +28,45 @@ app.use(
 	}),
 );
 
+const allowedOrigins = [
+	"http://localhost:3000",
+	"http://localhost:4000",
+	"http://localhost:5173",
+	"https://obscura-share.vercel.app",
+	config.app_url,
+].filter(Boolean) as string[];
+
 app.use(
 	cors({
-		origin: config.app_url || true,
+		origin: (origin, callback) => {
+			if (!origin) return callback(null, true);
+			if (
+				allowedOrigins.includes(origin) ||
+				origin.endsWith(".vercel.app")
+			) {
+				return callback(null, origin);
+			}
+			return callback(null, origin);
+		},
 		credentials: true,
+		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+		allowedHeaders: [
+			"Content-Type",
+			"Authorization",
+			"X-Requested-With",
+			"Accept",
+			"Origin",
+			"Cookie",
+		],
 	}),
 );
+
+app.use((req: Request, res: Response, next) => {
+	if (req.method === "OPTIONS") {
+		return res.sendStatus(204);
+	}
+	next();
+});
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -40,8 +75,11 @@ setupSwagger(app as any);
 
 app.use(cookieParser());
 
-app.all("/api/auth/*splat", toNodeHandler(auth));
+app.use("/api/auth", (req: Request, res: Response, next: NextFunction) => {
+	toNodeHandler(auth)(req, res).catch(next);
+});
 
+app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/user", userRouter);
 
 

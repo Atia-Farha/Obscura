@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth";
+import { bearer } from "better-auth/plugins";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "../lib/prisma";
+import { config } from "../config";
 import nodemailer from "nodemailer";
 import { verificationEmailTemplate } from "../templates/verificationEmail";
 import { resetPasswordEmailTemplate } from "../templates/resetPasswordEmail";
@@ -15,12 +17,15 @@ const transporter = nodemailer.createTransport({
 });
 
 export const auth = betterAuth({
+  plugins: [bearer()],
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:4000",
   trustedOrigins: [
     "http://localhost:3000",
     "http://localhost:4000",
     "http://localhost:5173",
-  ],
+    "https://obscura-share.vercel.app",
+    config.app_url,
+  ].filter(Boolean),
   advanced: {
     disableCSRFCheck: true,
   },
