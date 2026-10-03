@@ -10,6 +10,7 @@ import httpStatus from "http-status";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth";
 import { setupSwagger } from "./lib/swagger";
+import { authRouter } from "./modules/auth/auth.route";
 import { shareRouter } from "./modules/shares/shares.route";
 import { userRouter } from "./modules/user/user.route";
 import { accessRouter } from "./modules/access/access.route";
@@ -42,6 +43,7 @@ app.use(cookieParser());
 
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
+app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/user", userRouter);
 
 
