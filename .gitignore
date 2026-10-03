@@ -6,3 +6,4 @@
 .pnpm-store
 .vercel
 .env*
+.mimocode

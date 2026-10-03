@@ -4,7 +4,6 @@ export const FLAGS = 0x00;
 export const CHUNK_SIZE_LOG2 = 20;
 export const PLAINTEXT_CHUNK_SIZE = 1 << CHUNK_SIZE_LOG2;
 export const CRYPTO_ABYTES = 17;
-export const CIPHERTEXT_CHUNK_SIZE = PLAINTEXT_CHUNK_SIZE + CRYPTO_ABYTES;
 export const SECRETSTREAM_HEADER_BYTES = 24;
 export const OBJECT_HEADER_SIZE = 4 + 1 + 1 + 1 + 1 + SECRETSTREAM_HEADER_BYTES;
 export const PART_SIZE = 16 * 1024 * 1024;

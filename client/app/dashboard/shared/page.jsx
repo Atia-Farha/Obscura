@@ -1,34 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import useSWR from 'swr';
 import { toast } from 'sonner';
-import { AlertCircle, CheckCircle2, Clock, Copy, ExternalLink, Loader2, RefreshCw, ShieldOff, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Copy, ExternalLink, Loader2, RefreshCw, ShieldOff, XCircle } from 'lucide-react';
+import { APP_BASE_URL } from '../../../lib/env';
 import { formatBytes } from '../../../lib/format';
-import { fetchShares, revokeShare } from '../../../lib/shares';
-
-const APP_BASE = process.env.NEXT_PUBLIC_APP_URL ?? '';
+import { revokeShare } from '../../../lib/shares';
+import { formatRelativeTime } from '../../../lib/time';
+import { useTier } from '../../../lib/useTier';
 
 function buildShareLink(shareId) {
-	return `${APP_BASE}/s/${shareId}`;
-}
-
-function formatRelativeTime(isoString) {
-	if (!isoString) return '—';
-	const diff = new Date(isoString) - Date.now();
-	const abs = Math.abs(diff);
-	const past = diff < 0;
-	if (abs < 60_000) return past ? 'just now' : 'in a moment';
-	if (abs < 3_600_000) {
-		const m = Math.round(abs / 60_000);
-		return past ? `${m}m ago` : `in ${m}m`;
-	}
-	if (abs < 86_400_000) {
-		const h = Math.round(abs / 3_600_000);
-		return past ? `${h}h ago` : `in ${h}h`;
-	}
-	const d = Math.round(abs / 86_400_000);
-	return past ? `${d}d ago` : `in ${d}d`;
+	return `${APP_BASE_URL}/s/${shareId}`;
 }
 
 function StatusBadge({ status }) {
@@ -62,7 +46,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 	};
 
 	return (
-		<article className="relative overflow-hidden rounded-2xl border border-quaternary/70 bg-gradient-to-br from-quaternary/30 via-quaternary/15 to-quaternary/20 backdrop-blur-sm transition-all duration-200 hover:border-quaternary">
+		<article className="relative overflow-hidden rounded-2xl border border-quaternary/70 bg-gradient-to-br from-quaternary/30 via-quaternary/15 to-quaternary/20 backdrop-blur-sm transition-all duration-500 hover:border-quaternary">
 			<div className="p-4 sm:p-5">
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div className="min-w-0">
@@ -76,15 +60,15 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 					</div>
 
 					<div className="flex shrink-0 items-center gap-1.5">
-						<button type="button" onClick={handleCopy} title="Copy link path" className="flex h-8 items-center gap-1.5 rounded-lg border border-quaternary bg-quaternary/30 px-2.5 text-[11px] font-medium text-secondary transition-colors hover:bg-quaternary/60 hover:text-primary">
+						<button type="button" onClick={handleCopy} title="Copy link path" className="flex h-8 items-center gap-1.5 rounded-lg border border-quaternary bg-quaternary/30 px-2.5 text-[11px] font-medium text-secondary transition-colors duration-500 hover:bg-quaternary/60 hover:text-primary">
 							{copied ? <CheckCircle2 size={12} className="text-emerald-400" /> : <Copy size={12} />}
 							{copied ? 'Copied' : 'Copy'}
 						</button>
-						<a href={shareLink} target="_blank" rel="noopener noreferrer" title="Open share page" className="flex h-8 w-8 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors hover:bg-quaternary/60 hover:text-primary">
+						<a href={shareLink} target="_blank" rel="noopener noreferrer" title="Open share page" className="flex h-8 w-8 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
 							<ExternalLink size={12} />
 						</a>
 						{isActive && (
-							<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this link" className="flex h-8 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 text-[11px] font-medium text-red-400 transition-all hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+							<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this link" className="flex h-8 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 text-[11px] font-medium text-red-400 transition-all duration-500 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50">
 								{isRevoking ? <Loader2 size={12} className="animate-spin" /> : <ShieldOff size={12} />}
 								{isRevoking ? 'Revoking…' : 'Revoke'}
 							</button>
@@ -115,13 +99,14 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 export default function SharedPage() {
 	const [revokingId, setRevokingId] = useState(null);
 
-	const swrKey = '/api/v1/shares?limit=50';
-	const { data, error, isLoading, mutate } = useSWR(swrKey, {
-		revalidateOnFocus: true,
-		dedupingInterval: 10_000,
-	});
+	const swrKey = '/api/v1/shares';
+	const { data, error, isLoading, mutate } = useSWR(swrKey);
 
-	const shares = data?.shares ?? [];
+	const shares = Array.isArray(data) ? data : [];
+
+	const { tier, isPro, maxActiveShares, isLoading: tierLoading } = useTier();
+	const activeCount = shares.filter((s) => s.status === 'ACTIVE' || s.status === 'UPLOADING').length;
+	const atActiveLimit = activeCount >= maxActiveShares;
 
 	const handleRevoke = async (shareId) => {
 		setRevokingId(shareId);
@@ -129,10 +114,8 @@ export default function SharedPage() {
 			await mutate(
 				async (current) => {
 					await revokeShare(shareId);
-					return {
-						...current,
-						shares: (current?.shares ?? []).map((s) => (s.id === shareId ? { ...s, status: 'REVOKED' } : s)),
-					};
+					const list = Array.isArray(current) ? current : [];
+					return list.map((s) => (s.id === shareId ? { ...s, status: 'REVOKED' } : s));
 				},
 				{ revalidate: true },
 			);
@@ -150,9 +133,18 @@ export default function SharedPage() {
 				<div className="space-y-1">
 					<h1 className="font-bricolage text-[22px] font-bold tracking-tight text-tertiary sm:text-2xl">Past Shares</h1>
 					<p className="text-[12px] text-secondary sm:text-sm">Files you have shared and links you have sent.</p>
+					{!tierLoading && (
+						<p className="text-[11px] text-secondary">
+							Plan: <span className={isPro ? 'font-semibold text-tertiary' : 'font-medium text-primary'}>{tier}</span>
+							<span className="mx-1.5 text-secondary/50">·</span>
+							<span className={atActiveLimit ? 'font-semibold text-red-400' : ''}>
+								{activeCount} / {maxActiveShares} active
+							</span>
+						</p>
+					)}
 				</div>
 
-				<button type="button" onClick={() => mutate()} disabled={isLoading} title="Refresh list" className="flex h-9 w-9 items-center justify-center rounded-lg border border-quaternary bg-quaternary/20 text-secondary transition-colors hover:bg-quaternary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50">
+				<button type="button" onClick={() => mutate()} disabled={isLoading} title="Refresh list" className="flex h-9 w-9 items-center justify-center rounded-lg border border-quaternary bg-quaternary/20 text-secondary transition-colors duration-500 hover:bg-quaternary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50">
 					<RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
 				</button>
 			</header>
@@ -170,7 +162,7 @@ export default function SharedPage() {
 					<XCircle size={28} className="text-red-400" />
 					<p className="text-[13px] font-semibold text-primary">Failed to load shares</p>
 					<p className="text-[11px] text-secondary">{error.message ?? 'An unexpected error occurred.'}</p>
-					<button type="button" onClick={() => mutate()} className="mt-1 flex items-center gap-2 rounded-lg border border-quaternary bg-quaternary/30 px-4 py-2 text-[12px] font-medium text-primary transition-colors hover:bg-quaternary/50">
+					<button type="button" onClick={() => mutate()} className="mt-1 flex items-center gap-2 rounded-lg border border-quaternary bg-quaternary/30 px-4 py-2 text-[12px] font-medium text-primary transition-colors duration-500 hover:bg-quaternary/50">
 						<RefreshCw size={12} />
 						Retry
 					</button>
@@ -179,7 +171,9 @@ export default function SharedPage() {
 
 			{!isLoading && !error && shares.length === 0 && (
 				<section className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-quaternary bg-quaternary/10 px-6 py-16 text-center">
-					<AlertCircle size={28} className="text-secondary/50" />
+					<div className="relative h-12 w-12 opacity-50">
+						<Image src="/icons/icon.svg" alt="Obscura" width={48} height={48} className="h-full w-full object-contain" />
+					</div>
 					<p className="text-[13px] font-medium text-primary sm:text-sm">No shared links yet</p>
 					<p className="text-[11px] text-secondary sm:text-xs">Generated links will appear here once you start sharing.</p>
 				</section>

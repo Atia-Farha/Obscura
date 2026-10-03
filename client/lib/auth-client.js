@@ -1,12 +1,11 @@
-import { createAuthClient } from "better-auth/react";
-
+import { createAuthClient } from 'better-auth/react';
+import { API_BASE_URL } from './env';
 
 export const authClient = createAuthClient({
-	baseURL: process.env.NEXT_PUBLIC_API_URL,
+	baseURL: API_BASE_URL,
 	fetchOptions: {
-		credentials: "include", 
+		credentials: 'include',
 	},
 });
 
-export const { signIn, signUp, signOut, useSession, requestPasswordReset, resetPassword } =
-	authClient;
+export const { signIn, signUp, signOut, useSession, resetPassword } = authClient;

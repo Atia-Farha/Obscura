@@ -4,21 +4,20 @@
 	--primary: #ffffff;
 	--secondary: #8f8ca8;
 	--tertiary: #f2ae70;
+	--ordinary: #ee5f0c;
 	--quaternary: #303047;
 	--background: #171625;
-	--color-primary: var(--primary);
-	--color-secondary: var(--secondary);
-	--color-tertiary: var(--tertiary);
-	--color-quaternary: var(--quaternary);
-	--color-background: var(--background);
+	--input-bg: #1d1b2c;
 }
 
 @theme {
-	--color-primary: var(--color-primary);
-	--color-secondary: var(--color-secondary);
-	--color-tertiary: var(--color-tertiary);
-	--color-background: var(--color-background);
-	--color-quaternary: var(--color-quaternary);
+	--color-primary: var(--primary);
+	--color-secondary: var(--secondary);
+	--color-tertiary: var(--tertiary);
+	--color-ordinary: var(--ordinary);
+	--color-background: var(--background);
+	--color-quaternary: var(--quaternary);
+	--color-input-bg: var(--input-bg);
 }
 
 @theme inline {
@@ -52,4 +51,62 @@ input[type='submit']:disabled,
 input[type='reset']:disabled,
 [role='button'][aria-disabled='true'] {
 	cursor: not-allowed;
+}
+
+@layer components {
+	.btn-primary {
+		@apply h-10 rounded-lg bg-tertiary px-5 text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+	}
+
+	.btn-secondary {
+		@apply h-10 rounded-lg border border-quaternary/80 bg-quaternary/20 px-5 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-primary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+	}
+}
+
+[data-sonner-toast][data-type='success'] {
+	color: var(--tertiary) !important;
+	border-color: var(--tertiary) !important;
+}
+
+[data-sonner-toast][data-type='success'] [data-icon] {
+	color: var(--tertiary) !important;
+	fill: var(--tertiary) !important;
+}
+
+[data-sonner-toast][data-type='success'] svg {
+	color: var(--tertiary) !important;
+}
+
+[data-sonner-toast][data-type='success'] [data-close-button] {
+	background-color: var(--tertiary) !important;
+	color: var(--input-bg) !important;
+	border-color: var(--tertiary) !important;
+}
+
+[data-sonner-toast][data-type='success'] [data-close-button] svg {
+	color: var(--input-bg) !important;
+}
+
+[data-sonner-toast][data-type='error'] {
+	color: #ff0040 !important;
+	border-color: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] [data-icon] {
+	color: #ff0040 !important;
+	fill: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] svg {
+	color: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] [data-close-button] {
+	background-color: #ff0040 !important;
+	color: var(--input-bg) !important;
+	border-color: #ff0040 !important;
+}
+
+[data-sonner-toast][data-type='error'] [data-close-button] svg {
+	color: var(--input-bg) !important;
 }

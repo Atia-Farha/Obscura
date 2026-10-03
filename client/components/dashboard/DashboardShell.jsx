@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import DashboardHeader from './DashboardHeader';
 import MobileNav from './MobileNav';
+import { useTier } from '../../lib/useTier';
 
 export default function DashboardShell({ children }) {
 	const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+	useTier();
 
 	return (
 		<>

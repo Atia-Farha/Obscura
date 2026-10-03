@@ -1,10 +1,11 @@
-import sodium from 'libsodium-wrappers-sumo';
-
-let readyPromise = null;
+let sodiumPromise = null;
 
 export function getSodium() {
-	if (!readyPromise) {
-		readyPromise = sodium.ready.then(() => sodium);
+	if (!sodiumPromise) {
+		sodiumPromise = import('libsodium-wrappers-sumo').then((mod) => {
+			const sodium = mod.default ?? mod;
+			return sodium.ready.then(() => sodium);
+		});
 	}
-	return readyPromise;
+	return sodiumPromise;
 }

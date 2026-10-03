@@ -5,11 +5,7 @@ import { toast } from 'sonner';
 import { FileText, UploadCloud, X } from 'lucide-react';
 import { formatBytes } from '../../lib/format';
 
-function makeId() {
-	return `f_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e6).toString(36)}`;
-}
-
-export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) {
+export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes, disabled = false }) {
 	const inputRef = useRef(null);
 	const inputId = useId();
 	const [dragActive, setDragActive] = useState(false);
@@ -17,9 +13,13 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 	const totalSize = files.reduce((sum, f) => sum + (f.size || 0), 0);
 	const percent = Math.min(100, (totalSize / maxBytes) * 100);
 
-	const openPicker = () => inputRef.current?.click();
+	const openPicker = () => {
+		if (disabled) return;
+		inputRef.current?.click();
+	};
 
 	const handleFiles = (incomingList) => {
+		if (disabled) return;
 		if (!incomingList || incomingList.length === 0) return;
 
 		const incoming = Array.from(incomingList);
@@ -33,12 +33,12 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 				rejectedLocal.push({
 					name: file.name,
 					size: file.size,
-					reason: `Exceeds 250 MB limit (file is ${formatBytes(file.size)})`,
+					reason: `Exceeds ${formatBytes(maxBytes)} limit (file is ${formatBytes(file.size)})`,
 				});
 				continue;
 			}
 			accepted.push({
-				id: makeId(),
+				id: crypto.randomUUID(),
 				name: file.name,
 				size: file.size,
 				file,
@@ -63,12 +63,14 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 	};
 
 	const handleDragOver = (event) => {
+		if (disabled) return;
 		event.preventDefault();
 		event.stopPropagation();
 		if (!dragActive) setDragActive(true);
 	};
 
 	const handleDragLeave = (event) => {
+		if (disabled) return;
 		event.preventDefault();
 		event.stopPropagation();
 		setDragActive(false);
@@ -81,11 +83,17 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 		handleFiles(event.dataTransfer?.files);
 	};
 
+	const handleRemove = (id) => {
+		if (disabled) return;
+		onRemove?.(id);
+	};
+
 	return (
 		<div className="space-y-4">
 			<div
 				role="button"
-				tabIndex={0}
+				tabIndex={disabled ? -1 : 0}
+				aria-disabled={disabled}
 				onClick={openPicker}
 				onKeyDown={(event) => {
 					if (event.key === 'Enter' || event.key === ' ') {
@@ -97,19 +105,19 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 				onDragEnter={handleDragOver}
 				onDragLeave={handleDragLeave}
 				onDrop={handleDrop}
-				className={`group relative cursor-pointer overflow-hidden rounded-xl border-2 border-dashed px-6 py-12 text-center transition-all duration-200 ${dragActive ? 'border-tertiary bg-tertiary/8 shadow-[0_0_0_4px_rgba(242,174,112,0.08)]' : 'border-quaternary/80 bg-quaternary/15 hover:border-tertiary/50 hover:bg-quaternary/25'}`}>
-				<input ref={inputRef} id={inputId} type="file" multiple className="sr-only" onChange={handleInputChange} />
+				className={`group relative overflow-hidden rounded-xl border-2 border-dashed px-6 py-12 text-center transition-all duration-500 ${disabled ? 'cursor-not-allowed border-quaternary/40 bg-quaternary/10 opacity-60' : dragActive ? 'cursor-pointer border-tertiary bg-tertiary/8 shadow-[0_0_0_4px_rgba(242,174,112,0.08)]' : 'cursor-pointer border-quaternary/80 bg-quaternary/15 hover:border-tertiary/50 hover:bg-quaternary/25'}`}>
+				<input ref={inputRef} id={inputId} type="file" multiple disabled={disabled} className="sr-only" onChange={handleInputChange} />
 
-				<div aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-8 h-32 w-32 -translate-x-1/2 rounded-full bg-tertiary/15 blur-2xl transition-opacity duration-300 ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}`} />
+				<div aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-8 h-32 w-32 -translate-x-1/2 rounded-full bg-tertiary/15 blur-2xl transition-opacit duration-500 ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}`} />
 
 				<div className="relative flex flex-col items-center gap-4">
-					<div className={`relative flex h-14 w-14 items-center justify-center rounded-2xl border transition-all duration-200 ${dragActive ? 'border-tertiary/60 bg-tertiary/15 text-tertiary shadow-[0_0_24px_rgba(242,174,112,0.25)]' : 'border-quaternary bg-quaternary/40 text-secondary group-hover:border-tertiary/40 group-hover:text-tertiary'}`}>
+					<div className={`relative flex h-14 w-14 items-center justify-center rounded-2xl border transition-all duration-500 ${dragActive ? 'border-tertiary/60 bg-tertiary/15 text-tertiary shadow-[0_0_24px_rgba(242,174,112,0.25)]' : 'border-quaternary bg-quaternary/40 text-secondary group-hover:border-tertiary/40 group-hover:text-tertiary'}`}>
 						<UploadCloud size={22} strokeWidth={1.5} />
 					</div>
 
 					<div className="space-y-1.5">
 						<p className="font-bricolage text-[15px] font-semibold tracking-tight text-primary">{dragActive ? 'Release to upload' : 'Drop files or click to browse'}</p>
-						<p className="text-[11px] text-secondary sm:text-xs">Any file type · up to 250 MB total</p>
+						<p className="text-[11px] text-secondary sm:text-xs">Any file type · up to {formatBytes(maxBytes)} total</p>
 					</div>
 				</div>
 			</div>
@@ -117,8 +125,8 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 			{files.length > 0 && (
 				<ul className="overflow-hidden rounded-xl border border-quaternary/80 bg-quaternary/15">
 					{files.map((entry, idx) => (
-						<li key={entry.id} className={`group/item flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-quaternary/30 ${idx !== files.length - 1 ? 'border-b border-quaternary/60' : ''}`}>
-							<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors group-hover/item:text-primary">
+						<li key={entry.id} className={`group/item flex items-center gap-3 px-3.5 py-2.5 transition-colors duration-500 hover:bg-quaternary/30 ${idx !== files.length - 1 ? 'border-b border-quaternary/60' : ''}`}>
+							<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary bg-quaternary/30 text-secondary transition-colors duration-500 group-hover/item:text-primary">
 								<FileText size={15} strokeWidth={1.5} />
 							</div>
 
@@ -127,7 +135,7 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 								<p className="mt-0.5 text-[10.5px] text-secondary sm:text-[11px]">{formatBytes(entry.size)}</p>
 							</div>
 
-							<button type="button" onClick={() => onRemove?.(entry.id)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary opacity-60 transition-all hover:bg-quaternary/60 hover:text-primary hover:opacity-100" aria-label={`Remove ${entry.name}`}>
+							<button type="button" onClick={() => handleRemove(entry.id)} disabled={disabled} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-secondary opacity-60 transition-all duration-500 hover:bg-quaternary/60 hover:text-primary hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label={`Remove ${entry.name}`}>
 								<X size={14} strokeWidth={1.75} />
 							</button>
 						</li>
@@ -146,7 +154,7 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes }) 
 				</div>
 
 				<div className="h-1 w-full overflow-hidden rounded-full bg-quaternary/60">
-					<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-300" style={{ width: `${Math.min(100, percent)}%` }} />
+					<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: `${Math.min(100, percent)}%` }} />
 				</div>
 			</div>
 		</div>

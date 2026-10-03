@@ -2,7 +2,7 @@ export function Card({ children, accent = false, danger = false, className = '' 
 	const tone = danger ? 'border-red-500/25 bg-gradient-to-br from-red-500/[0.04] via-quaternary/15 to-quaternary/20' : accent ? 'border-tertiary/40 bg-gradient-to-br from-quaternary/30 via-quaternary/15 to-quaternary/20 shadow-[0_0_0_1px_rgba(242,174,112,0.08)]' : 'border-quaternary/70 bg-gradient-to-br from-quaternary/30 via-quaternary/15 to-quaternary/20';
 
 	return (
-		<section className={`relative overflow-hidden rounded-2xl border backdrop-blur-sm transition-all duration-200 ${tone} ${className}`}>
+		<section className={`relative overflow-hidden rounded-2xl border backdrop-blur-sm transition-all duration-500 ${tone} ${className}`}>
 			{accent && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-tertiary/60 to-transparent" />}
 			{children}
 		</section>
