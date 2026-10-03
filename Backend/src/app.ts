@@ -44,9 +44,9 @@ app.use(
 				origin.endsWith(".vercel.app") ||
 				origin.includes("localhost")
 			) {
-				return callback(null, origin);
+				return callback(null, true);
 			}
-			return callback(null, origin);
+			return callback(null, false);
 		},
 		credentials: true,
 		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
