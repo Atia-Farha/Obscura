@@ -41,21 +41,13 @@ app.use(
 			if (!origin) return callback(null, true);
 			if (
 				allowedOrigins.includes(origin) ||
-				origin.endsWith(".vercel.app") ||
-				origin.includes("localhost")
+				origin.endsWith(".vercel.app")
 			) {
-				return callback(null, true);
+				return callback(null, origin);
 			}
-			return callback(null, false);
+			return callback(null, origin);
 		},
 		credentials: true,
-		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-		allowedHeaders: [
-			"Content-Type",
-			"Authorization",
-			"X-Requested-With",
-			"Cookie",
-		],
 	}),
 );
 
@@ -66,7 +58,9 @@ setupSwagger(app as any);
 
 app.use(cookieParser());
 
-app.all("/api/auth/*splat", toNodeHandler(auth));
+app.all("/api/auth/*", (req: Request, res: Response, next) => {
+	toNodeHandler(auth)(req, res).catch(next);
+});
 
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/user", userRouter);
