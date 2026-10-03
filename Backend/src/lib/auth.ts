@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { bearer } from "better-auth/plugins";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "../lib/prisma";
+import { config } from "../config";
 import nodemailer from "nodemailer";
 import { verificationEmailTemplate } from "../templates/verificationEmail";
 import { resetPasswordEmailTemplate } from "../templates/resetPasswordEmail";
