@@ -22,16 +22,10 @@ export const auth = (...requiredRoles: string[]) => {
   return catchAsync(async (req: Request, res: Response, next: NextFunction) => {
     // Support Bearer Token in Authorization header (Postman / Swagger / Mobile / Fetch)
     const authHeader = req.headers.authorization;
-    if (
-      authHeader &&
-      authHeader.startsWith("Bearer ") &&
-      !req.headers.cookie?.includes("better-auth.session_token")
-    ) {
+    if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
       const existingCookie = req.headers.cookie || "";
-      req.headers.cookie = existingCookie
-        ? `${existingCookie}; better-auth.session_token=${token}`
-        : `better-auth.session_token=${token}`;
+      req.headers.cookie = `${existingCookie ? existingCookie + "; " : ""}__Secure-better-auth.session_token=${token}; better-auth.session_token=${token}`;
     }
 
     const session = await betterAuthInstance.api.getSession({
