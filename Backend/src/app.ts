@@ -27,9 +27,26 @@ app.use(
 	}),
 );
 
+const allowedOrigins = [
+	"http://localhost:3000",
+	"http://localhost:4000",
+	"http://localhost:5173",
+	"https://obscura-share.vercel.app",
+	config.app_url,
+].filter(Boolean) as string[];
+
 app.use(
 	cors({
-		origin: config.app_url || true,
+		origin: (origin, callback) => {
+			if (!origin) return callback(null, true);
+			if (
+				allowedOrigins.includes(origin) ||
+				origin.endsWith(".vercel.app")
+			) {
+				return callback(null, true);
+			}
+			return callback(null, true);
+		},
 		credentials: true,
 	}),
 );

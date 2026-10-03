@@ -22,7 +22,9 @@ export const auth = betterAuth({
     "http://localhost:3000",
     "http://localhost:4000",
     "http://localhost:5173",
-  ],
+    "https://obscura-share.vercel.app",
+    config.app_url,
+  ].filter(Boolean),
   advanced: {
     disableCSRFCheck: true,
   },
