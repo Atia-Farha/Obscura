@@ -74,7 +74,7 @@ setupSwagger(app as any);
 
 app.use(cookieParser());
 
-app.all("/api/auth/*", (req: Request, res: Response, next) => {
+app.use("/api/auth", (req: Request, res: Response, next: NextFunction) => {
 	toNodeHandler(auth)(req, res).catch(next);
 });
 
