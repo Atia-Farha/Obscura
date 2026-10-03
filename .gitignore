@@ -4,4 +4,6 @@
 .codex
 .agents
 .pnpm-store
+.vercel
+.env*
 .mimocode

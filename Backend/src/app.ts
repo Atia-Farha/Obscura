@@ -20,7 +20,11 @@ import { config } from "./config";
 
 const app: Application = express();
 
-app.use(helmet());
+app.use(
+	helmet({
+		contentSecurityPolicy: false,
+	}),
+);
 
 app.use(
 	cors({

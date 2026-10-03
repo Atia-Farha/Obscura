@@ -11,6 +11,10 @@ const swaggerDocument = {
   },
   servers: [
     {
+      url: process.env.BETTER_AUTH_URL || "https://obscura-backend-olive.vercel.app",
+      description: "Production Server",
+    },
+    {
       url: "http://localhost:4000",
       description: "Local Development Server",
     },
@@ -43,6 +47,75 @@ const swaggerDocument = {
         summary: "Liveness & Health Check",
         responses: {
           "200": { description: "Server is online and healthy" },
+        },
+      },
+    },
+    "/api/v1/auth/register": {
+      post: {
+        tags: ["Authentication V1"],
+        summary: "Custom Register Email & Password (sendResponse)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password", "name"],
+                properties: {
+                  email: { type: "string", example: "user@example.com" },
+                  password: { type: "string", example: "UserPassword123!" },
+                  name: { type: "string", example: "Mahir Ashhab" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "User registered successfully with sendResponse wrapper" },
+        },
+      },
+    },
+    "/api/v1/auth/login": {
+      post: {
+        tags: ["Authentication V1"],
+        summary: "Custom Login Email & Password (sendResponse)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password"],
+                properties: {
+                  email: { type: "string", example: "user@example.com" },
+                  password: { type: "string", example: "UserPassword123!" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Logged in successfully with sendResponse wrapper" },
+        },
+      },
+    },
+    "/api/v1/auth/session": {
+      get: {
+        tags: ["Authentication V1"],
+        summary: "Get Current Active Session Profile",
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": { description: "Active session profile data" },
+        },
+      },
+    },
+    "/api/v1/auth/logout": {
+      post: {
+        tags: ["Authentication V1"],
+        summary: "Logout Current User Session",
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": { description: "Logged out successfully" },
         },
       },
     },
@@ -483,5 +556,47 @@ const swaggerDocument = {
 };
 
 export function setupSwagger(app: Express) {
-  app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Obscura API Documentation</title>
+  <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.8/swagger-ui.min.css" />
+  <link rel="icon" type="image/png" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.8/favicon-32x32.png" sizes="32x32" />
+  <link rel="icon" type="image/png" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.8/favicon-16x16.png" sizes="16x16" />
+  <style>
+    html { box-sizing: border-box; overflow-y: scroll; }
+    *, *:before, *:after { box-sizing: inherit; }
+    body { margin: 0; background: #fafafa; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.8/swagger-ui-bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.8/swagger-ui-standalone-preset.min.js"></script>
+  <script>
+    window.onload = function() {
+      const spec = ${JSON.stringify(swaggerDocument)};
+      window.ui = SwaggerUIBundle({
+        spec: spec,
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset
+        ],
+        plugins: [
+          SwaggerUIBundle.plugins.DownloadUrl
+        ],
+        layout: "StandaloneLayout"
+      });
+    };
+  </script>
+</body>
+</html>`;
+
+  app.get("/docs", (req, res) => {
+    res.setHeader("Content-Type", "text/html");
+    res.send(html);
+  });
 }

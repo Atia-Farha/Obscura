@@ -5,7 +5,7 @@ import {
   updateMyProfileController,
   deleteMyAccountController,
 } from "./user.controller";
-import { auth } from "../../middleware/auth";
+import { auth } from "../../middleware/authUser";
 import { validateRequest } from "../../middleware/validateRequest";
 import { updateProfileValidation } from "./user.validation";
 

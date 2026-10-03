@@ -6,7 +6,7 @@ import {
   getUserSharesController,
   revokeShareController,
 } from "./shares.controller";
-import { auth } from "../../middleware/auth";
+import { auth } from "../../middleware/authUser";
 import { validateRequest } from "../../middleware/validateRequest";
 import { createShareValidation, completeShareValidation } from "./shares.validation";
 
