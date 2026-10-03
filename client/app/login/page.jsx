@@ -27,7 +27,6 @@ function SignInForm() {
 	const {
 		register,
 		handleSubmit,
-		setError,
 		formState: { errors, isSubmitting },
 	} = useForm({ defaultValues: { email: '', password: '' } });
 
@@ -53,7 +52,7 @@ function SignInForm() {
 		});
 
 		if (error) {
-			setError('root', { message: error.message ?? 'Incorrect email or password.' });
+			toast.error(error.message ?? 'Incorrect email or password.');
 			return;
 		}
 
@@ -144,8 +143,6 @@ function SignInForm() {
 
 								{errors.password && <p className="mt-1.5 text-[11px] text-red-400">{errors.password.message}</p>}
 							</div>
-
-							{errors.root && <p className="text-[12px] text-red-400">{errors.root.message}</p>}
 
 							<button type="submit" disabled={isSubmitting} className="btn-primary mt-2 w-full">
 								{isSubmitting ? 'Signing in…' : 'Sign in'}

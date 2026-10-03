@@ -38,6 +38,7 @@ export default function SignUp() {
 			name,
 			email,
 			password: pwd,
+			callbackURL: '/verify-email',
 		});
 
 		if (error) {
@@ -45,7 +46,7 @@ export default function SignUp() {
 			return;
 		}
 
-		toast.success('Account created. Check your email to verify it.');
+		toast.success('Verification email sent. Please check your inbox to confirm.');
 
 		router.push('/login');
 	}
