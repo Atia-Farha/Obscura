@@ -6,7 +6,7 @@ import Container from './Container';
 
 const Banner = () => {
 	return (
-		<section className="bg-background pt-10 pb-5 sm:pt-6 sm:pb-4 lg:pt-20 lg:pb-6">
+		<section className="bg-background pt-10 pb-5 sm:pt-6 sm:pb-4 lg:pt-20 lg:pb-4">
 			<div className="relative z-10">
 				<div className="pointer-events-none absolute -bottom-24 -left-20 h-56 w-56 rounded-full bg-[#5d4b9a]/10 blur-3xl" />
 

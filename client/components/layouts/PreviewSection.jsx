@@ -3,14 +3,14 @@ import Container from '../layouts/Container';
 
 const PreviewSection = () => {
 	return (
-		<section className="bg-background relative overflow-hidden py-10 lg:py-12">
+		<section className="bg-background relative overflow-hidden py-10 lg:py-14">
 			<Container>
-				<div className="relative mx-auto mt-14 max-w-[1200px]">
+				<div className="relative mx-auto mt-6 w-full max-w-[950px]">
 					<div className="absolute inset-x-[10%] top-10 -z-10 h-[70%] rounded-full bg-indigo-500/20 blur-[100px]" />
 
 					<div className="overflow-hidden rounded-2xl border border-[#302e40] bg-[#0f0e17] p-2 shadow-[0_0_80px_rgba(99,102,241,0.12)] sm:rounded-3xl sm:p-3">
 						<div className="overflow-hidden rounded-xl border border-[#302e40]/70">
-							<Image src="/previewimage.png" alt="OBSCURA secure file sharing dashboard" width={1503} height={999} className="h-auto w-full" priority />
+							<Image src="/imagepreview.jpg" alt="OBSCURA secure file sharing dashboard" width={1000} height={700} className="h-auto w-full" priority />
 						</div>
 					</div>
 				</div>
