@@ -6,7 +6,7 @@ import Container from './Container';
 
 const Banner = () => {
 	return (
-		<section className="bg-background pt-10 pb-5 sm:pt-6 sm:pb-4 lg:pt-20 lg:pb-4">
+		<section id="banner" className="bg-background">
 			<div className="relative z-10">
 				<div className="pointer-events-none absolute -bottom-24 -left-20 h-56 w-56 rounded-full bg-[#5d4b9a]/10 blur-3xl" />
 
@@ -20,6 +20,8 @@ const Banner = () => {
 			</div>
 
 			<Container>
+				<div className="border-b border-[#343145] pt-10 pb-5 sm:pt-6 sm:pb-4 lg:pt-20 lg:pb-14">
+
 				<div className="relative overflow-hidden rounded-2xl border border-[#343145] bg-[#151421] px-5 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
 					<div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-tertiary/10 blur-3xl" />
 
@@ -58,6 +60,7 @@ const Banner = () => {
 							</div>
 						</div>
 					</div>
+				</div>
 				</div>
 			</Container>
 		</section>
