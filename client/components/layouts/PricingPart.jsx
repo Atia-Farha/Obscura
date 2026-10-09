@@ -99,7 +99,7 @@ const PricingPart = () => {
 										</div>
 									</div>
 
-									<Link href="/pricing" className={`group/button mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-md text-[11px] font-semibold font-bricolage transition-all duration-300 ${plan.popular ? 'bg-tertiary text-black hover:bg-[#f5b77d]' : 'border border-[#343145] bg-[#211f30] text-primary hover:border-tertiary hover:text-tertiary'}`}>
+									<Link href={plan.name === 'FREE' ? '/signup' : '/dashboard/subscription'} className={`group/button mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-md text-[11px] font-semibold font-bricolage transition-all duration-300 ${plan.popular ? 'bg-tertiary text-black hover:bg-[#f5b77d]' : 'border border-[#343145] bg-[#211f30] text-primary hover:border-tertiary hover:text-tertiary'}`}>
 										{plan.name === 'FREE' ? 'Get Started' : `Choose ${plan.name}`}
 
 										<ArrowUpRight size={14} className="transition-transform duration-300 group-hover/button:-translate-y-0.5 group-hover/button:translate-x-0.5" />
@@ -109,14 +109,7 @@ const PricingPart = () => {
 						))}
 					</div>
 
-					<div className="relative z-10 mt-8 flex justify-center">
-						<Link href="/pricing" className="group font-bricolage inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#343145] bg-[#211f30] px-6 text-[14px] font-semibold text-primary transition-all duration-300 hover:border-tertiary hover:text-tertiary">
-							View Full Pricing
-							<ArrowUpRight size={15} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-						</Link>
-					</div>
-
-					<p className="relative z-10 mt-4 text-center text-[13px] text-[#67637d]">* Unlimited link uses are subject to the active share limits of each tier.</p>
+					<p className="relative z-10 mt-4 text-center text-[14px] font-medium text-[#67637d]">* Unlimited link uses are subject to the active share limits of each tier.</p>
 				</div>
 			</Container>
 		</section>

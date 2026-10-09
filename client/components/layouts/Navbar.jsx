@@ -98,10 +98,6 @@ const Navbar = ({ onMenuClick }) => {
 								Home
 							</Link>
 
-							<Link href="/#preview" className={`font-bricolage transition ${!isHomeActive && activeSection === '#preview' ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
-								Preview
-							</Link>
-
 							<Link href="/#features" className={`font-bricolage transition ${!isHomeActive && activeSection === '#features' ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
 								Features
 							</Link>
@@ -112,12 +108,11 @@ const Navbar = ({ onMenuClick }) => {
 						</div>
 
 						<div className="hidden items-center gap-3 md:flex">
+							<Link href="/login" className="relative flex h-[40px] w-28 items-center justify-center overflow-hidden rounded-[10px] border border-primary bg-bg text-primary shadow-2xl transition-all before:absolute before:h-0 before:w-0 before:rounded-full before:bg-quaternary before:duration-500 before:ease-out hover:shadow-ordinary hover:before:h-56 hover:before:w-56">
+								<span className="relative z-10">Sign In</span>
+							</Link>
 							<Link href="/signup" className="relative flex h-[40px] w-28 items-center justify-center overflow-hidden rounded-[10px] border border-primary bg-bg text-primary shadow-2xl transition-all before:absolute before:h-0 before:w-0 before:rounded-full before:bg-quaternary before:duration-500 before:ease-out hover:shadow-ordinary hover:before:h-56 hover:before:w-56">
 								<span className="relative z-10">Sign Up</span>
-							</Link>
-
-							<Link href="/login" className="relative flex h-[40px] w-28 items-center justify-center overflow-hidden rounded-[10px] border border-primary bg-bg text-primary shadow-2xl transition-all before:absolute before:h-0 before:w-0 before:rounded-full before:bg-quaternary before:duration-500 before:ease-out hover:shadow-ordinary hover:before:h-56 hover:before:w-56">
-								<span className="relative z-10">Log In</span>
 							</Link>
 						</div>
 					</div>
@@ -135,10 +130,6 @@ const Navbar = ({ onMenuClick }) => {
 									Home
 								</Link>
 
-								<Link href="/#preview" onClick={closeMobileMenu} className={`rounded-lg px-4 py-3 font-bricolage transition ${activeSection === '#preview' ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
-									Preview
-								</Link>
-
 								<Link href="/#features" onClick={closeMobileMenu} className={`rounded-lg px-4 py-3 font-bricolage transition ${activeSection === '#features' ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
 									Features
 								</Link>
@@ -148,12 +139,11 @@ const Navbar = ({ onMenuClick }) => {
 								</Link>
 
 								<div className="mt-2 flex gap-2 border-t border-[#343145] pt-3">
+									<Link href="/login" onClick={closeMobileMenu} className="flex h-[40px] flex-1 items-center justify-center rounded-[10px] border border-primary bg-bg text-sm text-primary transition hover:bg-[#211f30]">
+										Sign In
+									</Link>
 									<Link href="/signup" onClick={closeMobileMenu} className="flex h-[40px] flex-1 items-center justify-center rounded-[10px] border border-primary bg-bg text-sm text-primary transition hover:bg-[#211f30]">
 										Sign Up
-									</Link>
-
-									<Link href="/login" onClick={closeMobileMenu} className="flex h-[40px] flex-1 items-center justify-center rounded-[10px] border border-primary bg-bg text-sm text-primary transition hover:bg-[#211f30]">
-										Log In
 									</Link>
 								</div>
 							</div>

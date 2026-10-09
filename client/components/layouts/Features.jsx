@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, ShieldCheck, Link2, Clock3, Files } from 'lucide-react';
+import { ShieldCheck, Link2, Clock3, Files } from 'lucide-react';
 import Container from './Container';
 
 const Feature = () => {
@@ -80,13 +80,6 @@ const Feature = () => {
 								<p className="mt-4 max-w-[390px] text-[13px] leading-6 text-secondary sm:text-[14px]">Designed around secure sharing, temporary access, and keeping your files under your control.</p>
 							</div>
 						</div>
-					</div>
-
-					<div className="mt-8 flex justify-center">
-						<Link href="/dashboard" className="group inline-flex h-12 items-center justify-center gap-2 rounded-md bg-tertiary px-7 text-[13px] font-semibold text-black transition-all duration-300 hover:bg-ordinary hover:shadow-[0_0_30px_rgba(249,115,22,0.25)] active:scale-[0.98]">
-							Explore Dashboard
-							<ArrowUpRight size={17} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
-						</Link>
 					</div>
 				</div>
 			</Container>
