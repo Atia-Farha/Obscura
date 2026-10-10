@@ -4,7 +4,7 @@ import Link from 'next/link';
 import useSWR from 'swr';
 import { toast } from 'sonner';
 import { useState, useSyncExternalStore } from 'react';
-import { Activity, ArrowRight, ArrowUpRight, CheckCircle2, Copy, Download, ExternalLink, FolderClock, HardDrive, Lock, Plus, ShieldCheck, ShieldOff, Zap } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, CheckCircle2, Copy, Download, ExternalLink, FolderClock, HardDrive, Lock, Plus, ShieldOff, Sparkles, Zap } from 'lucide-react';
 
 import { APP_BASE_URL } from '../../lib/env';
 import { useSession } from '../../lib/auth-client';
@@ -121,10 +121,10 @@ export default function OverviewClient() {
 			</header>
 			{/* KPI Grid */}
 			<section aria-label="Key metrics" className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-quaternary/60 bg-quaternary/40 sm:grid-cols-2 xl:grid-cols-4">
+				<KpiTile icon={Sparkles} label="Plan" value={tier} hint={tier === 'FREE' ? 'Upgrade for more capacity' : 'Subscription active'} accent />
 				<KpiTile icon={Zap} label="Active Shares" value={activeCount} denominator={maxActiveShares} hint={atQuotaLimit ? 'Quota reached' : `${maxActiveShares - activeCount} available`} hintTone={atQuotaLimit ? 'warning' : 'muted'} />
-				<KpiTile icon={Download} label="Total Downloads" value={totalDownloads.toLocaleString()} hint="Lifetime across all links" />
 				<KpiTile icon={HardDrive} label="Active Volume" value={formatBytes(activeStorage)} hint={`Up to ${formatBytes(maxShareSize)} per share`} />
-				<KpiTile icon={ShieldCheck} label="Encryption" value="XChaCha20-Poly1305" hint="Client-side, zero-knowledge" accent />
+				<KpiTile icon={Download} label="Total Downloads" value={totalDownloads.toLocaleString()} hint="Lifetime across all links" />
 			</section>
 			{/* Capacity + Quick Action */}
 			<section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -293,13 +293,13 @@ function StatusBadge({ status }) {
 	const styles = {
 		ACTIVE: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
 		UPLOADING: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
-		REVOKED: 'border-quaternary bg-quaternary/30 text-secondary',
+		REVOKED: 'border-red-500/30 bg-red-500/10 text-red-400',
 		EXPIRED: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
 	};
 	const dot = {
 		ACTIVE: 'bg-emerald-400',
 		UPLOADING: 'bg-sky-400 animate-pulse',
-		REVOKED: 'bg-secondary',
+		REVOKED: 'bg-red-400',
 		EXPIRED: 'bg-amber-400',
 	};
 	const cls = styles[status] || 'border-quaternary bg-quaternary/20 text-secondary';

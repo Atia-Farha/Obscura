@@ -4,7 +4,16 @@ import Link from 'next/link';
 import Logo from '../components/ui/Logo';
 
 export const metadata = {
-	title: 'Page not found',
+	title: 'Page not found | Obscura',
+	robots: {
+		index: false,
+		follow: false,
+		nocache: true,
+		googleBot: {
+			index: false,
+			follow: false,
+		},
+	},
 };
 
 export default function NotFound() {

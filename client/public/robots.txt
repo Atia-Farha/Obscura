@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard/
+Disallow: /dashboard/share/
+Disallow: /dashboard/shared/
+Disallow: /dashboard/settings/
+Disallow: /verify-email/
+Disallow: /reset-password/
+Disallow: /s/
+
+Sitemap: https://obscura-share.vercel.app/sitemap.xml

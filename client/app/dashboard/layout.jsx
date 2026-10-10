@@ -3,7 +3,17 @@ import DashboardShell from '../../components/dashboard/DashboardShell';
 import Sidebar from '../../components/dashboard/Sidebar';
 
 export const metadata = {
-	title: 'Dashboard · Obscura',
+	title: 'Dashboard | Obscura',
+	robots: {
+		index: false,
+		follow: false,
+		nocache: true,
+		googleBot: {
+			index: false,
+			follow: false,
+			noimageindex: true,
+		},
+	},
 };
 
 export default function DashboardLayout({ children }) {
