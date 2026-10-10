@@ -6,110 +6,126 @@ import Container from './Container';
 
 const plans = [
 	{
-		name: 'FREE',
+		name: 'Free',
 		price: '$0',
+		period: 'Forever',
 		maxShare: '250 MB',
 		expiry: '12 hours',
 		activeShares: '3',
+		linkUses: 'Configurable*',
 		popular: false,
+		cta: 'Get started',
+		href: '/signup',
 	},
 	{
-		name: 'PRO',
+		name: 'Pro',
 		price: '$12',
+		period: 'per month',
 		maxShare: '2 GB',
 		expiry: '7 days',
 		activeShares: '25',
+		linkUses: 'Configurable*',
 		popular: true,
+		cta: 'Choose pro',
+		href: '/dashboard/subscription',
 	},
 	{
-		name: 'ULTRA',
+		name: 'Ultra',
 		price: '$29',
+		period: 'per month',
 		maxShare: '5 GB',
 		expiry: '30 days',
 		activeShares: '75',
+		linkUses: 'Configurable*',
 		popular: false,
+		cta: 'Choose ultra',
+		href: '/dashboard/subscription',
 	},
 ];
 
+const features = ['Client-side encryption', 'Temporary secure links', 'Account-free recipient access', 'Configurable expiry & usage limits', 'Dashboard & manual revocation'];
+
 const PricingPart = () => {
 	return (
-		<section id="pricing" className="relative overflow-hidden bg-background ">
+		<section id="pricing" className="relative overflow-hidden bg-background">
 			<Container>
-				<div className="py-16 sm:py-20 lg:py-20 border-t border-[#343145]">
+				<div className="border-b border-quaternary/30 py-12 sm:py-16 lg:py-20">
 					<div className="relative z-10 mx-auto max-w-[700px] text-center">
-						<div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#343145] bg-[#211f30] px-3 py-1.5">
-							<span className="h-1.5 w-1.5 rounded-full bg-tertiary" />
-
-							<span className="font-bricolage text-[11px] font-medium text-secondary sm:text-[12px]">Simple pricing</span>
-						</div>
-
 						<h2 className="font-bricolage text-[30px] font-bold leading-[1.1] tracking-[-1.2px] text-primary sm:text-[38px] lg:text-[46px]">
-							Choose what works
-							<span className="block bg-gradient-to-r from-tertiary to-bg bg-clip-text text-transparent">for you.</span>
+							Pick a plan that
+							<span className="block text-tertiary">respects your privacy.</span>
 						</h2>
 
-						<p className="mx-auto mt-4 max-w-[550px] text-[13px] leading-6 text-secondary sm:text-[14px] sm:leading-7">Start sharing securely for free. Upgrade when you need more space, longer expiry, and more active shares.</p>
+						<p className="mx-auto mt-4 max-w-[580px] text-[14px] leading-6 text-secondary sm:text-[15px] sm:leading-7">Every plan includes the same client-side encryption, the same temporary-link controls, and the same account-free recipient flow. You only upgrade when you outgrow the limits.</p>
 					</div>
 
-					<div className="relative z-10 mt-10 grid gap-4 lg:grid-cols-3 lg:gap-5">
-						{plans.map((plan) => (
-							<div key={plan.name} className={`group relative overflow-hidden rounded-2xl border bg-[#151421] p-5 transition-all duration-300 sm:p-6 ${plan.popular ? 'border-tertiary/60 shadow-[0_0_45px_rgba(44,184,111,0.08)]' : 'border-[#343145] hover:border-[#4b465f]'}`}>
-								<div className={`pointer-events-none absolute -right-16 -top-16 h-36 w-36 rounded-full blur-[70px] ${plan.popular ? 'bg-tertiary/15' : 'bg-[#3381bf]/10'}`} />
+					<div className="relative z-10 mt-10 grid gap-4 lg:mt-14 lg:grid-cols-3 lg:gap-5">
+						{plans.map((plan) => {
+							const isPopular = plan.popular;
+							return (
+								<div key={plan.name} className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-input-bg p-6 transition-all duration-300 sm:p-7 lg:p-8 ${isPopular ? 'border-tertiary/50 shadow-[0_0_45px_rgba(242,174,112,0.10)]' : 'border-quaternary/40 hover:border-quaternary/70'}`}>
+									<div className={`pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full blur-[80px] ${isPopular ? 'bg-tertiary/15' : 'bg-tertiary/[0.04]'}`} />
 
-								{plan.popular && (
-									<div className="absolute right-5 top-5 rounded-full border border-tertiary/30 bg-tertiary/10 px-2.5 py-1">
-										<span className="text-[9px] font-semibold uppercase tracking-[0.7px] text-tertiary">Popular</span>
+									{isPopular && (
+										<div className="absolute right-5 top-5 rounded-full border border-tertiary/30 bg-tertiary/10 px-2.5 py-1">
+											<span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-tertiary">Most popular</span>
+										</div>
+									)}
+
+									<div className="relative z-10 flex h-full flex-col">
+										<p className="font-bricolage text-[13px] font-semibold uppercase tracking-[0.18em] text-secondary">{plan.name}</p>
+
+										<div className="mt-4 flex items-end gap-1.5">
+											<span className="font-bricolage text-[40px] font-bold leading-none tracking-[-1.5px] text-primary">{plan.price}</span>
+											<span className="mb-1.5 text-[12px] text-secondary">{plan.period}</span>
+										</div>
+
+										<div className="my-6 h-px bg-quaternary/40" />
+
+										<div className="space-y-3">
+											<div className="flex items-center justify-between">
+												<span className="text-[13px] text-secondary">Max share size</span>
+												<span className="text-[13px] font-semibold text-primary">{plan.maxShare}</span>
+											</div>
+
+											<div className="flex items-center justify-between">
+												<span className="text-[13px] text-secondary">Max expiry</span>
+												<span className="text-[13px] font-semibold text-primary">{plan.expiry}</span>
+											</div>
+
+											<div className="flex items-center justify-between">
+												<span className="text-[13px] text-secondary">Active shares</span>
+												<span className="text-[13px] font-semibold text-primary">{plan.activeShares}</span>
+											</div>
+
+											<div className="flex items-center justify-between">
+												<span className="text-[13px] text-secondary">Link uses</span>
+												<span className="text-[13px] font-semibold text-primary">{plan.linkUses}</span>
+											</div>
+										</div>
+
+										<div className="mt-6 space-y-2.5">
+											{features.map((feature) => (
+												<div key={feature} className="flex items-center gap-2.5">
+													<span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-tertiary/10 text-tertiary">
+														<Check size={11} strokeWidth={2.5} />
+													</span>
+													<span className="text-[13px] text-secondary">{feature}</span>
+												</div>
+											))}
+										</div>
+
+										<Link href={plan.href} className={`group/button mt-8 inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold font-bricolage transition-all duration-500 active:scale-[0.98] ${isPopular ? 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)]' : 'border border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary'}`}>
+											{plan.cta}
+											<ArrowUpRight size={15} strokeWidth={2} className="transition-transform duration-300 group-hover/button:-translate-y-0.5 group-hover/button:translate-x-0.5" />
+										</Link>
 									</div>
-								)}
-
-								<div className="relative z-10">
-									<p className="font-bricolage text-[12px] font-semibold tracking-[1.2px] text-secondary">{plan.name}</p>
-
-									<div className="mt-3 flex items-end gap-1">
-										<span className="font-bricolage text-[38px] font-bold leading-none tracking-[-1.5px] text-primary">{plan.price}</span>
-
-										<span className="mb-1 text-[12px] text-secondary">/mo</span>
-									</div>
-
-									<div className="my-5 h-px bg-[#302e40]" />
-
-									<div className="space-y-3">
-										<div className="flex items-center justify-between">
-											<span className="text-[12px] text-secondary">Max share size</span>
-
-											<span className="text-[12px] font-semibold text-primary">{plan.maxShare}</span>
-										</div>
-
-										<div className="flex items-center justify-between">
-											<span className="text-[12px] text-secondary">Max expiry</span>
-
-											<span className="text-[12px] font-semibold text-primary">{plan.expiry}</span>
-										</div>
-
-										<div className="flex items-center justify-between">
-											<span className="text-[12px] text-secondary">Active shares</span>
-
-											<span className="text-[12px] font-semibold text-primary">{plan.activeShares}</span>
-										</div>
-
-										<div className="flex items-center gap-2 pt-1">
-											<Check size={13} className="text-tertiary" />
-
-											<span className="text-[12px] text-secondary">Unlimited link uses*</span>
-										</div>
-									</div>
-
-									<Link href={plan.name === 'FREE' ? '/signup' : '/dashboard/subscription'} className={`group/button mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-md text-[11px] font-semibold font-bricolage transition-all duration-300 ${plan.popular ? 'bg-tertiary text-black hover:bg-[#f5b77d]' : 'border border-[#343145] bg-[#211f30] text-primary hover:border-tertiary hover:text-tertiary'}`}>
-										{plan.name === 'FREE' ? 'Get Started' : `Choose ${plan.name}`}
-
-										<ArrowUpRight size={14} className="transition-transform duration-300 group-hover/button:-translate-y-0.5 group-hover/button:translate-x-0.5" />
-									</Link>
 								</div>
-							</div>
-						))}
+							);
+						})}
 					</div>
 
-					<p className="relative z-10 mt-4 text-center text-[14px] font-medium text-[#67637d]">* Unlimited link uses are subject to the active share limits of each tier.</p>
+					<p className="relative z-10 mt-6 text-center text-[12px] leading-5 text-secondary/80 sm:text-[13px]">* No upper limit on link uses at the plan level. You can still cap an individual share to a specific number of downloads.</p>
 				</div>
 			</Container>
 		</section>

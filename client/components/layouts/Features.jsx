@@ -1,83 +1,122 @@
 'use client';
 
-import Link from 'next/link';
-import { ShieldCheck, Link2, Clock3, Files } from 'lucide-react';
+import { Clock3, Files, Link2, ShieldCheck, TimerReset } from 'lucide-react';
 import Container from './Container';
 
 const Feature = () => {
 	return (
-		<section id="features" className="bg-background pb-14 md:pb-16 lg:pb-20 ">
+		<section id="features" className="bg-background">
 			<Container>
-				<div className="border-t border-[#302e40] pt-8 sm:pt-10 lg:pt-20">
-					<div className="mx-auto max-w-[700px] text-center ">
-						<div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#343145] bg-[#211f30] px-3 py-1.5">
-							<span className="h-1.5 w-1.5 rounded-full bg-tertiary" />
-
-							<span className="text-[11px] font-medium text-secondary sm:text-[12px]">Powerful features</span>
-						</div>
-
-						<h2 className="font-bricolage text-[30px]  font-bold leading-[1.1] tracking-[-1.2px] text-tertiary sm:text-[38px] lg:text-[46px]">
-							Everything you need.
-							<span className="block bg-gradient-to-r from-tertiary to-bg bg-clip-text text-transparent">Nothing you don't.</span>
+				<div className="border-b border-quaternary/30 py-12 sm:py-16 lg:py-20">
+					<div className="mx-auto max-w-[700px] text-center">
+						<h2 className="font-bricolage text-[30px] font-bold leading-[1.1] tracking-[-1.2px] text-primary sm:text-[38px] lg:text-[46px]">
+							Everything you need to send a<span className="block text-tertiary">file privately.</span>
 						</h2>
 
-						<p className="mx-auto mt-4 max-w-[560px] text-[14px] leading-6 text-secondary sm:text-[14px] sm:leading-7 lg:text-[15px]">Share files with confidence while keeping complete control over who can access them, how often, and for how long.</p>
+						<p className="mx-auto mt-4 max-w-[580px] text-[14px] leading-6 text-secondary sm:text-[15px] sm:leading-7">Client-side encryption, temporary links, account-free recipient access, configurable expiry, manual revocation, and a dashboard for every share.</p>
 					</div>
 
-					<div className="mt-4 grid overflow-hidden rounded-2xl border border-[#302e40] bg-[#151421] lg:grid-cols-2">
-						<div className="group relative overflow-hidden border-b border-[#302e40] p-7 sm:p-9 lg:border-r lg:p-10">
-							<div className="pointer-events-none absolute -left-20 -top-20 h-48 w-48 rounded-full bg-tertiary/10 blur-[80px] transition-all duration-500 group-hover:bg-tertiary/20" />
+					{/* Bento grid: 6 cells, asymmetric layout with rhythm, varied tile sizes */}
+					<div className="mt-10 grid gap-4 lg:mt-14 lg:grid-cols-6 lg:grid-rows-2 lg:gap-5">
+						{/* Cell 1: Large hero feature - zero-knowledge client-side encryption (spans 3 cols x 2 rows) */}
+						<div className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg p-7 sm:p-9 lg:col-span-3 lg:row-span-2 lg:p-11">
+							<div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-tertiary/15 blur-[90px]" />
+							<div className="pointer-events-none absolute -left-16 -bottom-16 h-44 w-44 rounded-full bg-tertiary/[0.06] blur-[70px]" />
 
-							<div className="relative z-10">
-								<div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-[#343145] bg-[#211f30] text-tertiary">
-									<Files size={19} />
+							<div className="relative z-10 flex h-full flex-col">
+								<div className="mb-6 flex h-11 w-11 items-center justify-center rounded-lg border border-quaternary/50 bg-background text-tertiary">
+									<ShieldCheck size={19} strokeWidth={1.7} />
 								</div>
 
-								<h3 className="font-bricolage text-[22px] font-semibold leading-tight text-tertiary/90 sm:text-[25px]">Share files without limits.</h3>
+								<span className="text-[11px] font-medium uppercase tracking-[0.18em] text-tertiary/90">Zero-knowledge protection</span>
 
-								<p className="mt-4 max-w-[390px] text-[13px] leading-6 text-secondary sm:text-[14px]">Upload multiple files at once with drag-and-drop support. Keep everything organized in one secure place.</p>
+								<h3 className="mt-2 font-bricolage text-[24px] font-semibold leading-tight text-primary sm:text-[28px] lg:text-[32px]">Files are protected before they leave your device.</h3>
+
+								<p className="mt-4 max-w-[440px] text-[13px] leading-6 text-secondary sm:text-[14px]">Encryption and integrity verification run in your browser first. The server only ever stores protected content, so your plaintext stays out of someone else&apos;s infrastructure.</p>
+
+								<div className="mt-auto flex flex-wrap items-center gap-2 pt-8">
+									<span className="rounded-full border border-quaternary/40 bg-background/40 px-3 py-1 text-[11px] text-secondary">Client-side encryption</span>
+									<span className="rounded-full border border-quaternary/40 bg-background/40 px-3 py-1 text-[11px] text-secondary">Integrity verified</span>
+									<span className="rounded-full border border-quaternary/40 bg-background/40 px-3 py-1 text-[11px] text-secondary">No plaintext on server</span>
+								</div>
 							</div>
 						</div>
 
-						<div className="group relative overflow-hidden border-b border-[#302e40] p-7 sm:p-9 lg:p-10">
-							<div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-[#5d4b9a]/15 blur-[80px] transition-all duration-500 group-hover:bg-[#5d4b9a]/25" />
+						{/* Cell 2: Account-free recipient access (3 cols, 1 row) */}
+						<div className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg p-7 sm:p-8 lg:col-span-3 lg:p-9">
+							<div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-tertiary/[0.08] blur-[70px]" />
 
 							<div className="relative z-10">
-								<div className="mb-6 flex h-11 w-11 items-center justify-center rounded-lg border border-[#343145] bg-[#211f30] text-tertiary">
-									<Link2 size={19} />
+								<div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-quaternary/50 bg-background text-tertiary">
+									<Files size={19} strokeWidth={1.7} />
 								</div>
 
-								<h3 className="font-bricolage w-[280px] text-[22px] font-semibold leading-tight text-tertiary/90 sm:text-[25px]">One link Complete control.</h3>
-
-								<p className="mt-4 max-w-[390px] text-[13px] leading-6 text-secondary sm:text-[14px]">Create secure temporary links and decide exactly how many times each link can be used.</p>
+								<span className="text-[11px] font-medium uppercase tracking-[0.18em] text-tertiary/90">Account-free recipients</span>
+								<h3 className="mt-2 font-bricolage text-[20px] font-semibold leading-tight text-primary sm:text-[22px]">One link. No sign-up on the other side.</h3>
+								<p className="mt-2 max-w-[420px] text-[13px] leading-6 text-secondary sm:text-[14px]">Recipients open the link, the content decrypts locally in their browser, and the original file downloads. They never need an Obscura account.</p>
 							</div>
 						</div>
 
-						<div className="group relative overflow-hidden border-b border-[#302e40] p-7 sm:p-9 lg:border-b-0 lg:border-r lg:p-10">
-							<div className="pointer-events-none absolute -bottom-20 -left-20 h-48 w-48 rounded-full bg-tertiary/10 blur-[80px] transition-all duration-500 group-hover:bg-tertiary/20" />
+						{/* Cell 3: Configurable link controls (3 cols, 1 row) */}
+						<div className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg p-7 sm:p-8 lg:col-span-3 lg:p-9">
+							<div className="pointer-events-none absolute -left-16 -bottom-16 h-44 w-44 rounded-full bg-tertiary/[0.08] blur-[70px]" />
 
 							<div className="relative z-10">
-								<div className="mb-6 flex h-11 w-11 items-center justify-center rounded-lg border border-[#343145] bg-[#211f30] text-tertiary">
-									<Clock3 size={19} />
+								<div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-quaternary/50 bg-background text-tertiary">
+									<Link2 size={19} strokeWidth={1.7} />
 								</div>
 
-								<h3 className="font-bricolage text-[22px] font-semibold leading-tight text-tertiary/90 sm:text-[25px]">Files that expire automatically.</h3>
+								<span className="text-[11px] font-medium uppercase tracking-[0.18em] text-tertiary/90">Configurable link controls</span>
+								<h3 className="mt-2 font-bricolage text-[20px] font-semibold leading-tight text-primary sm:text-[22px]">Cap the number of times a link can open.</h3>
+								<p className="mt-2 max-w-[420px] text-[13px] leading-6 text-secondary sm:text-[14px]">Set the exact number of allowed downloads per share. When the limit is reached, the link is invalidated automatically.</p>
+							</div>
+						</div>
+					</div>
 
-								<p className="mt-4 max-w-[390px] text-[13px] leading-6 text-secondary sm:text-[14px]">Set an expiration time up to 12 hours and let your shared files disappear automatically.</p>
+					{/* Second band: 3 cells, asymmetric split */}
+					<div className="mt-4 grid gap-4 sm:gap-5 lg:grid-cols-3">
+						{/* Auto-expiry band (1/3 width) */}
+						<div className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg p-7 sm:p-8 lg:p-9">
+							<div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-tertiary/[0.10] blur-[70px]" />
+
+							<div className="relative z-10">
+								<div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-quaternary/50 bg-background text-tertiary">
+									<TimerReset size={19} strokeWidth={1.7} />
+								</div>
+
+								<span className="text-[11px] font-medium uppercase tracking-[0.18em] text-tertiary/90">Auto expiry</span>
+								<h3 className="mt-2 font-bricolage text-[18px] font-semibold leading-tight text-primary sm:text-[20px]">Self-destructs on schedule.</h3>
+								<p className="mt-2 text-[13px] leading-6 text-secondary sm:text-[14px]">Choose an expiration that fits your plan. The link stops working the moment that window closes.</p>
 							</div>
 						</div>
 
-						<div className="group relative overflow-hidden p-7 sm:p-9 lg:p-10">
-							<div className="pointer-events-none absolute -bottom-20 -right-20 h-48 w-48 rounded-full bg-[#5d4b9a]/15 blur-[80px] transition-all duration-500 group-hover:bg-[#5d4b9a]/25" />
+						{/* Dashboard & revocation band (1/3 width) */}
+						<div className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg p-7 sm:p-8 lg:p-9">
+							<div className="pointer-events-none absolute -left-16 -bottom-16 h-40 w-40 rounded-full bg-tertiary/[0.08] blur-[70px]" />
 
 							<div className="relative z-10">
-								<div className="mb-6 flex h-11 w-11 items-center justify-center rounded-lg border border-[#343145] bg-[#211f30] text-tertiary">
-									<ShieldCheck size={19} />
+								<div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-quaternary/50 bg-background text-tertiary">
+									<ShieldCheck size={19} strokeWidth={1.7} />
 								</div>
 
-								<h3 className="font-bricolage text-[22px] font-semibold leading-tight text-tertiary/90 sm:text-[25px]">Built around your privacy.</h3>
+								<span className="text-[11px] font-medium uppercase tracking-[0.18em] text-tertiary/90">Dashboard & revocation</span>
+								<h3 className="mt-2 font-bricolage text-[18px] font-semibold leading-tight text-primary sm:text-[20px]">Kill a share at any time.</h3>
+								<p className="mt-2 text-[13px] leading-6 text-secondary sm:text-[14px]">Manage every active share from one place. Revoke manually, check status, and audit access activity.</p>
+							</div>
+						</div>
 
-								<p className="mt-4 max-w-[390px] text-[13px] leading-6 text-secondary sm:text-[14px]">Designed around secure sharing, temporary access, and keeping your files under your control.</p>
+						{/* Activity log band (1/3 width) */}
+						<div className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg p-7 sm:p-8 lg:p-9">
+							<div className="pointer-events-none absolute -right-16 -bottom-16 h-40 w-40 rounded-full bg-tertiary/[0.10] blur-[70px]" />
+
+							<div className="relative z-10">
+								<div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-quaternary/50 bg-background text-tertiary">
+									<Clock3 size={19} strokeWidth={1.7} />
+								</div>
+
+								<span className="text-[11px] font-medium uppercase tracking-[0.18em] text-tertiary/90">Sharing activity</span>
+								<h3 className="mt-2 font-bricolage text-[18px] font-semibold leading-tight text-primary sm:text-[20px]">See when a link is opened.</h3>
+								<p className="mt-2 text-[13px] leading-6 text-secondary sm:text-[14px]">Every access is logged in your dashboard so you always know the current state of a share.</p>
 							</div>
 						</div>
 					</div>

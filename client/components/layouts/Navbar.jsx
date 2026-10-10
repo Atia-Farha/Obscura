@@ -9,60 +9,76 @@ import Logo from '../ui/Logo';
 
 const Navbar = ({ onMenuClick }) => {
 	const pathname = usePathname();
+	const isHome = pathname === '/';
 
 	const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 	const [activeSection, setActiveSection] = useState('');
 	const [isAtTop, setIsAtTop] = useState(true);
 
 	useEffect(() => {
-		const sections = ['preview', 'features', 'pricing'];
+		if (!isHome) return undefined;
 
-		const observer = new IntersectionObserver(
-			(entries) => {
-				const visibleSections = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+		const SECTION_IDS = ['features', 'how-to-use', 'pricing', 'faq'];
+		const NAV_OFFSET = 120;
 
-				if (visibleSections.length > 0) {
-					setActiveSection(`#${visibleSections[0].target.id}`);
-				}
-			},
-			{
-				rootMargin: '-100px 0px -50% 0px',
-				threshold: [0.1, 0.25, 0.5],
-			},
-		);
+		const syncHash = (hash) => {
+			const currentHash = window.location.hash.replace(/^#/, '');
+			if (currentHash === hash) return;
+			const target = hash ? `/#${hash}` : `${pathname}${window.location.search}`;
+			window.history.replaceState(null, '', target);
+		};
 
-		sections.forEach((id) => {
-			const section = document.getElementById(id);
+		const computeActive = () => {
+			const elements = SECTION_IDS.map((id) => document.getElementById(id)).filter(Boolean);
 
-			if (section) {
-				observer.observe(section);
+			if (elements.length === 0) {
+				return { id: '', top: true };
 			}
-		});
+
+			const probeY = window.scrollY + NAV_OFFSET;
+
+			let activeId = '';
+			let activeTop = -Infinity;
+
+			for (const el of elements) {
+				const top = el.getBoundingClientRect().top + window.scrollY;
+				if (top <= probeY && top > activeTop) {
+					activeTop = top;
+					activeId = el.id;
+				}
+			}
+
+			return { id: activeId, top: window.scrollY < 100 };
+		};
+
+		const update = () => {
+			const { id, top } = computeActive();
+
+			setIsAtTop(top);
+			setActiveSection(id ? `#${id}` : '');
+			syncHash(id);
+		};
+
+		update();
+
+		let raf = 0;
+		const onScroll = () => {
+			if (raf) return;
+			raf = window.requestAnimationFrame(() => {
+				raf = 0;
+				update();
+			});
+		};
+
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onScroll);
 
 		return () => {
-			observer.disconnect();
+			if (raf) window.cancelAnimationFrame(raf);
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onScroll);
 		};
-	}, []);
-
-	useEffect(() => {
-		if (pathname !== '/') {
-			setActiveSection('');
-		}
-	}, [pathname]);
-
-	useEffect(() => {
-		const handleScroll = () => {
-			setIsAtTop(window.scrollY < 100);
-		};
-
-		handleScroll();
-
-		window.addEventListener('scroll', handleScroll);
-
-		return () => {
-			window.removeEventListener('scroll', handleScroll);
-		};
-	}, []);
+	}, [isHome, pathname]);
 
 	const handleMenuClick = () => {
 		setIsMobileMenuOpen(!isMobileMenuOpen);
@@ -76,81 +92,101 @@ const Navbar = ({ onMenuClick }) => {
 		setIsMobileMenuOpen(false);
 	};
 
-	const isHomeActive = pathname === '/' && isAtTop;
+	const navItems = [
+		{ label: 'Features', href: '/#features', key: 'features', isActive: !isAtTop && activeSection === '#features' },
+		{ label: 'How it works', href: '/#how-to-use', key: 'how-to-use', isActive: !isAtTop && activeSection === '#how-to-use' },
+		{ label: 'Pricing', href: '/#pricing', key: 'pricing', isActive: !isAtTop && activeSection === '#pricing' },
+		{ label: 'FAQ', href: '/#faq', key: 'faq', isActive: !isAtTop && activeSection === '#faq' },
+	];
 
 	return (
-		<header className="fixed z-[9999] mt-2 w-full bg-background">
-			<nav className="absolute w-full">
-				<Container>
-					<div className="flex items-center justify-between rounded-xl px-2 py-3 shadow-md backdrop-blur-lg dark:bg-background/80 dark:shadow-black/30">
-						<div className="flex items-center gap-3">
-							<button type="button" onClick={handleMenuClick} className="flex h-9 w-9 items-center justify-center rounded-full text-secondary transition hover:bg-[#211f30] hover:text-primary lg:hidden">
-								{isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
-							</button>
+		<header className="fixed inset-x-0 top-0 z-[9999]">
+			<Container>
+				<div className="mt-3 sm:mt-4">
+					{/* Floating liquid-glass bar */}
+					<div className="relative">
+						{/* Specular hairline at the very top — single 1px highlight, not a fill */}
+						<div className="pointer-events-none absolute inset-x-3 top-0 h-px rounded-full bg-gradient-to-r from-transparent via-white/35 to-transparent" />
 
-							<Link href="/" className="flex items-center gap-2">
-								<Logo />
-							</Link>
-						</div>
-
-						<div className="hidden items-center gap-7 md:flex">
-							<Link href="/" onClick={() => setActiveSection('')} className={`font-bricolage transition ${isHomeActive ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-primary hover:text-tertiary'}`}>
-								Home
-							</Link>
-
-							<Link href="/#features" className={`font-bricolage transition ${!isHomeActive && activeSection === '#features' ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
-								Features
+						<nav
+							className="flex items-center justify-between rounded-2xl border border-quaternary/30 bg-background/70 px-2.5 py-2 backdrop-blur-xl backdrop-saturate-150 sm:px-3 sm:py-2.5"
+							style={{
+								background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
+								boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px -8px rgba(0,0,0,0.5)',
+							}}>
+							{/* Left: logo */}
+							<Link href="/" className="flex items-center gap-2 rounded-lg px-1 py-1" aria-label="Obscura home">
+								<Logo size="lg" />
 							</Link>
 
-							<Link href="/#pricing" className={`font-bricolage transition ${!isHomeActive && activeSection === '#pricing' ? 'text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:text-tertiary'}`}>
-								Pricing
-							</Link>
-						</div>
+							{/* Center: nav links wrapped in a quiet pill on lg+ */}
+							<div className="hidden items-center lg:flex">
+								<div
+									className="flex items-center gap-1 rounded-full border border-quaternary/30 p-1"
+									style={{
+										background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
+										boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04)',
+									}}>
+									{navItems.map((item) => (
+										<Link key={item.key} href={item.href} className={['rounded-full px-4 py-1.5 font-bricolage text-[13px] transition-all duration-200', item.isActive ? 'bg-tertiary font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'font-medium text-secondary hover:bg-quaternary/30 hover:text-primary'].join(' ')}>
+											{item.label}
+										</Link>
+									))}
+								</div>
+							</div>
 
-						<div className="hidden items-center gap-3 md:flex">
-							<Link href="/login" className="relative flex h-[40px] w-28 items-center justify-center overflow-hidden rounded-[10px] border border-primary bg-bg text-primary shadow-2xl transition-all before:absolute before:h-0 before:w-0 before:rounded-full before:bg-quaternary before:duration-500 before:ease-out hover:shadow-ordinary hover:before:h-56 hover:before:w-56">
-								<span className="relative z-10">Sign In</span>
-							</Link>
-							<Link href="/signup" className="relative flex h-[40px] w-28 items-center justify-center overflow-hidden rounded-[10px] border border-primary bg-bg text-primary shadow-2xl transition-all before:absolute before:h-0 before:w-0 before:rounded-full before:bg-quaternary before:duration-500 before:ease-out hover:shadow-ordinary hover:before:h-56 hover:before:w-56">
-								<span className="relative z-10">Sign Up</span>
-							</Link>
-						</div>
+							{/* Right: desktop auth buttons OR mobile hamburger */}
+							<div className="flex items-center gap-2">
+								{/* Desktop auth (hidden on mobile) */}
+								<Link
+									href="/login"
+									className="hidden h-9 items-center justify-center rounded-lg border border-quaternary/80 bg-quaternary/20 px-4 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-tertiary/10 hover:text-tertiary active:scale-[0.98] md:inline-flex"
+									style={{
+										background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
+										boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04)',
+									}}>
+									Sign in
+								</Link>
+								<Link href="/signup" className="hidden h-9 items-center justify-center rounded-lg bg-tertiary px-4 text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)] active:scale-[0.98] md:inline-flex">
+									Sign up
+								</Link>
+
+								{/* Mobile hamburger (hidden on desktop) */}
+								<button type="button" onClick={handleMenuClick} aria-label="Toggle menu" className="flex h-9 w-9 items-center justify-center rounded-lg text-secondary transition hover:bg-quaternary/30 hover:text-primary md:hidden">
+									{isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+								</button>
+							</div>
+						</nav>
 					</div>
 
+					{/* Mobile dropdown menu — same liquid-glass treatment */}
 					{isMobileMenuOpen && (
-						<div className="mt-2 rounded-xl border border-[#343145] bg-[#151421] p-4 shadow-lg md:hidden">
-							<div className="flex flex-col gap-2">
-								<Link
-									href="/"
-									onClick={() => {
-										setActiveSection('');
-										closeMobileMenu();
-									}}
-									className={`rounded-lg px-4 py-3 font-bricolage transition ${isHomeActive ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-primary hover:bg-[#211f30] hover:text-tertiary'}`}>
-									Home
-								</Link>
-
-								<Link href="/#features" onClick={closeMobileMenu} className={`rounded-lg px-4 py-3 font-bricolage transition ${activeSection === '#features' ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
-									Features
-								</Link>
-
-								<Link href="/#pricing" onClick={closeMobileMenu} className={`rounded-lg px-4 py-3 font-bricolage transition ${activeSection === '#pricing' ? 'bg-[#211f30] text-[16px] font-bold text-tertiary' : 'text-[14px] font-normal text-secondary hover:bg-[#211f30] hover:text-tertiary'}`}>
-									Pricing
-								</Link>
-
-								<div className="mt-2 flex gap-2 border-t border-[#343145] pt-3">
-									<Link href="/login" onClick={closeMobileMenu} className="flex h-[40px] flex-1 items-center justify-center rounded-[10px] border border-primary bg-bg text-sm text-primary transition hover:bg-[#211f30]">
-										Sign In
+						<div
+							className="mt-2 overflow-hidden rounded-2xl border border-quaternary/30 bg-background/80 p-2 backdrop-blur-xl backdrop-saturate-150 md:hidden"
+							style={{
+								background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
+								boxShadow: '0 1px 0 0 rgba(255,255,255,0.08) inset, 0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px -8px rgba(0,0,0,0.5)',
+							}}>
+							<div className="flex flex-col gap-1">
+								{navItems.map((item) => (
+									<Link key={item.key} href={item.href} onClick={closeMobileMenu} className={['rounded-xl px-4 py-3 font-bricolage transition', item.isActive ? 'bg-tertiary text-[15px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'text-[14px] font-medium text-secondary hover:bg-quaternary/30 hover:text-primary'].join(' ')}>
+										{item.label}
 									</Link>
-									<Link href="/signup" onClick={closeMobileMenu} className="flex h-[40px] flex-1 items-center justify-center rounded-[10px] border border-primary bg-bg text-sm text-primary transition hover:bg-[#211f30]">
-										Sign Up
+								))}
+
+								<div className="mt-1 flex flex-col gap-2 border-t border-quaternary/30 p-2">
+									<Link href="/login" onClick={closeMobileMenu} className="flex h-10 w-full items-center justify-center rounded-lg border border-quaternary/80 bg-quaternary/20 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-tertiary/10 hover:text-tertiary">
+										Sign in
+									</Link>
+									<Link href="/signup" onClick={closeMobileMenu} className="flex h-10 w-full items-center justify-center rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)]">
+										Sign up
 									</Link>
 								</div>
 							</div>
 						</div>
 					)}
-				</Container>
-			</nav>
+				</div>
+			</Container>
 		</header>
 	);
 };

@@ -243,7 +243,7 @@ export default function CobeGlobe() {
 						Share files. <span className="text-primary/40">Anywhere in the world.</span>
 					</h2>
 
-					<p className="mx-auto mt-2 max-w-2xl text-sm leading-5 text-primary/50 sm:text-base">Obscura lets you securely share encrypted files through temporary links — without exposing your data.</p>
+					<p className="mx-auto mt-2 max-w-2xl text-sm leading-5 text-primary/50 sm:text-base">Obscura lets you securely share encrypted files through temporary links without exposing your data.</p>
 				</div>
 
 				<div className="relative mx-auto mt-3 flex w-full max-w-[350px] items-center justify-center">

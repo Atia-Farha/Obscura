@@ -44,7 +44,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 			toast.success('Link path copied!');
 			setTimeout(() => setCopied(false), 2500);
 		} catch {
-			toast.error('Could not copy — please copy manually.');
+			toast.error('Could not copy. Please copy the link manually.');
 		}
 	};
 

@@ -203,7 +203,7 @@ export default function SharePage() {
 					</div>
 				)}
 
-				<p className="mt-6 text-center text-[10px] uppercase tracking-[0.18em] text-secondary/70">Decryption happens in your browser — the server never sees your files.</p>
+				<p className="mt-6 text-center text-[10px] uppercase tracking-[0.18em] text-secondary/70">Decryption happens in your browser. So the server never sees your files.</p>
 			</Panel>
 		</ScreenShell>
 	);
@@ -240,7 +240,7 @@ function MissingKeyScreen() {
 				<h1 className="text-center font-bricolage text-[24px] font-bold tracking-tight text-primary">This share is locked</h1>
 
 				<p className="mt-3 text-center text-[13px] leading-relaxed text-secondary">
-					The link you opened is missing the key fragment that decrypts your files. Ask the sender for the full URL — it should look like <code className="rounded bg-quaternary/30 px-1.5 py-0.5 font-mono text-[12px] text-primary">/s/&lt;id&gt;#&lt;key&gt;</code>.
+					The link you opened is missing the key fragment that decrypts your files. Ask the sender for the full URL. It should look like <code className="rounded bg-quaternary/30 px-1.5 py-0.5 font-mono text-[12px] text-primary">/s/&lt;id&gt;#&lt;key&gt;</code>.
 				</p>
 			</Panel>
 		</ScreenShell>

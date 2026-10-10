@@ -206,7 +206,7 @@ export default function ShareForm() {
 			toast.success('Link copied to clipboard!');
 			setTimeout(() => setCopied(false), 2500);
 		} catch {
-			toast.error('Could not copy — please copy the link manually.');
+			toast.error('Could not copy. Please copy the link manually.');
 		}
 	};
 
@@ -220,7 +220,7 @@ export default function ShareForm() {
 
 	const handleDownload = () => {
 		const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-		const body = [`Obscura share link`, `Generated: ${new Date().toLocaleString()}`, `Uses: ${usesSummary}`, `Expires in: ${formatDuration(Number(hoursVal), Number(minutesVal))}`, ``, shareUrl, ``, `Keep this file private — anyone with the link can download the files.`].join('\n');
+		const body = [`Obscura share link`, `Generated: ${new Date().toLocaleString()}`, `Uses: ${usesSummary}`, `Expires in: ${formatDuration(Number(hoursVal), Number(minutesVal))}`, ``, shareUrl, ``, `Keep this file private. Anyone with the link can download the files.`].join('\n');
 
 		const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
 		const url = URL.createObjectURL(blob);
@@ -478,7 +478,7 @@ export default function ShareForm() {
 							<CardHeader
 								eyebrow="Active"
 								title="Share link ready"
-								description="Your files are encrypted and live. Share the link below — only recipients with this link can access the files."
+								description="Your files are encrypted and live. Share the link below. only recipients with this link can access the files."
 								action={
 									<button type="button" onClick={handleReset} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-quaternary bg-quaternary/30 px-3 py-1.5 text-[11px] font-medium text-primary transition-colors duration-500 hover:bg-quaternary/60">
 										<RotateCcw size={11} strokeWidth={2} />
@@ -491,8 +491,8 @@ export default function ShareForm() {
 						<div className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${isSecured ? 'border-emerald-500/25 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'}`} role="status">
 							{isSecured ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" strokeWidth={2} /> : <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-400" strokeWidth={2} />}
 							<div className="min-w-0 flex-1">
-								<p className={`text-[12.5px] font-semibold ${isSecured ? 'text-emerald-300' : 'text-red-300'}`}>{isSecured ? 'Link saved — you can safely leave this page.' : 'Save this link now. You will not see it again.'}</p>
-								<p className="mt-1 text-[11.5px] leading-relaxed text-secondary">{isSecured ? 'The decryption key lives in the link. Anyone who has it can open the share.' : 'The decryption key is baked into this link. Once you leave, it is unrecoverable — even for you.'}</p>
+								<p className={`text-[12.5px] font-semibold ${isSecured ? 'text-emerald-300' : 'text-red-300'}`}>{isSecured ? 'Link saved. You can safely leave this page.' : 'Save this link now. You will not see it again.'}</p>
+								<p className="mt-1 text-[11.5px] leading-relaxed text-secondary">{isSecured ? 'The decryption key lives in the link. Anyone who has it can open the share.' : 'The decryption key is baked into this link. Once you leave, it is unrecoverable.'}</p>
 							</div>
 						</div>
 
@@ -533,7 +533,7 @@ export default function ShareForm() {
 								</p>
 							</div>
 
-							<p className="mt-2 text-[10.5px] leading-relaxed text-secondary/70">Tap the link to select all of it. The string after the # symbol is the decryption key — never share it without the rest of the URL.</p>
+							<p className="mt-2 text-[10.5px] leading-relaxed text-secondary/70">Tap the link to select all of it. The string after the # symbol is the decryption key. Never share it without the rest of the URL.</p>
 						</details>
 
 						<div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
