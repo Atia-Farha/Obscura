@@ -28,7 +28,7 @@ export default function UserBadge({ userName, userEmail, tier = 'FREE', isPro = 
 					{isPro ? <Sparkles size={11} strokeWidth={2.25} className="shrink-0 text-tertiary" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary/60" aria-hidden="true" />}
 					<span className="truncate text-[11px] font-medium text-secondary">{tier} plan</span>
 				</div>
-				<Link href="/dashboard/settings" className="text-[10.5px] font-semibold text-tertiary transition-colors duration-500 hover:text-tertiary/80">
+				<Link href="/dashboard/settings?tab=subscription" className="text-[10.5px] font-semibold text-tertiary transition-colors duration-500 hover:text-tertiary/80">
 					Manage
 				</Link>
 			</div>

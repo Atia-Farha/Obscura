@@ -1,7 +1,7 @@
 'use client';
 
-import { AlertTriangle, LogOut, Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { AlertTriangle, CreditCard, LogOut, Trash2, User } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -11,13 +11,42 @@ import { fieldClass, labelClass } from '../../lib/fieldClasses';
 import { formatErrorMessage } from '../../lib/formatError';
 import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
 import { updateMe, deleteMe } from '../../lib/user';
+import { useTier } from '../../lib/useTier';
 import { Card, CardHeader } from '../ui/Card';
 import PageLoader from '../ui/PageLoader';
 import PasswordInput from '../ui/PasswordInput';
 import PasswordRule from '../ui/PasswordRule';
 
+const PLAN_META = {
+	FREE: { title: 'Free Plan', price: '$0', period: 'Forever' },
+	PRO: { title: 'Pro Plan', price: '$12', period: 'per month' },
+	ULTRA: { title: 'Ultra Plan', price: '$29', period: 'per month', comingSoon: true },
+};
+
+function formatBytes(bytes) {
+	if (!bytes && bytes !== 0) return '—';
+	const gb = bytes / (1024 * 1024 * 1024);
+	if (gb >= 1) return `${gb % 1 === 0 ? gb : gb.toFixed(1)} GB`;
+	const mb = bytes / (1024 * 1024);
+	return `${mb % 1 === 0 ? mb : mb.toFixed(0)} MB`;
+}
+
+function formatHours(hours) {
+	if (!hours && hours !== 0) return '—';
+	if (hours >= 24 * 7) return `${Math.round(hours / 24 / 7)} week${hours / 24 / 7 > 1 ? 's' : ''}`;
+	if (hours >= 24) return `${Math.round(hours / 24)} day${hours / 24 > 1 ? 's' : ''}`;
+	return `${hours} hour${hours !== 1 ? 's' : ''}`;
+}
+
 const SettingsClient = () => {
 	const { data: session, isPending: sessionLoading, refetch: refetchSession } = useSession();
+	const router = useRouter();
+	const searchParams = useSearchParams();
+	const activeTab = searchParams?.get('tab') === 'subscription' ? 'subscription' : 'general';
+
+	const switchTab = (tab) => {
+		router.replace(`/dashboard/settings?tab=${tab}`, { scroll: false });
+	};
 
 	if (sessionLoading) {
 		return <PageLoader label="Loading settings…" />;
@@ -25,14 +54,115 @@ const SettingsClient = () => {
 
 	return (
 		<div className="space-y-6">
-			<NameCard user={session?.user} refetchSession={refetchSession} />
-			<EmailCard user={session?.user} />
-			<PasswordCard />
-			<SessionCard />
-			<DeleteCard />
+			{/* Tab Switcher Navigation */}
+			<div className="flex border-b border-quaternary/40">
+				<button type="button" onClick={() => switchTab('general')} className={`flex items-center gap-2 border-b-2 px-5 py-3 text-[13px] font-semibold transition-all duration-300 font-bricolage ${activeTab === 'general' ? 'border-tertiary text-tertiary' : 'border-transparent text-secondary hover:text-primary'}`}>
+					<User size={15} />
+					General
+				</button>
+				<button type="button" onClick={() => switchTab('subscription')} className={`flex items-center gap-2 border-b-2 px-5 py-3 text-[13px] font-semibold transition-all duration-300 font-bricolage ${activeTab === 'subscription' ? 'border-tertiary text-tertiary' : 'border-transparent text-secondary hover:text-primary'}`}>
+					<CreditCard size={15} />
+					Subscription
+				</button>
+			</div>
+
+			{/* General Tab View */}
+			{activeTab === 'general' && (
+				<div className="space-y-6">
+					<NameCard user={session?.user} refetchSession={refetchSession} />
+					<EmailCard user={session?.user} />
+					<PasswordCard />
+					<SessionCard />
+					<DeleteCard />
+				</div>
+			)}
+
+			{/* Subscription Tab View */}
+			{activeTab === 'subscription' && <SubscriptionTab />}
 		</div>
 	);
 };
+
+function SubscriptionTab() {
+	const { tier, maxShareSize, maxExpiryHours, maxActiveShares } = useTier();
+
+	const handleCancelSubscription = () => {
+		toast.info('Cancel subscription flow initiated. Backend payment gateway coming soon!');
+	};
+
+	const handleSwitchPlan = (planName) => {
+		toast.info(`Switch plan flow initiated to ${planName}. Backend payment gateway coming soon!`);
+	};
+
+	const planList = Object.entries(PLAN_META).map(([name, meta]) => ({
+		name,
+		...meta,
+	}));
+
+	return (
+		<div className="pt-2 space-y-6">
+			{/* Available Tiers Overview */}
+			<div className="grid gap-4 sm:grid-cols-3">
+				{planList.map((p) => {
+					const isCurrent = tier === p.name;
+					return (
+						<div key={p.name} className={`flex flex-col justify-between rounded-xl border p-5 transition-all duration-300 ${isCurrent ? 'border-tertiary/50 bg-tertiary/[0.04]' : 'border-quaternary/60 bg-quaternary/10 hover:border-quaternary'}`}>
+							<div>
+								<div className="flex items-center justify-between">
+									<span className="font-bricolage text-[12px] font-bold uppercase tracking-wider text-secondary">{p.title}</span>
+									{isCurrent && <span className="rounded-full bg-tertiary/20 px-2 py-0.5 text-[9px] font-bold tracking-wide text-tertiary">Active</span>}
+								</div>
+
+								<div className="mt-3 flex items-baseline gap-1.5">
+									<span className="font-bricolage text-[28px] font-bold text-primary">{p.price}</span>
+									<span className="text-[12px] text-secondary">{p.period}</span>
+								</div>
+
+								{/* Limits: show live backend data for current tier; generic labels for others */}
+								<div className="mt-5 space-y-2.5 text-[12px]">
+									<div className="flex items-center justify-between border-b border-quaternary/30 pb-2">
+										<span className="text-secondary">Share Size:</span>
+										<span className="font-semibold text-primary">{isCurrent ? formatBytes(maxShareSize) : p.comingSoon ? '5 GB' : p.name === 'PRO' ? '2 GB' : '250 MB'}</span>
+									</div>
+									<div className="flex items-center justify-between border-b border-quaternary/30 pb-2">
+										<span className="text-secondary">Max Expiry:</span>
+										<span className="font-semibold text-primary">{isCurrent ? formatHours(maxExpiryHours) : p.comingSoon ? '30 days' : p.name === 'PRO' ? '7 days' : '12 hours'}</span>
+									</div>
+									<div className="flex items-center justify-between">
+										<span className="text-secondary">Active Shares:</span>
+										<span className="font-semibold text-primary">{isCurrent ? `${maxActiveShares} active` : p.comingSoon ? '75 active' : p.name === 'PRO' ? '25 active' : '3 active'}</span>
+									</div>
+								</div>
+							</div>
+
+							<div className="mt-6 border-t border-quaternary/30 pt-4 flex flex-col gap-2">
+								{isCurrent ? (
+									p.name !== 'FREE' ? (
+										<button type="button" onClick={handleCancelSubscription} className="w-full rounded-lg border border-red-500/30 bg-red-500/10 py-2 text-[13px] font-semibold text-red-400 hover:bg-red-500/20 transition-all duration-300">
+											Cancel Subscription
+										</button>
+									) : (
+										<button type="button" disabled className="w-full rounded-lg border border-quaternary/50 bg-quaternary/20 py-2.5 text-[13px] font-semibold text-secondary cursor-not-allowed opacity-75">
+											Current Plan
+										</button>
+									)
+								) : p.comingSoon ? (
+									<button type="button" disabled className="w-full rounded-lg border border-quaternary/50 bg-quaternary/20 py-2.5 text-[13px] font-semibold text-secondary cursor-not-allowed opacity-75">
+										Coming Soon
+									</button>
+								) : (
+									<button type="button" onClick={() => handleSwitchPlan(p.name)} className="btn-primary w-full justify-center">
+										{tier === 'FREE' ? `Upgrade to ${p.name}` : `Switch to ${p.name}`}
+									</button>
+								)}
+							</div>
+						</div>
+					);
+				})}
+			</div>
+		</div>
+	);
+}
 
 function NameCard({ user, refetchSession }) {
 	const {

@@ -59,7 +59,7 @@ function timeUntilExpiry(expiresAt) {
 export default function OverviewClient() {
 	const mounted = useIsMounted();
 	const { data: session, isPending: sessionLoading } = useSession();
-	const { tier, isPro, maxActiveShares, maxShareSize } = useTier();
+	const { tier, maxActiveShares, maxShareSize } = useTier();
 	const { data: sharesData, isLoading: sharesLoading, mutate } = useSWR(session?.user ? '/api/v1/shares' : null);
 	const [revokingId, setRevokingId] = useState(null);
 
@@ -137,7 +137,6 @@ export default function OverviewClient() {
 								Your <span className="text-primary">{tier}</span> plan permits up to {maxActiveShares} simultaneous active share links.
 							</p>
 						</div>
-						<span className={`shrink-0 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] ${atQuotaLimit ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-quaternary bg-quaternary/20 text-secondary'}`}>{atQuotaLimit ? 'At Limit' : 'Healthy'}</span>
 					</div>
 
 					<div className="mt-6 space-y-2.5">
@@ -148,7 +147,8 @@ export default function OverviewClient() {
 						<div className="h-1.5 w-full overflow-hidden rounded-full bg-quaternary/60">
 							<div className={`h-full rounded-full transition-all duration-700 ${atQuotaLimit ? 'bg-red-400' : 'bg-tertiary'}`} style={{ width: `${usagePercent}%` }} />
 						</div>
-						<p className="pt-1 text-[11.5px] leading-relaxed text-secondary/80">{isPro ? 'PRO members get 25 simultaneous links, 2 GB file sizes, and 7-day expiration windows.' : 'Upgrade to PRO for 25 simultaneous links, 2 GB files, and 7-day expiration windows.'}</p>
+						{tier === 'FREE' && <p className="pt-1 text-[11.5px] leading-relaxed text-secondary/80">Upgrade to PRO or ULTRA for more active sharing links, larger file uploads, and extended expiration periods.</p>}
+						{tier === 'PRO' && <p className="pt-1 text-[11.5px] leading-relaxed text-secondary/80">Upgrade to ULTRA for more active sharing links, larger file uploads, and extended expiration periods.</p>}
 					</div>
 				</Card>
 

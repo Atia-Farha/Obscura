@@ -82,9 +82,9 @@ function SignInForm() {
 		<>
 			<div className="flex min-h-screen flex-col bg-background">
 				<div className="flex items-center justify-between px-5 pt-6 sm:px-8 sm:pt-7">
-					<div className="lg:hidden">
+					<Link href="/" className="inline-flex items-center lg:hidden">
 						<Logo size="lg" />
-					</div>
+					</Link>
 
 					<BackButton className="ml-auto" />
 				</div>
@@ -203,18 +203,22 @@ function SignInForm() {
 export default function SignIn() {
 	return (
 		<GuestGuard>
-			<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
-				<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
-					<Logo size="lg" />
+			<div className="mx-auto w-full max-w-[1440px]">
+				<div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
+					<div className="hidden flex-col border-r border-quaternary/60 bg-background px-8 py-7 lg:flex">
+						<Link href="/" className="inline-flex items-center">
+							<Logo size="lg" />
+						</Link>
 
-					<div className="flex flex-1 items-center justify-center">
-						<LazyCobeGlobe />
+						<div className="flex flex-1 items-center justify-center">
+							<LazyCobeGlobe />
+						</div>
 					</div>
-				</div>
 
-				<Suspense fallback={<FullPageLoader />}>
-					<SignInForm />
-				</Suspense>
+					<Suspense fallback={<FullPageLoader />}>
+						<SignInForm />
+					</Suspense>
+				</div>
 			</div>
 		</GuestGuard>
 	);

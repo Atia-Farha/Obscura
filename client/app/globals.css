@@ -34,7 +34,6 @@ body {
 	max-width: 100vw;
 }
 
-/* Global custom scrollbar — slim, dark, on-theme */
 * {
 	scrollbar-width: thin;
 	scrollbar-color: var(--quaternary) transparent;
@@ -108,13 +107,6 @@ input[type='reset']:disabled,
 	animation-duration: 5000ms;
 	animation-timing-function: linear;
 	animation-fill-mode: forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.how-to-use-progress {
-		animation: none;
-		width: 0%;
-	}
 }
 
 [data-sonner-toast][data-type='success'] {

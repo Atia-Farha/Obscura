@@ -15,7 +15,7 @@ export default function DashboardShell({ children }) {
 				<DashboardHeader onOpenMobileNav={() => setMobileNavOpen(true)} />
 
 				<main className="min-w-0 flex-1 px-4 pb-16 sm:px-6 sm:pb-16 lg:px-8 xl:px-10">
-					<div className="mx-auto w-full max-w-[1280px] 2xl:max-w-[1400px]">{children}</div>
+					<div className="mx-auto w-full max-w-[1280px]">{children}</div>
 				</main>
 			</div>
 		</>

@@ -55,7 +55,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
 	return (
 		<html lang="en" className={`${bricolage.variable} ${instrument.variable} h-full antialiased`} suppressHydrationWarning>
-			<body className="min-h-full flex flex-col" suppressHydrationWarning>
+			<body className="min-h-full flex flex-col bg-background" suppressHydrationWarning>
 				<SWRProvider>{children}</SWRProvider>
 				<Toaster
 					position="top-right"

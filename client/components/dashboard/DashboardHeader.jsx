@@ -18,8 +18,8 @@ export default function DashboardHeader({ onOpenMobileNav }) {
 	const title = getTitle(pathname);
 
 	return (
-		<header className="sticky top-0 z-20 mb-8 w-full border-b border-quaternary/60 bg-background/85 backdrop-blur-xl will-change-transform">
-			<div className="mx-auto flex h-14 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:px-10">
+		<header className="sticky top-0 z-20 mb-8 w-full border-b border-quaternary/60 bg-background/85 px-4 sm:px-6 lg:px-8 xl:px-10 backdrop-blur-xl will-change-transform">
+			<div className="mx-auto flex h-14 w-full max-w-[1280px] items-center justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-3">
 					<button type="button" onClick={onOpenMobileNav} aria-label="Open menu" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-quaternary/80 bg-quaternary/15 text-secondary transition-colors duration-500 hover:border-tertiary/40 hover:text-primary lg:hidden">
 						<Menu size={15} strokeWidth={1.75} />

@@ -94,7 +94,7 @@ const Navbar = ({ onMenuClick }) => {
 
 	const navItems = [
 		{ label: 'Features', href: '/#features', key: 'features', isActive: !isAtTop && activeSection === '#features' },
-		{ label: 'How it works', href: '/#how-to-use', key: 'how-to-use', isActive: !isAtTop && activeSection === '#how-to-use' },
+		{ label: 'How it use', href: '/#how-to-use', key: 'how-to-use', isActive: !isAtTop && activeSection === '#how-to-use' },
 		{ label: 'Pricing', href: '/#pricing', key: 'pricing', isActive: !isAtTop && activeSection === '#pricing' },
 		{ label: 'FAQ', href: '/#faq', key: 'faq', isActive: !isAtTop && activeSection === '#faq' },
 	];
@@ -103,9 +103,7 @@ const Navbar = ({ onMenuClick }) => {
 		<header className="fixed inset-x-0 top-0 z-[9999]">
 			<Container>
 				<div className="mt-3 sm:mt-4">
-					{/* Floating liquid-glass bar */}
 					<div className="relative">
-						{/* Specular hairline at the very top — single 1px highlight, not a fill */}
 						<div className="pointer-events-none absolute inset-x-3 top-0 h-px rounded-full bg-gradient-to-r from-transparent via-white/35 to-transparent" />
 
 						<nav
@@ -114,13 +112,11 @@ const Navbar = ({ onMenuClick }) => {
 								background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
 								boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px -8px rgba(0,0,0,0.5)',
 							}}>
-							{/* Left: logo */}
 							<Link href="/" className="flex items-center gap-2 rounded-lg px-1 py-1" aria-label="Obscura home">
 								<Logo size="lg" />
 							</Link>
 
-							{/* Center: nav links wrapped in a quiet pill on lg+ */}
-							<div className="hidden items-center lg:flex">
+							<div className="hidden items-center md:flex">
 								<div
 									className="flex items-center gap-1 rounded-full border border-quaternary/30 p-1"
 									style={{
@@ -128,16 +124,14 @@ const Navbar = ({ onMenuClick }) => {
 										boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04)',
 									}}>
 									{navItems.map((item) => (
-										<Link key={item.key} href={item.href} className={['rounded-full px-4 py-1.5 font-bricolage text-[13px] transition-all duration-200', item.isActive ? 'bg-tertiary font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'font-medium text-secondary hover:bg-quaternary/30 hover:text-primary'].join(' ')}>
+										<Link key={item.key} href={item.href} className={['rounded-full px-4 py-1.5 font-bricolage text-[13px] transition-all duration-200', item.isActive ? 'bg-tertiary font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'font-medium text-secondary hover:bg-white/[0.07] hover:text-primary'].join(' ')}>
 											{item.label}
 										</Link>
 									))}
 								</div>
 							</div>
 
-							{/* Right: desktop auth buttons OR mobile hamburger */}
 							<div className="flex items-center gap-2">
-								{/* Desktop auth (hidden on mobile) */}
 								<Link
 									href="/login"
 									className="hidden h-9 items-center justify-center rounded-lg border border-quaternary/80 bg-quaternary/20 px-4 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-tertiary/10 hover:text-tertiary active:scale-[0.98] md:inline-flex"
@@ -151,25 +145,24 @@ const Navbar = ({ onMenuClick }) => {
 									Sign up
 								</Link>
 
-								{/* Mobile hamburger (hidden on desktop) */}
-								<button type="button" onClick={handleMenuClick} aria-label="Toggle menu" className="flex h-9 w-9 items-center justify-center rounded-lg text-secondary transition hover:bg-quaternary/30 hover:text-primary md:hidden">
+								<button type="button" onClick={handleMenuClick} aria-label="Toggle menu" className="flex h-9 w-9 items-center justify-center rounded-lg text-secondary transition-all duration-200 hover:bg-white/[0.07] hover:text-primary md:hidden">
 									{isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
 								</button>
 							</div>
 						</nav>
 					</div>
 
-					{/* Mobile dropdown menu — same liquid-glass treatment */}
+					{/* Mobile dropdown menu */}
 					{isMobileMenuOpen && (
 						<div
-							className="mt-2 overflow-hidden rounded-2xl border border-quaternary/30 bg-background/80 p-2 backdrop-blur-xl backdrop-saturate-150 md:hidden"
+							className="mt-2 mb-3 sm:mb-4 max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-5.5rem)] overflow-x-hidden overflow-y-auto rounded-2xl border border-quaternary/30 bg-background/80 p-2 backdrop-blur-xl backdrop-saturate-150 md:hidden"
 							style={{
 								background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
 								boxShadow: '0 1px 0 0 rgba(255,255,255,0.08) inset, 0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px -8px rgba(0,0,0,0.5)',
 							}}>
 							<div className="flex flex-col gap-1">
 								{navItems.map((item) => (
-									<Link key={item.key} href={item.href} onClick={closeMobileMenu} className={['rounded-xl px-4 py-3 font-bricolage transition', item.isActive ? 'bg-tertiary text-[15px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'text-[14px] font-medium text-secondary hover:bg-quaternary/30 hover:text-primary'].join(' ')}>
+									<Link key={item.key} href={item.href} onClick={closeMobileMenu} className={['rounded-xl px-4 py-3 font-bricolage transition-all duration-200', item.isActive ? 'bg-tertiary text-[15px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'text-[14px] font-medium text-secondary hover:bg-white/[0.07] hover:text-primary'].join(' ')}>
 										{item.label}
 									</Link>
 								))}

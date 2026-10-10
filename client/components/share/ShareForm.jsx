@@ -80,9 +80,6 @@ export default function ShareForm() {
 				break;
 			}
 			case 'encrypting': {
-				// Seed progress with the real totalBytes so the UI doesn't
-				// flash "0 B of 0 B" while the worker boots and emits its
-				// first real progress event.
 				setProgress({ bytesProcessed: 0, totalBytes: rest.totalBytes ?? 0 });
 				setPhase('encrypting');
 				break;

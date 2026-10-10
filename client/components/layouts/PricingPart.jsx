@@ -27,7 +27,7 @@ const plans = [
 		linkUses: 'Configurable*',
 		popular: true,
 		cta: 'Choose pro',
-		href: '/dashboard/subscription',
+		href: '/dashboard/settings?tab=subscription',
 	},
 	{
 		name: 'Ultra',
@@ -38,8 +38,9 @@ const plans = [
 		activeShares: '75',
 		linkUses: 'Configurable*',
 		popular: false,
-		cta: 'Choose ultra',
-		href: '/dashboard/subscription',
+		comingSoon: true,
+		cta: 'Coming soon',
+		href: '/dashboard/settings?tab=subscription',
 	},
 ];
 
@@ -62,15 +63,12 @@ const PricingPart = () => {
 					<div className="relative z-10 mt-10 grid gap-4 lg:mt-14 lg:grid-cols-3 lg:gap-5">
 						{plans.map((plan) => {
 							const isPopular = plan.popular;
+							const isComingSoon = plan.comingSoon;
 							return (
 								<div key={plan.name} className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-input-bg p-6 transition-all duration-300 sm:p-7 lg:p-8 ${isPopular ? 'border-tertiary/50 shadow-[0_0_45px_rgba(242,174,112,0.10)]' : 'border-quaternary/40 hover:border-quaternary/70'}`}>
 									<div className={`pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full blur-[80px] ${isPopular ? 'bg-tertiary/15' : 'bg-tertiary/[0.04]'}`} />
 
-									{isPopular && (
-										<div className="absolute right-5 top-5 rounded-full border border-tertiary/30 bg-tertiary/10 px-2.5 py-1">
-											<span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-tertiary">Most popular</span>
-										</div>
-									)}
+									{isPopular && <span className="absolute right-5 top-5 rounded-full border border-tertiary/30 bg-tertiary/10 px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.18em] text-tertiary/90">Popular Choice</span>}
 
 									<div className="relative z-10 flex h-full flex-col">
 										<p className="font-bricolage text-[13px] font-semibold uppercase tracking-[0.18em] text-secondary">{plan.name}</p>
@@ -115,10 +113,16 @@ const PricingPart = () => {
 											))}
 										</div>
 
-										<Link href={plan.href} className={`group/button mt-8 inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold font-bricolage transition-all duration-500 active:scale-[0.98] ${isPopular ? 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)]' : 'border border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary'}`}>
-											{plan.cta}
-											<ArrowUpRight size={15} strokeWidth={2} className="transition-transform duration-300 group-hover/button:-translate-y-0.5 group-hover/button:translate-x-0.5" />
-										</Link>
+										{isComingSoon ? (
+											<button type="button" disabled className="mt-8 inline-flex h-12 w-full cursor-not-allowed items-center justify-center rounded-lg border border-quaternary/60 bg-quaternary/20 text-[13px] font-semibold font-bricolage text-secondary opacity-75">
+												{plan.cta}
+											</button>
+										) : (
+											<Link href={plan.href} className={`group/button mt-8 inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold font-bricolage transition-all duration-500 active:scale-[0.98] ${isPopular ? 'bg-tertiary text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)]' : 'border border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary'}`}>
+												{plan.cta}
+												<ArrowUpRight size={15} strokeWidth={2} className="transition-transform duration-300 group-hover/button:-translate-y-0.5 group-hover/button:translate-x-0.5" />
+											</Link>
+										)}
 									</div>
 								</div>
 							);
