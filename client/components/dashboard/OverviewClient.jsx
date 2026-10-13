@@ -10,6 +10,7 @@ import { useSession } from '../../lib/auth-client';
 import { formatBytes } from '../../lib/format';
 import { formatErrorMessage } from '../../lib/formatError';
 import { revokeShare } from '../../lib/shares';
+import { createCheckoutSession } from '../../lib/subscriptions';
 import { formatRelativeTime } from '../../lib/time';
 import { useTier } from '../../lib/useTier';
 import { useIsClient } from '../../lib/useIsClient';
@@ -27,6 +28,49 @@ function timeUntilExpiry(expiresAt) {
 	if (hrs < 24) return { label: `${hrs}h left`, urgent: false };
 	const days = Math.floor(hrs / 24);
 	return { label: `${days}d left`, urgent: false };
+}
+
+function UpgradeBanner() {
+	const [loading, setLoading] = useState(false);
+
+	const handleUpgrade = async () => {
+		setLoading(true);
+		try {
+			const result = await createCheckoutSession();
+			if (result?.url) window.location.href = result.url;
+			else toast.error('Could not start checkout. Please try again.');
+		} catch (err) {
+			toast.error(err?.message ?? 'Could not start checkout.');
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	return (
+		<div className="relative overflow-hidden rounded-xl border border-tertiary/30 bg-tertiary/[0.05] px-5 py-4">
+			<div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-tertiary/50 to-transparent" />
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+				<div className="flex items-start gap-3">
+					<span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-tertiary/30 bg-tertiary/10 text-tertiary">
+						<Sparkles size={13} strokeWidth={2} />
+					</span>
+					<div>
+						<p className="text-[13px] font-semibold text-primary">You&apos;ve reached your share limit</p>
+						<p className="mt-0.5 text-[12px] text-secondary">Upgrade to PRO for 25 active shares, 2 GB uploads, and 7-day expiry.</p>
+					</div>
+				</div>
+				<div className="flex shrink-0 items-center gap-2 sm:ml-4">
+					<Link href="/dashboard/settings?tab=subscription" className="text-[12px] font-semibold text-secondary hover:text-primary transition-colors duration-300">
+						See plans
+					</Link>
+					<button type="button" onClick={handleUpgrade} disabled={loading} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-tertiary px-4 text-[12px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.3)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60">
+						{loading ? <Spinner size="sm" /> : <Sparkles size={12} strokeWidth={2} />}
+						{loading ? 'Redirecting…' : 'Upgrade to PRO'}
+					</button>
+				</div>
+			</div>
+		</div>
+	);
 }
 
 export default function OverviewClient() {
@@ -73,6 +117,8 @@ export default function OverviewClient() {
 
 	return (
 		<div className="space-y-8">
+			{/* Upgrade Banner */}
+			{tier === 'FREE' && atQuotaLimit && <UpgradeBanner />}
 			{/* Page Header */}
 			<header className="flex flex-col gap-4 border-b border-quaternary/60 pb-6 sm:flex-row sm:items-end sm:justify-between">
 				<div className="space-y-2">

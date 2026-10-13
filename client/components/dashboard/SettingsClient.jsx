@@ -1,7 +1,8 @@
 'use client';
 
-import { AlertTriangle, CreditCard, LogOut, Pencil, Trash2, User } from 'lucide-react';
+import { AlertTriangle, CreditCard, LogOut, Pencil, Sparkles, Trash2, User } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -14,16 +15,46 @@ import { performSignOut } from '../../lib/signOut';
 import { useEditableField } from '../../lib/useEditableField';
 import { updateMe, deleteMe } from '../../lib/user';
 import { useTier } from '../../lib/useTier';
+import { createCheckoutSession, createPortalSession } from '../../lib/subscriptions';
 import { Card, CardHeader } from '../ui/Card';
 import PageLoader from '../ui/PageLoader';
 import PasswordInput from '../ui/PasswordInput';
 import PasswordRule from '../ui/PasswordRule';
+import Spinner from '../ui/Spinner';
 
-const PLAN_META = {
-	FREE: { title: 'Free Plan', price: '$0', period: 'Forever' },
-	PRO: { title: 'Pro Plan', price: '$12', period: 'per month' },
-	ULTRA: { title: 'Ultra Plan', price: '$29', period: 'per month', comingSoon: true },
-};
+const PLAN_TABLE = [
+	{
+		id: 'FREE',
+		name: 'Free',
+		price: '$0',
+		period: 'forever',
+		share: '250 MB',
+		expiry: '12 hours',
+		active: '3 shares',
+		comingSoon: false,
+	},
+	{
+		id: 'PRO',
+		name: 'Pro',
+		price: '$12',
+		period: '/ month',
+		share: '2 GB',
+		expiry: '7 days',
+		active: '25 shares',
+		comingSoon: false,
+		featured: true,
+	},
+	{
+		id: 'ULTRA',
+		name: 'Ultra',
+		price: '$29',
+		period: '/ month',
+		share: '5 GB',
+		expiry: '30 days',
+		active: '75 shares',
+		comingSoon: true,
+	},
+];
 
 const SettingsClient = () => {
 	const { data: session, isPending: sessionLoading, refetch: refetchSession } = useSession();
@@ -71,81 +102,165 @@ const SettingsClient = () => {
 };
 
 function SubscriptionTab() {
-	const { tier, maxShareSize, maxExpiryHours, maxActiveShares } = useTier();
+	const { tier, isPro, maxShareSize, maxExpiryHours, maxActiveShares, expiresAt } = useTier();
+	const [checkoutLoading, setCheckoutLoading] = useState(false);
+	const [portalLoading, setPortalLoading] = useState(false);
 
-	const handleCancelSubscription = () => {
-		toast.info('Cancel subscription flow initiated. Backend payment gateway coming soon!');
+	const handleUpgrade = async () => {
+		setCheckoutLoading(true);
+		try {
+			const result = await createCheckoutSession();
+			if (result?.url) {
+				window.location.href = result.url;
+			} else {
+				toast.error('Could not start checkout. Please try again.');
+			}
+		} catch (err) {
+			toast.error(err?.message ?? 'Could not start checkout. Please try again.');
+		} finally {
+			setCheckoutLoading(false);
+		}
 	};
 
-	const handleSwitchPlan = (planName) => {
-		toast.info(`Switch plan flow initiated to ${planName}. Backend payment gateway coming soon!`);
+	const handleManageBilling = async () => {
+		setPortalLoading(true);
+		try {
+			const result = await createPortalSession();
+			if (result?.url) {
+				window.location.href = result.url;
+			} else {
+				toast.error('Could not open billing portal. Please try again.');
+			}
+		} catch (err) {
+			toast.error(err?.message ?? 'Could not open billing portal. Please try again.');
+		} finally {
+			setPortalLoading(false);
+		}
 	};
 
-	const planList = Object.entries(PLAN_META).map(([name, meta]) => ({
-		name,
-		...meta,
-	}));
+	const currentPlan = PLAN_TABLE.find((p) => p.id === tier) ?? PLAN_TABLE[0];
+	const periodEndDate = expiresAt ? new Date(expiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : null;
 
 	return (
-		<div className="pt-2 space-y-6">
-			{/* Available Tiers Overview */}
+		<div className="space-y-6">
+			{/* Current subscription */}
+			<Card className="p-6 sm:p-7">
+				<div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+					<div className="space-y-1">
+						<span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-tertiary/80">Current Plan</span>
+						<div className="flex items-baseline gap-2">
+							<h2 className="font-bricolage text-[22px] font-semibold tracking-tight text-primary">{currentPlan.name}</h2>
+							<span className="font-bricolage text-[15px] text-secondary">
+								{currentPlan.price}
+								<span className="text-[12px] text-secondary/80"> {currentPlan.period}</span>
+							</span>
+						</div>
+						<p className="text-[12.5px] text-secondary">
+							{isPro && periodEndDate && (
+								<>
+									Renews on <span className="font-medium text-primary">{periodEndDate}</span>.
+								</>
+							)}
+							{!isPro && 'Free forever. Upgrade anytime for higher limits.'}
+						</p>
+					</div>
+
+					<div className="flex shrink-0 items-center gap-2">
+						{isPro ? (
+							<button type="button" onClick={handleManageBilling} disabled={portalLoading} className="btn-secondary flex items-center gap-2">
+								{portalLoading ? <Spinner size="sm" /> : <CreditCard size={14} />}
+								{portalLoading ? 'Opening…' : 'Manage Billing'}
+							</button>
+						) : (
+							<button type="button" onClick={handleUpgrade} disabled={checkoutLoading} className="btn-primary flex items-center gap-2">
+								{checkoutLoading ? <Spinner size="sm" /> : <Sparkles size={14} />}
+								{checkoutLoading ? 'Redirecting…' : 'Upgrade to Pro'}
+							</button>
+						)}
+					</div>
+				</div>
+
+				{/* Inline usage limits for current plan */}
+				<div className="mt-6 grid grid-cols-3 divide-x divide-quaternary/40 rounded-lg border border-quaternary/40 bg-background/30">
+					<div className="px-4 py-3">
+						<p className="text-[11px] font-medium uppercase tracking-wider text-secondary">Max share size</p>
+						<p className="mt-1 font-bricolage text-[15px] font-semibold tabular-nums text-primary">{formatBytesCompact(maxShareSize)}</p>
+					</div>
+					<div className="px-4 py-3">
+						<p className="text-[11px] font-medium uppercase tracking-wider text-secondary">Max expiry</p>
+						<p className="mt-1 font-bricolage text-[15px] font-semibold tabular-nums text-primary">{formatHours(maxExpiryHours)}</p>
+					</div>
+					<div className="px-4 py-3">
+						<p className="text-[11px] font-medium uppercase tracking-wider text-secondary">Active shares</p>
+						<p className="mt-1 font-bricolage text-[15px] font-semibold tabular-nums text-primary">{maxActiveShares}</p>
+					</div>
+				</div>
+			</Card>
+
+			{/* Plan cards */}
 			<div className="grid gap-4 sm:grid-cols-3">
-				{planList.map((p) => {
-					const isCurrent = tier === p.name;
+				{PLAN_TABLE.map((plan) => {
+					const isCurrent = plan.id === tier;
 					return (
-						<div key={p.name} className={`flex flex-col justify-between rounded-xl border p-5 transition-all duration-500 ${isCurrent ? 'border-tertiary/50 bg-tertiary/[0.04]' : 'border-quaternary/60 bg-quaternary/10 hover:border-quaternary'}`}>
+						<div key={plan.id} className={`flex flex-col justify-between rounded-xl border p-5 transition-all duration-500 ${isCurrent ? 'border-tertiary/50 bg-tertiary/[0.04]' : 'border-quaternary/60 bg-quaternary/10 hover:border-quaternary'}`}>
 							<div>
 								<div className="flex items-center justify-between">
-									<span className="font-bricolage text-[12px] font-bold uppercase tracking-wider text-secondary">{p.title}</span>
+									<span className="font-bricolage text-[12px] font-bold uppercase tracking-wider text-secondary">{plan.name} Plan</span>
 									{isCurrent && <span className="rounded-full bg-tertiary/20 px-2 py-0.5 text-[9px] font-bold tracking-wide text-tertiary">Active</span>}
+									{plan.comingSoon && !isCurrent && <span className="rounded-full bg-quaternary/40 px-2 py-0.5 text-[9px] font-bold tracking-wide text-secondary">Soon</span>}
 								</div>
 
 								<div className="mt-3 flex items-baseline gap-1.5">
-									<span className="font-bricolage text-[28px] font-bold text-primary">{p.price}</span>
-									<span className="text-[12px] text-secondary">{p.period}</span>
+									<span className="font-bricolage text-[28px] font-bold text-primary">{plan.price}</span>
+									<span className="text-[12px] text-secondary">{plan.period}</span>
 								</div>
 
 								<div className="mt-5 space-y-2.5 text-[12px]">
 									<div className="flex items-center justify-between border-b border-quaternary/30 pb-2">
 										<span className="text-secondary">Share Size:</span>
-										<span className="font-semibold text-primary">{isCurrent ? formatBytesCompact(maxShareSize) : p.comingSoon ? '5 GB' : p.name === 'PRO' ? '2 GB' : '250 MB'}</span>
+										<span className="font-semibold text-primary">{plan.share}</span>
 									</div>
 									<div className="flex items-center justify-between border-b border-quaternary/30 pb-2">
 										<span className="text-secondary">Max Expiry:</span>
-										<span className="font-semibold text-primary">{isCurrent ? formatHours(maxExpiryHours) : p.comingSoon ? '30 days' : p.name === 'PRO' ? '7 days' : '12 hours'}</span>
+										<span className="font-semibold text-primary">{plan.expiry}</span>
 									</div>
 									<div className="flex items-center justify-between">
 										<span className="text-secondary">Active Shares:</span>
-										<span className="font-semibold text-primary">{isCurrent ? `${maxActiveShares} active` : p.comingSoon ? '75 active' : p.name === 'PRO' ? '25 active' : '3 active'}</span>
+										<span className="font-semibold text-primary">{plan.active}</span>
 									</div>
 								</div>
 							</div>
 
-							<div className="mt-6 border-t border-quaternary/30 pt-4 flex flex-col gap-2">
+							<div className="mt-6 border-t border-quaternary/30 pt-4">
 								{isCurrent ? (
-									p.name !== 'FREE' ? (
-										<button type="button" onClick={handleCancelSubscription} className="w-full rounded-lg border border-red-500/30 bg-red-500/10 py-2 text-[13px] font-semibold text-red-400 hover:bg-red-500/20 transition-all duration-500">
-											Cancel Subscription
-										</button>
-									) : (
-										<button type="button" disabled className="w-full rounded-lg border border-quaternary/50 bg-quaternary/20 py-2.5 text-[13px] font-semibold text-secondary cursor-not-allowed opacity-75">
-											Current Plan
-										</button>
-									)
-								) : p.comingSoon ? (
+									<button type="button" disabled className="w-full rounded-lg border border-quaternary/50 bg-quaternary/20 py-2.5 text-[13px] font-semibold text-secondary cursor-not-allowed opacity-75">
+										Current Plan
+									</button>
+								) : plan.comingSoon ? (
 									<button type="button" disabled className="w-full rounded-lg border border-quaternary/50 bg-quaternary/20 py-2.5 text-[13px] font-semibold text-secondary cursor-not-allowed opacity-75">
 										Coming Soon
 									</button>
-								) : (
-									<button type="button" onClick={() => handleSwitchPlan(p.name)} className="btn-primary w-full justify-center">
-										{tier === 'FREE' ? `Upgrade to ${p.name}` : `Switch to ${p.name}`}
+								) : plan.id === 'PRO' ? (
+									<button type="button" onClick={handleUpgrade} disabled={checkoutLoading} className="btn-primary w-full justify-center flex items-center gap-1.5 disabled:opacity-50">
+										{checkoutLoading ? <Spinner size="sm" /> : null}
+										{checkoutLoading ? 'Redirecting…' : tier === 'FREE' ? 'Upgrade to PRO' : 'Switch to PRO'}
 									</button>
-								)}
+								) : null}
 							</div>
 						</div>
 					);
 				})}
 			</div>
+
+			{isPro && (
+				<p className="px-1 text-[12px] text-secondary/80">
+					Need to cancel or change your payment method?{' '}
+					<button type="button" onClick={handleManageBilling} className="font-medium text-tertiary underline-offset-4 hover:underline">
+						Open the billing portal
+					</button>
+					.
+				</p>
+			)}
 		</div>
 	);
 }

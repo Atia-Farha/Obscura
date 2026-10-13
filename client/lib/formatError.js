@@ -27,13 +27,7 @@ export function formatErrorMessage(err, fallback = 'Something went wrong. Please
 	}
 	const normalized = rawMessage.trim();
 	const upper = normalized.toUpperCase();
-	if (
-		upper === 'INVALID_EMAIL_OR_PASSWORD' ||
-		upper === 'INVALID_CREDENTIALS' ||
-		upper.includes('INVALID') ||
-		upper.includes('INCORRECT') ||
-		upper.includes('CREDENTIAL')
-	) {
+	if (upper === 'INVALID_EMAIL_OR_PASSWORD' || upper === 'INVALID_CREDENTIALS' || upper.includes('INVALID') || upper.includes('INCORRECT') || upper.includes('CREDENTIAL')) {
 		return 'Incorrect email address or password.';
 	}
 	if (upper === 'UNAUTHORIZED' || err?.status === 401 || upper.includes('NOT LOGGED IN')) {
