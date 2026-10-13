@@ -108,7 +108,7 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes, di
 				className={`group relative overflow-hidden rounded-xl border-2 border-dashed px-6 py-12 text-center transition-all duration-500 ${disabled ? 'cursor-not-allowed border-quaternary/40 bg-quaternary/10 opacity-60' : dragActive ? 'cursor-pointer border-tertiary bg-tertiary/8 shadow-[0_0_0_4px_rgba(242,174,112,0.08)]' : 'cursor-pointer border-quaternary/80 bg-quaternary/15 hover:border-tertiary/50 hover:bg-quaternary/25'}`}>
 				<input ref={inputRef} id={inputId} type="file" multiple disabled={disabled} className="sr-only" onChange={handleInputChange} />
 
-				<div aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-8 h-32 w-32 -translate-x-1/2 rounded-full bg-tertiary/15 blur-2xl transition-opacit duration-500 ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}`} />
+				<div aria-hidden="true" className={`pointer-events-none absolute left-1/2 top-8 h-32 w-32 -translate-x-1/2 rounded-full bg-tertiary/15 blur-2xl transition-opacity duration-500 ${dragActive ? 'opacity-100' : 'opacity-60 group-hover:opacity-90'}`} />
 
 				<div className="relative flex flex-col items-center gap-4">
 					<div className={`relative flex h-14 w-14 items-center justify-center rounded-2xl border transition-all duration-500 ${dragActive ? 'border-tertiary/60 bg-tertiary/15 text-tertiary shadow-[0_0_24px_rgba(242,174,112,0.25)]' : 'border-quaternary bg-quaternary/40 text-secondary group-hover:border-tertiary/40 group-hover:text-tertiary'}`}>

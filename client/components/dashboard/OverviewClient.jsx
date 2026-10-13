@@ -3,41 +3,19 @@
 import Link from 'next/link';
 import useSWR from 'swr';
 import { toast } from 'sonner';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { Activity, ArrowRight, ArrowUpRight, Download, FolderClock, HardDrive, Lock, Plus, ShieldOff, Sparkles, Zap } from 'lucide-react';
 
 import { useSession } from '../../lib/auth-client';
 import { formatBytes } from '../../lib/format';
 import { formatErrorMessage } from '../../lib/formatError';
 import { revokeShare } from '../../lib/shares';
+import { formatRelativeTime } from '../../lib/time';
 import { useTier } from '../../lib/useTier';
+import { useIsClient } from '../../lib/useIsClient';
 import { Card } from '../ui/Card';
 import PageLoader from '../ui/PageLoader';
 import Spinner from '../ui/Spinner';
-
-const emptySubscribe = () => () => {};
-function useIsMounted() {
-	return useSyncExternalStore(
-		emptySubscribe,
-		() => true,
-		() => false,
-	);
-}
-
-function formatRelativeTime(dateInput) {
-	if (!dateInput) return '—';
-	const date = typeof dateInput === 'string' || typeof dateInput === 'number' ? new Date(dateInput) : dateInput;
-	if (Number.isNaN(date.getTime())) return '—';
-	const diffMs = Date.now() - date.getTime();
-	const diffMin = Math.round(diffMs / 60000);
-	if (diffMin < 1) return 'just now';
-	if (diffMin < 60) return `${diffMin}m ago`;
-	const diffHrs = Math.round(diffMin / 60);
-	if (diffHrs < 24) return `${diffHrs}h ago`;
-	const diffDays = Math.round(diffHrs / 24);
-	if (diffDays < 30) return `${diffDays}d ago`;
-	return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
 
 function timeUntilExpiry(expiresAt) {
 	if (!expiresAt) return { label: '—', urgent: false };
@@ -52,7 +30,7 @@ function timeUntilExpiry(expiresAt) {
 }
 
 export default function OverviewClient() {
-	const mounted = useIsMounted();
+	const mounted = useIsClient();
 	const { data: session, isPending: sessionLoading } = useSession();
 	const { tier, maxActiveShares, maxShareSize } = useTier();
 	const { data: sharesData, isLoading: sharesLoading, mutate } = useSWR(session?.user ? '/api/v1/shares' : null);
@@ -140,7 +118,7 @@ export default function OverviewClient() {
 							<span className="text-[12px] font-medium text-secondary">of {maxActiveShares}</span>
 						</div>
 						<div className="h-1.5 w-full overflow-hidden rounded-full bg-quaternary/60">
-							<div className={`h-full rounded-full transition-all duration-700 ${atQuotaLimit ? 'bg-red-400' : 'bg-tertiary'}`} style={{ width: `${usagePercent}%` }} />
+							<div className={`h-full rounded-full transition-all duration-500 ${atQuotaLimit ? 'bg-red-400' : 'bg-tertiary'}`} style={{ width: `${usagePercent}%` }} />
 						</div>
 						{tier === 'FREE' && <p className="pt-1 text-[11.5px] leading-relaxed text-secondary/80">Upgrade to PRO or ULTRA for more active sharing links, larger file uploads, and extended expiration periods.</p>}
 						{tier === 'PRO' && <p className="pt-1 text-[11.5px] leading-relaxed text-secondary/80">Upgrade to ULTRA for more active sharing links, larger file uploads, and extended expiration periods.</p>}
@@ -315,7 +293,7 @@ function OverviewShareRow({ share, onRevoke, isRevoking }) {
 	const expiry = timeUntilExpiry(share.expiresAt);
 
 	return (
-		<tr className="group transition-colors duration-300 hover:bg-quaternary/15">
+		<tr className="group transition-colors duration-500 hover:bg-quaternary/15">
 			<td className="px-6 py-3.5">
 				<div className="flex items-center gap-3">
 					<div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-quaternary/80 bg-quaternary/20 text-secondary">
@@ -345,7 +323,7 @@ function OverviewShareRow({ share, onRevoke, isRevoking }) {
 			<td className="px-6 py-3.5">
 				<div className="flex items-center justify-end gap-1.5">
 					{isActive && (
-						<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this share" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/5 px-2 text-[11px] font-semibold text-red-400 transition-colors duration-300 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
+						<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this share" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/5 px-2 text-[11px] font-semibold text-red-400 transition-colors duration-500 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
 							{isRevoking ? <Spinner size="sm" /> : <ShieldOff size={11} />}
 							Revoke
 						</button>

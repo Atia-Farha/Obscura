@@ -3,6 +3,8 @@
 import { useCallback, useRef } from 'react';
 import { useSWRConfig } from 'swr';
 
+import { putBlob } from '../../lib/api.js';
+
 export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 	const partsRef = useRef([]);
 	const objectSizeRef = useRef(0);
@@ -56,6 +58,8 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 		emit('encrypting', { bytesProcessed: 0, totalBytes, totalParts: 0 });
 
 		const pipeline = createPipeline({
+			wrap: files.length > 1,
+
 			onProgress(bytesProcessed, total) {
 				scheduleProgressFlush({ bytesProcessed, totalBytes: total });
 			},
@@ -87,7 +91,7 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 					shareIdRef.current = shareId;
 				} catch (err) {
 					if (abortedRef.current) return;
-					emit('error', { message: `Could not register share: ${err.message}` });
+					emit('error', { message: `${err.message}` });
 					pipelineRef.current?.destroy();
 					pipelineRef.current = null;
 					return;
@@ -111,17 +115,11 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 					let etag = null;
 					for (let attempt = 0; attempt < 3; attempt++) {
 						try {
-							const res = await fetch(url, {
-								method: 'PUT',
-								body: blob,
-								headers: { 'Content-Type': 'application/octet-stream' },
-								signal: abortControllerRef.current?.signal,
-							});
-							if (!res.ok) throw new Error(`HTTP ${res.status}`);
-							etag = res.headers.get('ETag') ?? res.headers.get('etag');
+							const response = await putBlob(url, blob, { signal: abortControllerRef.current?.signal });
+							etag = response.headers?.['etag'] ?? response.headers?.['ETag'] ?? null;
 							break;
 						} catch (err) {
-							if (err?.name === 'AbortError') return;
+							if (err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') return;
 							if (attempt === 2) {
 								if (!abortedRef.current) {
 									emit('error', { message: `Upload failed on part ${partNumber}: ${err.message}` });
@@ -150,7 +148,7 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 
 				const link = `${APP_BASE_URL}/s/${shareId}#${await encodeCEK(cekBytes)}`;
 				globalMutate('/api/v1/shares');
-				emit('ready', { shareUrl: link, objectSize, partCount });
+				emit('ready', { shareUrl: link, objectSize });
 			},
 
 			onError(message) {

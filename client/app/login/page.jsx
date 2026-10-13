@@ -16,6 +16,7 @@ import PasswordInput from '../../components/ui/PasswordInput';
 import { authClient, signIn } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
 import { formatErrorMessage } from '../../lib/formatError';
+import { sanitizeRedirect } from '../../lib/redirect';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -57,9 +58,7 @@ function SignInForm() {
 			return;
 		}
 
-		await authClient.getSession();
-
-		const redirectTo = searchParams.get('redirectTo') || '/dashboard';
+		const redirectTo = sanitizeRedirect(searchParams.get('redirectTo'));
 
 		router.replace(redirectTo);
 	}

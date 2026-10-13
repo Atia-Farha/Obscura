@@ -1,5 +1,8 @@
+import { unzipSync, UnzipInflate, UnzipPassThrough } from 'fflate';
 import { getSodium } from '../crypto/sodium.js';
-import { MAGIC, FORMAT_VERSION, CHUNK_SIZE_LOG2, PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, SECRETSTREAM_HEADER_BYTES, OBJECT_HEADER_SIZE } from '../crypto/format.js';
+import { MAGIC, FORMAT_VERSION, FLAGS, CHUNK_SIZE_LOG2, PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, SECRETSTREAM_HEADER_BYTES, OBJECT_HEADER_SIZE } from '../crypto/format.js';
+
+const PROGRESS_INTERVAL_MS = 100;
 
 let aborted = false;
 
@@ -8,115 +11,219 @@ self.onmessage = async (event) => {
 
 	if (type === 'abort') {
 		aborted = true;
-	} else if (type === 'start') {
+		return;
+	}
+
+	if (type === 'start') {
 		aborted = false;
 
 		try {
-			await runDownload(payload.url, payload.cekBytes);
+			await runDownload({
+				url: payload.url,
+				cekBytes: payload.cekBytes,
+				fileName: payload.fileName,
+				fileCount: payload.fileCount,
+			});
 		} catch (err) {
-			if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
+			if (aborted) return;
+			postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
 		}
 	}
 };
 
-const throwIfAborted = () => {
+function throwIfAborted() {
 	if (aborted) throw new Error('Aborted');
-};
+}
 
-async function runDownload(url, cekBytes) {
-	if (!(cekBytes instanceof Uint8Array) || cekBytes.length !== 32) {
+function emitProgress(bytesProcessed, totalBytes, phase) {
+	postMessage({ type: 'progress', payload: { bytesProcessed, totalBytes, phase } });
+}
+
+function concatAll(chunks) {
+	let total = 0;
+	for (const c of chunks) total += c.byteLength;
+	const out = new Uint8Array(total);
+	let offset = 0;
+	for (const c of chunks) {
+		out.set(c, offset);
+		offset += c.byteLength;
+	}
+	return out;
+}
+
+async function runDownload({ url, cekBytes, fileName: fallbackName, fileCount }) {
+	if (!(cekBytes instanceof Uint8Array) || cekBytes.byteLength !== 32) {
 		throw new Error('Invalid CEK: expected Uint8Array(32).');
 	}
 
+	emitProgress(0, 0, 'fetching');
+
 	const res = await fetch(url);
-	if (!res.ok) throw new Error(`Failed to fetch encrypted blob: HTTP ${res.status}`);
+	throwIfAborted();
+	if (!res.ok) throw new Error(`Failed to fetch file: HTTP ${res.status}`);
 	if (!res.body) throw new Error('Empty response body.');
 
-	const reader = res.body.getReader();
+	const contentLength = Number(res.headers.get('content-length') || 0) || 0;
+	emitProgress(0, contentLength, 'fetching');
 
+	const reader = res.body.getReader();
+	let bytesReceived = 0;
+	let lastEmittedAt = 0;
+
+	const maybeEmitFetchProgress = () => {
+		const now = performance.now();
+		if (now - lastEmittedAt >= PROGRESS_INTERVAL_MS) {
+			lastEmittedAt = now;
+			emitProgress(bytesReceived, contentLength, 'fetching');
+		}
+	};
+
+	// --- Read & validate object header ---
 	const headerBuf = new Uint8Array(OBJECT_HEADER_SIZE);
 	let headerFilled = 0;
+	let carry = new Uint8Array(0);
+
 	while (headerFilled < headerBuf.byteLength) {
 		throwIfAborted();
 		const { value, done } = await reader.read();
 		if (done) throw new Error('Encrypted blob truncated: missing object header.');
+
+		bytesReceived += value.byteLength;
+		maybeEmitFetchProgress();
+
 		const take = Math.min(value.byteLength, headerBuf.byteLength - headerFilled);
 		headerBuf.set(value.subarray(0, take), headerFilled);
 		headerFilled += take;
 
 		if (take < value.byteLength) {
-			startDecrypt(headerBuf, cekBytes, reader, value.subarray(take));
-			return;
+			carry = value.subarray(take);
+			break;
 		}
 	}
 
-	startDecrypt(headerBuf, cekBytes, reader, new Uint8Array(0));
-}
-
-function startDecrypt(headerBuf, cekBytes, reader, carry) {
 	for (let i = 0; i < MAGIC.byteLength; i++) {
-		if (headerBuf[i] !== MAGIC[i]) {
-			throw new Error('Invalid object: bad magic bytes.');
-		}
+		if (headerBuf[i] !== MAGIC[i]) throw new Error('Invalid object: bad magic bytes.');
 	}
-	if (headerBuf[4] !== FORMAT_VERSION) {
-		throw new Error(`Unsupported object format version: ${headerBuf[4]}`);
+	if (headerBuf[4] !== FORMAT_VERSION && headerBuf[4] !== 0x01) {
+		throw new Error(`Unsupported format version: ${headerBuf[4]}. This share was created with an incompatible version of Obscura and cannot be decrypted.`);
 	}
-	if (headerBuf[6] !== CHUNK_SIZE_LOG2) {
-		throw new Error(`Unsupported chunk size log2: ${headerBuf[6]}`);
-	}
+	if (headerBuf[6] !== CHUNK_SIZE_LOG2) throw new Error(`Unsupported chunk size: ${headerBuf[6]}`);
+
+	const headerVersion = headerBuf[4];
+	const isWrapped = headerVersion === 0x01 ? true : (headerBuf[5] & FLAGS.WRAPPED) === FLAGS.WRAPPED;
 
 	const ssHeader = headerBuf.subarray(8, 8 + SECRETSTREAM_HEADER_BYTES);
+	const sodium = await getSodium();
+	throwIfAborted();
+	const pullRes = sodium.crypto_secretstream_xchacha20poly1305_init_pull(ssHeader, cekBytes);
+	const ssState = typeof pullRes === 'object' && pullRes?.state ? pullRes.state : pullRes;
 
-	getSodium()
-		.then((sodium) => {
-			const pullRes = sodium.crypto_secretstream_xchacha20poly1305_init_pull(ssHeader, cekBytes);
-			const ssState = typeof pullRes === 'object' && pullRes?.state ? pullRes.state : pullRes;
+	const cipherChunkSize = PLAINTEXT_CHUNK_SIZE + CRYPTO_ABYTES;
+	let buffer = carry.byteLength > 0 ? new Uint8Array(carry) : new Uint8Array(0);
+	lastEmittedAt = performance.now();
+	emitProgress(0, contentLength, isWrapped ? 'unzipping' : 'decrypting');
 
-			const cipherChunkSize = PLAINTEXT_CHUNK_SIZE + CRYPTO_ABYTES;
-			let buffer = carry.byteLength > 0 ? new Uint8Array(carry) : new Uint8Array(0);
+	const plaintextChunks = [];
 
-			const decryptedChunks = [];
+	while (true) {
+		throwIfAborted();
 
-			const pump = async () => {
-				try {
-					while (true) {
-						if (aborted) return;
-
-						if (buffer.byteLength < cipherChunkSize) {
-							const { value, done } = await reader.read();
-							if (done) {
-								if (buffer.byteLength > 0) {
-									throw new Error(`Truncated cipher stream: ${buffer.byteLength} bytes remaining.`);
-								}
-								const blob = new Blob(decryptedChunks, { type: 'application/zip' });
-								self.postMessage({ type: 'done', payload: { blob } });
-								return;
-							}
-
-							const next = new Uint8Array(buffer.byteLength + value.byteLength);
-							next.set(buffer, 0);
-							next.set(value, buffer.byteLength);
-							buffer = next;
-						}
-
-						const cipher = buffer.subarray(0, cipherChunkSize);
-						const result = sodium.crypto_secretstream_xchacha20poly1305_pull(ssState, cipher, null);
-
-						if (result.message && result.message.byteLength > 0) {
-							decryptedChunks.push(result.message);
-						}
-
-						buffer = buffer.subarray(cipherChunkSize);
+		if (buffer.byteLength < cipherChunkSize) {
+			const { value, done } = await reader.read();
+			if (done) {
+				if (buffer.byteLength > 0) {
+					const decryptedFinal = sodium.crypto_secretstream_xchacha20poly1305_pull(ssState, buffer, null);
+					if (!decryptedFinal || !decryptedFinal.message) {
+						throw new Error('Failed to decrypt final chunk: bad key or corrupted data.');
 					}
-				} catch (err) {
-					if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
+					if (decryptedFinal.message.byteLength > 0) {
+						plaintextChunks.push(decryptedFinal.message);
+					}
 				}
-			};
+				break;
+			}
 
-			pump();
-		})
-		.catch((err) => {
-			if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
+			bytesReceived += value.byteLength;
+
+			const next = new Uint8Array(buffer.byteLength + value.byteLength);
+			next.set(buffer, 0);
+			next.set(value, buffer.byteLength);
+			buffer = next;
+		}
+
+		if (buffer.byteLength >= cipherChunkSize) {
+			const cipher = buffer.subarray(0, cipherChunkSize);
+			const decrypted = sodium.crypto_secretstream_xchacha20poly1305_pull(ssState, cipher, null);
+			if (!decrypted || !decrypted.message) {
+				throw new Error('Failed to decrypt chunk: bad key or corrupted data.');
+			}
+
+			if (decrypted.message.byteLength > 0) {
+				plaintextChunks.push(decrypted.message);
+
+				const now = performance.now();
+				if (now - lastEmittedAt >= PROGRESS_INTERVAL_MS) {
+					lastEmittedAt = now;
+					emitProgress(bytesReceived, contentLength, isWrapped ? 'unzipping' : 'decrypting');
+				}
+			}
+
+			buffer = buffer.subarray(cipherChunkSize);
+		}
+	}
+
+	emitProgress(bytesReceived, contentLength, isWrapped ? 'unzipping' : 'decrypting');
+
+	const plaintext = concatAll(plaintextChunks);
+
+	if (isWrapped) {
+		emitZipEntries(plaintext, fileCount, fallbackName);
+	} else {
+		emitRawFile(plaintext, fallbackName);
+	}
+
+	postMessage({ type: 'done', payload: { bytesReceived } });
+}
+
+function emitZipEntries(plaintext, fileCount, fallbackName) {
+	if (aborted) return;
+
+	let entries;
+	try {
+		entries = unzipSync(plaintext, {
+			inflate: UnzipInflate,
+			passThrough: UnzipPassThrough,
 		});
+	} catch (err) {
+		if (fileCount === 1) {
+			emitRawFile(plaintext, fallbackName);
+			return;
+		}
+		postMessage({ type: 'error', payload: { message: `Could not parse encrypted container: ${err?.message ?? String(err)}` } });
+		return;
+	}
+
+	const names = Object.keys(entries);
+
+	if (fileCount === 1) {
+		const name = names[0] ?? fallbackName ?? 'file';
+		const bytes = entries[name];
+		postMessage({ type: 'file', payload: { name, size: bytes.byteLength } });
+		postMessage({ type: 'fileBytes', payload: { name, bytes } }, [bytes.buffer]);
+		return;
+	}
+
+	for (const name of names) {
+		if (aborted) return;
+		const bytes = entries[name];
+		postMessage({ type: 'file', payload: { name, size: bytes.byteLength } });
+		postMessage({ type: 'fileBytes', payload: { name, bytes } }, [bytes.buffer]);
+	}
+}
+
+function emitRawFile(plaintext, fallbackName) {
+	if (aborted) return;
+	const name = fallbackName || 'file';
+	postMessage({ type: 'file', payload: { name, size: plaintext.byteLength } });
+	postMessage({ type: 'fileBytes', payload: { name, bytes: plaintext } }, [plaintext.buffer]);
 }

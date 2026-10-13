@@ -39,7 +39,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 	const isFailed = share.status === 'FAILED';
 
 	return (
-		<article className={`group relative rounded-xl border bg-quaternary/[0.06] p-4 transition-all duration-300 sm:p-5 ${isRevoked || isFailed ? 'border-quaternary/40 opacity-80' : 'border-quaternary/50 hover:border-quaternary/80'}`}>
+		<article className={`group relative rounded-xl border bg-quaternary/[0.06] p-4 transition-all duration-500 sm:p-5 ${isRevoked || isFailed ? 'border-quaternary/40 opacity-80' : 'border-quaternary/50 hover:border-quaternary/80'}`}>
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div className="flex min-w-0 items-start gap-3.5">
 					<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary/60 bg-quaternary/30 text-secondary">
@@ -62,7 +62,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 				</div>
 
 				{isActive && (
-					<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this link" className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/[0.08] px-3 text-[11.5px] font-medium text-red-400 transition-all duration-300 hover:border-red-500/40 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
+					<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this link" className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/[0.08] px-3 text-[11.5px] font-medium text-red-400 transition-all duration-500 hover:border-red-500/40 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
 						{isRevoking ? <Spinner size="sm" /> : <ShieldOff size={12} />}
 						{isRevoking ? 'Revoking…' : 'Revoke'}
 					</button>
@@ -148,7 +148,7 @@ export default function SharedPage() {
 					)}
 				</div>
 
-				<button type="button" onClick={() => mutate()} disabled={isRefreshing} title="Refresh list" aria-label="Refresh list" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary/60 bg-quaternary/20 text-secondary transition-all duration-300 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary disabled:cursor-not-allowed disabled:opacity-50">
+				<button type="button" onClick={() => mutate()} disabled={isRefreshing} title="Refresh list" aria-label="Refresh list" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary/60 bg-quaternary/20 text-secondary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary disabled:cursor-not-allowed disabled:opacity-50">
 					<RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} strokeWidth={2.25} />
 				</button>
 			</header>
@@ -170,7 +170,7 @@ export default function SharedPage() {
 						<p className="text-[13.5px] font-semibold text-primary">Failed to load shares</p>
 						<p className="mt-1 text-[12px] text-secondary">{formatErrorMessage(error, 'An unexpected error occurred.')}</p>
 					</div>
-					<button type="button" onClick={() => mutate()} className="mt-1 flex items-center gap-1.5 rounded-lg border border-quaternary/60 bg-quaternary/30 px-3.5 py-2 text-[12px] font-medium text-primary transition-all duration-300 hover:border-quaternary hover:bg-quaternary/50">
+					<button type="button" onClick={() => mutate()} className="mt-1 flex items-center gap-1.5 rounded-lg border border-quaternary/60 bg-quaternary/30 px-3.5 py-2 text-[12px] font-medium text-primary transition-all duration-500 hover:border-quaternary hover:bg-quaternary/50">
 						<RefreshCw size={12} />
 						Retry
 					</button>

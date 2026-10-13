@@ -2,14 +2,16 @@
 
 import { AlertTriangle, CreditCard, LogOut, Pencil, Trash2, User } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { authClient, signOut, useSession } from '../../lib/auth-client';
+import { authClient, useSession } from '../../lib/auth-client';
 import { fieldClass, labelClass } from '../../lib/fieldClasses';
+import { formatBytesCompact, formatHours } from '../../lib/format';
 import { formatErrorMessage } from '../../lib/formatError';
 import { PASSWORD_RULES, evaluatePassword, getPasswordValidators } from '../../lib/passwordStrength';
+import { performSignOut } from '../../lib/signOut';
+import { useEditableField } from '../../lib/useEditableField';
 import { updateMe, deleteMe } from '../../lib/user';
 import { useTier } from '../../lib/useTier';
 import { Card, CardHeader } from '../ui/Card';
@@ -22,21 +24,6 @@ const PLAN_META = {
 	PRO: { title: 'Pro Plan', price: '$12', period: 'per month' },
 	ULTRA: { title: 'Ultra Plan', price: '$29', period: 'per month', comingSoon: true },
 };
-
-function formatBytes(bytes) {
-	if (!bytes && bytes !== 0) return '—';
-	const gb = bytes / (1024 * 1024 * 1024);
-	if (gb >= 1) return `${gb % 1 === 0 ? gb : gb.toFixed(1)} GB`;
-	const mb = bytes / (1024 * 1024);
-	return `${mb % 1 === 0 ? mb : mb.toFixed(0)} MB`;
-}
-
-function formatHours(hours) {
-	if (!hours && hours !== 0) return '—';
-	if (hours >= 24 * 7) return `${Math.round(hours / 24 / 7)} week${hours / 24 / 7 > 1 ? 's' : ''}`;
-	if (hours >= 24) return `${Math.round(hours / 24)} day${hours / 24 > 1 ? 's' : ''}`;
-	return `${hours} hour${hours !== 1 ? 's' : ''}`;
-}
 
 const SettingsClient = () => {
 	const { data: session, isPending: sessionLoading, refetch: refetchSession } = useSession();
@@ -56,11 +43,11 @@ const SettingsClient = () => {
 		<div className="space-y-6">
 			{/* Tab Switcher Navigation */}
 			<div className="flex border-b border-quaternary/40">
-				<button type="button" onClick={() => switchTab('general')} className={`flex items-center gap-2 border-b-2 px-5 py-3 text-[13px] font-semibold transition-all duration-300 font-bricolage ${activeTab === 'general' ? 'border-tertiary text-tertiary' : 'border-transparent text-secondary hover:text-primary'}`}>
+				<button type="button" onClick={() => switchTab('general')} className={`flex items-center gap-2 border-b-2 px-5 py-3 text-[13px] font-semibold transition-all duration-500 font-bricolage ${activeTab === 'general' ? 'border-tertiary text-tertiary' : 'border-transparent text-secondary hover:text-primary'}`}>
 					<User size={15} />
 					General
 				</button>
-				<button type="button" onClick={() => switchTab('subscription')} className={`flex items-center gap-2 border-b-2 px-5 py-3 text-[13px] font-semibold transition-all duration-300 font-bricolage ${activeTab === 'subscription' ? 'border-tertiary text-tertiary' : 'border-transparent text-secondary hover:text-primary'}`}>
+				<button type="button" onClick={() => switchTab('subscription')} className={`flex items-center gap-2 border-b-2 px-5 py-3 text-[13px] font-semibold transition-all duration-500 font-bricolage ${activeTab === 'subscription' ? 'border-tertiary text-tertiary' : 'border-transparent text-secondary hover:text-primary'}`}>
 					<CreditCard size={15} />
 					Subscription
 				</button>
@@ -106,7 +93,7 @@ function SubscriptionTab() {
 				{planList.map((p) => {
 					const isCurrent = tier === p.name;
 					return (
-						<div key={p.name} className={`flex flex-col justify-between rounded-xl border p-5 transition-all duration-300 ${isCurrent ? 'border-tertiary/50 bg-tertiary/[0.04]' : 'border-quaternary/60 bg-quaternary/10 hover:border-quaternary'}`}>
+						<div key={p.name} className={`flex flex-col justify-between rounded-xl border p-5 transition-all duration-500 ${isCurrent ? 'border-tertiary/50 bg-tertiary/[0.04]' : 'border-quaternary/60 bg-quaternary/10 hover:border-quaternary'}`}>
 							<div>
 								<div className="flex items-center justify-between">
 									<span className="font-bricolage text-[12px] font-bold uppercase tracking-wider text-secondary">{p.title}</span>
@@ -121,7 +108,7 @@ function SubscriptionTab() {
 								<div className="mt-5 space-y-2.5 text-[12px]">
 									<div className="flex items-center justify-between border-b border-quaternary/30 pb-2">
 										<span className="text-secondary">Share Size:</span>
-										<span className="font-semibold text-primary">{isCurrent ? formatBytes(maxShareSize) : p.comingSoon ? '5 GB' : p.name === 'PRO' ? '2 GB' : '250 MB'}</span>
+										<span className="font-semibold text-primary">{isCurrent ? formatBytesCompact(maxShareSize) : p.comingSoon ? '5 GB' : p.name === 'PRO' ? '2 GB' : '250 MB'}</span>
 									</div>
 									<div className="flex items-center justify-between border-b border-quaternary/30 pb-2">
 										<span className="text-secondary">Max Expiry:</span>
@@ -137,7 +124,7 @@ function SubscriptionTab() {
 							<div className="mt-6 border-t border-quaternary/30 pt-4 flex flex-col gap-2">
 								{isCurrent ? (
 									p.name !== 'FREE' ? (
-										<button type="button" onClick={handleCancelSubscription} className="w-full rounded-lg border border-red-500/30 bg-red-500/10 py-2 text-[13px] font-semibold text-red-400 hover:bg-red-500/20 transition-all duration-300">
+										<button type="button" onClick={handleCancelSubscription} className="w-full rounded-lg border border-red-500/30 bg-red-500/10 py-2 text-[13px] font-semibold text-red-400 hover:bg-red-500/20 transition-all duration-500">
 											Cancel Subscription
 										</button>
 									) : (
@@ -164,39 +151,21 @@ function SubscriptionTab() {
 }
 
 function NameCard({ user, refetchSession }) {
-	const [isEditing, setIsEditing] = useState(false);
+	const { register, errors, isSubmitting, isEditing, start, cancel, submit } = useEditableField({
+		defaultValues: { fullName: user?.name ?? '' },
+		resetKey: user?.name,
+		onSubmit: async (data) => {
+			try {
+				await updateMe({ name: data.fullName });
+			} catch (err) {
+				toast.error(formatErrorMessage(err, "Couldn't update your name."));
+				return false;
+			}
 
-	const {
-		register,
-		handleSubmit,
-		reset,
-		formState: { errors, isSubmitting },
-	} = useForm({
-		defaultValues: {
-			fullName: user?.name ?? '',
+			toast.success('Personal information updated.');
+			await refetchSession?.();
 		},
-		mode: 'onChange',
 	});
-
-	useEffect(() => {
-		if (user?.name !== undefined) {
-			reset({ fullName: user.name });
-		}
-	}, [user?.name, reset]);
-
-	const onSave = async (data) => {
-		try {
-			await updateMe({ name: data.fullName });
-		} catch (err) {
-			toast.error(formatErrorMessage(err, "Couldn't update your name."));
-			return;
-		}
-
-		toast.success('Personal information updated.');
-		setIsEditing(false);
-
-		await refetchSession?.();
-	};
 
 	return (
 		<Card className="p-5 sm:p-7">
@@ -204,7 +173,7 @@ function NameCard({ user, refetchSession }) {
 				<CardHeader eyebrow="Profile" title="Personal Information" description="Update your display name and how you identify across the platform." />
 			</div>
 
-			<form onSubmit={handleSubmit(onSave)} noValidate>
+			<form onSubmit={submit} noValidate>
 				<div className="space-y-4">
 					<div>
 						<label htmlFor="fullName" className={labelClass}>
@@ -228,7 +197,7 @@ function NameCard({ user, refetchSession }) {
 							/>
 
 							{!isEditing && (
-								<button type="button" onClick={() => setIsEditing(true)} title="Edit name" aria-label="Edit name" className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg rounded-l-none border border-quaternary bg-quaternary/30 text-secondary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
+								<button type="button" onClick={start} title="Edit name" aria-label="Edit name" className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg rounded-l-none border border-quaternary bg-quaternary/30 text-secondary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
 									<Pencil size={13} />
 								</button>
 							)}
@@ -239,14 +208,7 @@ function NameCard({ user, refetchSession }) {
 
 					{isEditing && (
 						<div className="flex justify-end gap-2 pt-2">
-							<button
-								type="button"
-								onClick={() => {
-									reset({ fullName: user?.name ?? '' });
-									setIsEditing(false);
-								}}
-								disabled={isSubmitting}
-								className="btn-secondary hover:!border-tertiary/40 hover:!text-tertiary [&_svg]:hover:!text-tertiary">
+							<button type="button" onClick={cancel} disabled={isSubmitting} className="btn-secondary hover:!border-tertiary/40 hover:!text-tertiary [&_svg]:hover:!text-tertiary">
 								Cancel
 							</button>
 							<button type="submit" disabled={isSubmitting} className="btn-primary">
@@ -262,40 +224,22 @@ function NameCard({ user, refetchSession }) {
 
 function EmailCard({ user }) {
 	const router = useRouter();
-	const [isEditing, setIsEditing] = useState(false);
 
-	const {
-		register,
-		handleSubmit,
-		reset,
-		formState: { errors, isSubmitting },
-	} = useForm({
-		defaultValues: {
-			email: user?.email ?? '',
+	const { register, errors, isSubmitting, isEditing, start, cancel, submit } = useEditableField({
+		defaultValues: { email: user?.email ?? '' },
+		resetKey: user?.email,
+		onSubmit: async (data) => {
+			const { error } = await authClient.changeEmail({ newEmail: data.email });
+
+			if (error) {
+				toast.error(formatErrorMessage(error, "Couldn't update your email address."));
+				return false;
+			}
+
+			toast.success('Email address updated. Check your new inbox to verify.');
+			router.push('/verify-email');
 		},
-		mode: 'onChange',
 	});
-
-	useEffect(() => {
-		if (user?.email !== undefined) {
-			reset({ email: user.email });
-		}
-	}, [user?.email, reset]);
-
-	const onSave = async (data) => {
-		const { error } = await authClient.changeEmail({
-			newEmail: data.email,
-		});
-
-		if (error) {
-			toast.error(formatErrorMessage(error, "Couldn't update your email address."));
-			return;
-		}
-
-		toast.success('Email address updated. Check your new inbox to verify.');
-		setIsEditing(false);
-		router.push('/verify-email');
-	};
 
 	return (
 		<Card className="p-5 sm:p-7">
@@ -303,7 +247,7 @@ function EmailCard({ user }) {
 				<CardHeader eyebrow="Account" title="Email Address" description="Manage the primary email address associated with this account." />
 			</div>
 
-			<form onSubmit={handleSubmit(onSave)} noValidate>
+			<form onSubmit={submit} noValidate>
 				<div className="space-y-4">
 					<div>
 						<label htmlFor="email" className={labelClass}>
@@ -327,7 +271,7 @@ function EmailCard({ user }) {
 							/>
 
 							{!isEditing && (
-								<button type="button" onClick={() => setIsEditing(true)} title="Edit email" aria-label="Edit email" className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg rounded-l-none border border-quaternary bg-quaternary/30 text-secondary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
+								<button type="button" onClick={start} title="Edit email" aria-label="Edit email" className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg rounded-l-none border border-quaternary bg-quaternary/30 text-secondary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
 									<Pencil size={13} />
 								</button>
 							)}
@@ -338,14 +282,7 @@ function EmailCard({ user }) {
 
 					{isEditing && (
 						<div className="flex justify-end gap-2 pt-2">
-							<button
-								type="button"
-								onClick={() => {
-									reset({ email: user?.email ?? '' });
-									setIsEditing(false);
-								}}
-								disabled={isSubmitting}
-								className="btn-secondary hover:!border-tertiary/40 hover:!text-tertiary [&_svg]:hover:!text-tertiary">
+							<button type="button" onClick={cancel} disabled={isSubmitting} className="btn-secondary hover:!border-tertiary/40 hover:!text-tertiary [&_svg]:hover:!text-tertiary">
 								Cancel
 							</button>
 							<button type="submit" disabled={isSubmitting} className="btn-primary">
@@ -508,14 +445,13 @@ function SessionCard() {
 	const router = useRouter();
 
 	const handleSignOut = async () => {
-		const { error } = await signOut();
+		const { error } = await performSignOut();
 
 		if (error) {
 			toast.error(error.message ?? "Couldn't sign out.");
 			return;
 		}
 
-		window.sessionStorage.setItem('obscura:signing-out', '1');
 		router.replace('/login');
 	};
 
@@ -569,10 +505,9 @@ function DeleteCard() {
 			return;
 		}
 
-		await signOut();
+		await performSignOut();
 
 		toast.success('Account deleted successfully.');
-		window.sessionStorage.setItem('obscura:signing-out', '1');
 		router.replace('/login');
 	};
 

@@ -30,7 +30,7 @@ export async function createShareService(userId: string, data: ICreateShareInput
     where: { userId, status: { in: ["ACTIVE", "UPLOADING"] } },
   });
   if (activeCount >= limits.maxActiveShares) {
-    throw new AppError(400, ErrorCodes.TIER_ACTIVE_SHARES_EXCEEDED, `Active share limit reached (${limits.maxActiveShares})`);
+    throw new AppError(400, ErrorCodes.TIER_ACTIVE_SHARES_EXCEEDED, `Active share limit reached ${limits.maxActiveShares} for your ${plan} tier`);
   }
 
   const shareId = nanoid();

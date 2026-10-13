@@ -1,68 +1,49 @@
 'use client';
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import useSWR from 'swr';
 import { toast } from 'sonner';
-import { Download, FileText, KeyRound, Loader2, Lock, ShieldCheck, TriangleAlert, Unlock } from 'lucide-react';
+import { Download, FileText, FileType, FileImage, FileArchive, FileMusic, FileVideo, KeyRound, Loader2, ShieldCheck, TriangleAlert, Unlock } from 'lucide-react';
 
 import Logo from '../../../components/ui/Logo';
 import { decodeCEK } from '../../../lib/crypto/keys';
-import { fetchShare, consumeShareDownload, fetchShareDownloadUrl } from '../../../lib/download';
+import { publicApi } from '../../../lib/api';
+import { consumeShareDownload, fetchShareDownloadUrl } from '../../../lib/download';
 import { useDownloadShare } from '../../../lib/download/useDownloadShare';
 import { formatBytes } from '../../../lib/format';
+import { formatErrorMessage } from '../../../lib/formatError';
 import { formatRelativeTime } from '../../../lib/time';
+import { useIsClient } from '../../../lib/useIsClient';
 
-const emptySubscribe = () => () => {};
-const useIsClient = () =>
-	useSyncExternalStore(
-		emptySubscribe,
-		() => true,
-		() => false,
-	);
+const shareKey = (id) => ['share', id];
+
+const fetcher = async ([, id]) => {
+	const { data } = await publicApi.get(`/api/v1/public/shares/${id}`);
+	return data;
+};
+
+function readCekFromHash() {
+	if (typeof window === 'undefined') return null;
+	const hash = new URL(window.location.href).hash;
+	if (!hash || hash === '#') return null;
+	return hash.slice(1) || null;
+}
 
 export default function SharePage() {
 	const params = useParams();
 	const shareId = params?.shareId;
 	const isClient = useIsClient();
+	const cekBase64 = isClient ? readCekFromHash() : null;
 
-	const cekBase64 = useMemo(() => {
-		if (!isClient || typeof window === 'undefined') return null;
-		const raw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
-		return raw || null;
-	}, [isClient]);
-
-	const [metadataState, setMetadataState] = useState({ status: 'loading', payload: null, error: null });
-	const [downloadUrl, setDownloadUrl] = useState(null);
-	const [grantToken, setGrantToken] = useState(null);
-	const [objectSize, setObjectSize] = useState(0);
-	const [fileCount, setFileCount] = useState(0);
+	const { data: meta, error: metaError, isLoading: metaLoading, mutate: mutateMeta } = useSWR(shareId ? shareKey(shareId) : null, fetcher);
 
 	const { status: downloadStatus, bytesProcessed, totalBytes, result, error: downloadError, download, abort } = useDownloadShare();
 
 	useEffect(() => {
-		if (!shareId) return;
-
-		let cancelled = false;
-
-		(async () => {
-			try {
-				const data = await fetchShare(shareId);
-				if (cancelled) return;
-
-				setMetadataState({ status: 'ready', payload: data, error: null });
-				setObjectSize(data.objectSize ?? 0);
-				setFileCount(data.fileCount ?? 0);
-			} catch (err) {
-				if (cancelled) return;
-				setMetadataState({ status: 'error', payload: null, error: err });
-			}
-		})();
-
-		return () => {
-			cancelled = true;
-		};
-	}, [shareId]);
+		return () => abort();
+	}, [abort]);
 
 	const handleStartDownload = async () => {
 		if (!cekBase64) {
@@ -71,19 +52,16 @@ export default function SharePage() {
 		}
 
 		try {
-			let currentUrl = downloadUrl;
+			let currentUrl = meta?.downloadUrl;
 
 			if (!currentUrl) {
 				const accessData = await consumeShareDownload(shareId);
 				currentUrl = accessData.downloadUrl;
-				setDownloadUrl(currentUrl);
-				setGrantToken(accessData.grantToken ?? null);
 
 				if (accessData.remainingUses !== undefined) {
-					setMetadataState((prev) => ({
-						...prev,
-						payload: { ...prev.payload, remainingUses: accessData.remainingUses },
-					}));
+					mutateMeta((prev) => (prev ? { ...prev, remainingUses: accessData.remainingUses, downloadUrl: accessData.downloadUrl } : prev), { revalidate: false });
+				} else {
+					mutateMeta((prev) => (prev ? { ...prev, downloadUrl: accessData.downloadUrl } : prev), { revalidate: false });
 				}
 			}
 
@@ -93,31 +71,34 @@ export default function SharePage() {
 			}
 
 			const cekBytes = await decodeCEK(cekBase64);
-			await download({ url: currentUrl, cekBytes });
+			const singleName = meta?.fileCount === 1 ? `obscura-${shareId?.slice(0, 8) ?? 'share'}` : null;
+			await download({ url: currentUrl, cekBytes, fileName: singleName, fileCount: meta?.fileCount });
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not start download.');
+			toast.error(formatErrorMessage(err, 'Could not start download.'));
 		}
 	};
 
 	const handleRefreshUrl = async () => {
-		if (!shareId || !grantToken) return;
+		const token = meta?.grantToken;
+		if (!shareId || !token) return;
 
 		try {
-			const data = await fetchShareDownloadUrl(shareId, grantToken);
-			setDownloadUrl(data.downloadUrl ?? null);
+			const data = await fetchShareDownloadUrl(shareId, token);
+			mutateMeta((prev) => (prev ? { ...prev, downloadUrl: data.downloadUrl ?? prev.downloadUrl } : prev), { revalidate: false });
 			toast.success('Download link refreshed.');
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not refresh download link.');
+			toast.error(formatErrorMessage(err, 'Could not refresh download link.'));
 		}
 	};
 
-	const handleSave = () => {
-		if (!result?.blob) return;
+	const handleDownloadFile = (file) => {
+		if (!file?.bytes) return;
 
-		const url = URL.createObjectURL(result.blob);
+		const blob = new Blob([file.bytes], { type: 'application/octet-stream' });
+		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = result?.fileName ?? metadataState.payload?.suggestedName ?? 'shared-files.zip';
+		a.download = file.name;
 
 		document.body.appendChild(a);
 		a.click();
@@ -125,11 +106,27 @@ export default function SharePage() {
 		URL.revokeObjectURL(url);
 	};
 
-	useEffect(() => {
-		return () => abort();
-	}, [abort]);
+	const handleDownloadAll = useCallback(async () => {
+		const files = result?.files ?? [];
+		if (files.length === 0) {
+			toast.error('No files available to download.');
+			return;
+		}
 
-	if (!isClient || metadataState.status === 'loading') {
+		if (files.length === 1) {
+			handleDownloadFile(files[0]);
+			return;
+		}
+
+		for (let i = 0; i < files.length; i++) {
+			handleDownloadFile(files[i]);
+			if (i < files.length - 1) {
+				await new Promise((resolve) => setTimeout(resolve, 250));
+			}
+		}
+	}, [result]);
+
+	if (!isClient || metaLoading) {
 		return (
 			<ScreenShell>
 				<Panel>
@@ -150,20 +147,18 @@ export default function SharePage() {
 		return <MissingKeyScreen />;
 	}
 
-	if (metadataState.status === 'error') {
-		return <ShareErrorScreen error={metadataState.error} />;
+	if (metaError) {
+		return <ShareErrorScreen error={metaError} />;
 	}
 
-	const meta = metadataState.payload ?? {};
-	const expiresInLabel = meta.expiresAt ? formatRelativeTime(meta.expiresAt) : null;
+	const fileCount = meta?.fileCount ?? 0;
+	const objectSize = meta?.objectSize ?? 0;
+	const expiresInLabel = meta?.expiresAt ? formatRelativeTime(meta.expiresAt) : null;
 
 	return (
 		<ScreenShell>
 			<Panel>
 				<PanelHeader>
-					<HeroIcon>
-						<Lock size={22} className="text-tertiary" strokeWidth={2.25} />
-					</HeroIcon>
 					<Eyebrow>End-to-end encrypted</Eyebrow>
 					<Title>Encrypted files for you</Title>
 					<Subtitle>
@@ -174,8 +169,8 @@ export default function SharePage() {
 				</PanelHeader>
 
 				<MetaList>
-					<MetaItem label="Expires" value={expiresInLabel ?? meta.expiresAt ?? '—'} />
-					<MetaItem label="Uses remaining" value={meta.remainingUses ?? 'Unlimited'} />
+					<MetaItem label="Expires" value={expiresInLabel ?? meta?.expiresAt ?? '—'} />
+					<MetaItem label="Uses remaining" value={meta?.remainingUses ?? 'Unlimited'} />
 				</MetaList>
 
 				{downloadStatus === 'idle' && (
@@ -217,13 +212,36 @@ export default function SharePage() {
 							<div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tertiary/15">
 								<ShieldCheck size={13} className="text-tertiary" />
 							</div>
-							<span>Decryption complete. Files are ready to save.</span>
+							<span>
+								Decryption complete. {result?.files?.length ?? 0} file{(result?.files?.length ?? 0) === 1 ? '' : 's'} ready to download.
+							</span>
 						</div>
 
-						<button type="button" onClick={handleSave} className="btn-primary w-full">
+						<button type="button" onClick={handleDownloadAll} className="btn-primary w-full">
 							<Download size={15} strokeWidth={2.25} />
-							Download
+							Download all
 						</button>
+
+						{result?.files?.length > 0 && (
+							<div className="mt-2 overflow-hidden rounded-xl border border-quaternary/50 bg-quaternary/[0.04]">
+								<ul className="divide-y divide-quaternary/40">
+									{result.files.map((file) => (
+										<li key={file.name} className="flex items-center gap-3 px-4 py-3">
+											<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary/60 bg-quaternary/30 text-secondary">
+												<FileIconForName name={file.name} />
+											</div>
+											<div className="min-w-0 flex-1">
+												<p className="truncate text-[12.5px] font-medium text-primary">{file.name}</p>
+												<p className="mt-0.5 text-[11px] text-secondary tabular-nums">{formatBytes(file.size)}</p>
+											</div>
+											<button type="button" onClick={() => handleDownloadFile(file)} aria-label={`Download ${file.name}`} title={`Download ${file.name}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-quaternary/60 bg-quaternary/30 text-primary transition-colors duration-500 hover:border-tertiary/50 hover:bg-tertiary/[0.12] hover:text-tertiary">
+												<Download size={15} strokeWidth={2.25} />
+											</button>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
 					</div>
 				)}
 
@@ -235,14 +253,14 @@ export default function SharePage() {
 							Try again
 						</button>
 
-						<button type="button" onClick={handleRefreshUrl} disabled={!grantToken} className="btn-secondary w-full">
+						<button type="button" onClick={handleRefreshUrl} disabled={!meta?.grantToken} className="btn-secondary w-full">
 							Refresh download link
 						</button>
 					</div>
 				)}
 
 				<Footnote>
-					<ShieldCheck size={11} className="text-tertiary/80" />
+					<ShieldCheck size={11} className="mt-0.5 shrink-0 text-tertiary/80" />
 					Decryption happens in your browser. The server never sees your files.
 				</Footnote>
 			</Panel>
@@ -263,7 +281,7 @@ function ScreenShell({ children }) {
 				{children}
 				<p className="mt-8 text-[11px] text-secondary/60">
 					Secured by{' '}
-					<Link href="/" className="transition-colors duration-300 hover:text-tertiary">
+					<Link href="/" className="transition-colors duration-500 hover:text-tertiary">
 						Obscura
 					</Link>
 				</p>
@@ -332,7 +350,7 @@ function Alert({ tone = 'danger', title, description }) {
 }
 
 function Footnote({ children }) {
-	return <p className="mt-7 flex items-center justify-center gap-1.5 text-center text-[11px] text-secondary/80">{children}</p>;
+	return <p className="mt-7 flex items-start justify-center gap-1.5 text-center text-[11px] text-secondary/80">{children}</p>;
 }
 
 function MissingKeyScreen() {
@@ -346,7 +364,7 @@ function MissingKeyScreen() {
 					<Eyebrow>Decryption key required</Eyebrow>
 					<Title>This share is locked</Title>
 					<Subtitle>
-						The link you opened is missing the key fragment that decrypts your files. Ask the sender for the full URL — it should look like <code className="rounded-md border border-quaternary/60 bg-quaternary/30 px-1.5 py-0.5 font-mono text-[11.5px] text-primary">/s/&lt;id&gt;#&lt;key&gt;</code>.
+						The link you opened is missing the key fragment that decrypts your files. Ask the sender for the full URL. It should look like <code className="rounded-md border border-quaternary/60 bg-quaternary/30 px-1.5 py-0.5 font-mono text-[11.5px] text-primary">/s/&lt;id&gt;#&lt;key&gt;</code>.
 					</Subtitle>
 				</PanelHeader>
 			</Panel>
@@ -355,12 +373,11 @@ function MissingKeyScreen() {
 }
 
 function ShareErrorScreen({ error }) {
-	const message = error?.message ?? 'This share is unavailable.';
-	const isNotFound = error?.status === 404 || /not found/i.test(message);
-	const isGone = error?.status === 410 || /expired/i.test(message) || /revoked/i.test(message);
-
+	const isNotFound = error?.status === 404;
+	const isGone = error?.status === 410;
 	const eyebrow = isNotFound ? 'Not found' : isGone ? 'Expired' : 'Unavailable';
 	const title = isNotFound ? 'No such share' : isGone ? 'This share is no longer available' : 'Something went wrong';
+	const message = formatErrorMessage(error, 'This share is unavailable.');
 
 	return (
 		<ScreenShell>
@@ -378,4 +395,25 @@ function ShareErrorScreen({ error }) {
 			</Panel>
 		</ScreenShell>
 	);
+}
+
+function FileIconForName({ name }) {
+	const ext = (name?.split('.').pop() ?? '').toLowerCase();
+
+	if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext)) {
+		return <FileImage size={16} />;
+	}
+	if (['mp4', 'mov', 'webm', 'mkv', 'avi'].includes(ext)) {
+		return <FileVideo size={16} />;
+	}
+	if (['mp3', 'wav', 'ogg', 'flac', 'm4a'].includes(ext)) {
+		return <FileMusic size={16} />;
+	}
+	if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(ext)) {
+		return <FileArchive size={16} />;
+	}
+	if (['txt', 'md', 'rtf', 'log'].includes(ext)) {
+		return <FileType size={16} />;
+	}
+	return <FileText size={16} />;
 }

@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { AlertTriangle, Check, CheckCircle2, Clock, CloudUpload, Copy, Crown, Download, ExternalLink, Hash, Infinity as InfinityIcon, Loader2, Lock, RotateCcw, ShieldCheck, Share2, Sparkles, Zap } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clock, CloudUpload, Copy, Crown, Download, ExternalLink, Hash, Infinity as InfinityIcon, KeyRound, Loader2, Lock, RotateCcw, ShieldCheck, Share2, Sparkles, X, Zap } from 'lucide-react';
 import FileDropzone from './FileDropzone';
 import { useEncryptShare } from './useEncryptShare';
 import { Card, CardHeader } from '../ui/Card';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import { labelClass, fieldClass } from '../../lib/fieldClasses';
 import { formatBytes, formatDuration } from '../../lib/format';
 import { formatErrorMessage } from '../../lib/formatError';
@@ -36,11 +37,12 @@ export default function ShareForm() {
 	const [phase, setPhase] = useState('idle');
 	const [progress, setProgress] = useState({ bytesProcessed: 0, totalBytes: 0 });
 	const [uploadProgress, setUploadProgress] = useState({ uploadedParts: 0, totalParts: 0 });
-	const [encryptedSummary, setEncryptedSummary] = useState({ objectSize: 0, partCount: 0 });
+	const [encryptedSummary, setEncryptedSummary] = useState({ objectSize: 0 });
 	const [shareUrl, setShareUrl] = useState('');
 	const [copied, setCopied] = useState(false);
 	const [downloaded, setDownloaded] = useState(false);
 	const [shared, setShared] = useState(false);
+	const [showResetConfirm, setShowResetConfirm] = useState(false);
 	const securedRef = useRef(false);
 
 	const { register, control, getValues, setValue, handleSubmit, formState } = useForm({
@@ -86,7 +88,7 @@ export default function ShareForm() {
 			}
 			case 'ready':
 				setShareUrl(rest.shareUrl);
-				setEncryptedSummary({ objectSize: rest.objectSize, partCount: rest.partCount });
+				setEncryptedSummary({ objectSize: rest.objectSize });
 				setPhase('ready');
 				toast.success('Share link created!');
 				break;
@@ -115,12 +117,77 @@ export default function ShareForm() {
 		};
 	}, [cleanup]);
 
-	useEffect(() => {
-		const currentHours = Number(hoursVal) || 0;
+	const clampDuration = (fieldName) => {
+		const currentHours = Number(getValues('hours')) || 0;
+		const currentMinutes = Number(getValues('minutes')) || 0;
+		const totalMin = currentHours * 60 + currentMinutes;
+
 		if (currentHours > maxExpiryHours) {
 			setValue('hours', maxExpiryHours, { shouldValidate: true, shouldDirty: true });
+			setValue('minutes', 0, { shouldValidate: true, shouldDirty: true });
+		} else if (totalMin > MAX_DURATION_MIN) {
+			if (fieldName === 'hours') {
+				setValue('minutes', 0, { shouldValidate: true, shouldDirty: true });
+			} else {
+				const allowedMin = MAX_DURATION_MIN - currentHours * 60;
+				setValue('minutes', Math.max(0, allowedMin), { shouldValidate: true, shouldDirty: true });
+			}
 		}
-	}, [maxExpiryHours, hoursVal, setValue]);
+	};
+
+	const handleHoursChange = (e) => {
+		const raw = e.target.value;
+		if (raw === '') {
+			setValue('hours', '', { shouldValidate: true, shouldDirty: true });
+			return;
+		}
+		const num = Number(raw);
+		if (!Number.isFinite(num) || num < 0) {
+			setValue('hours', 0, { shouldValidate: true, shouldDirty: true });
+			return;
+		}
+		setValue('hours', num, { shouldValidate: true, shouldDirty: true });
+		clampDuration('hours');
+	};
+
+	const handleMinutesChange = (e) => {
+		const raw = e.target.value;
+		if (raw === '') {
+			setValue('minutes', '', { shouldValidate: true, shouldDirty: true });
+			return;
+		}
+		const num = Number(raw);
+		if (!Number.isFinite(num) || num < 0) {
+			setValue('minutes', 0, { shouldValidate: true, shouldDirty: true });
+			return;
+		}
+		if (num > 59) {
+			setValue('minutes', 59, { shouldValidate: true, shouldDirty: true });
+			return;
+		}
+		setValue('minutes', num, { shouldValidate: true, shouldDirty: true });
+		clampDuration('minutes');
+	};
+
+	const handleHoursBlur = (e) => {
+		const num = Number(e.target.value);
+		if (num > maxExpiryHours) {
+			setValue('hours', maxExpiryHours, { shouldValidate: true, shouldDirty: true });
+			setValue('minutes', 0, { shouldValidate: true, shouldDirty: true });
+			toast.error(`Maximum expiry is ${formatDuration(maxExpiryHours, 0)} on your ${tier} plan.`);
+		}
+	};
+
+	const handleMinutesBlur = (e) => {
+		const num = Number(e.target.value);
+		const currentHours = Number(getValues('hours')) || 0;
+		const totalMin = currentHours * 60 + num;
+		if (totalMin > MAX_DURATION_MIN) {
+			const allowedMin = MAX_DURATION_MIN - currentHours * 60;
+			setValue('minutes', Math.max(0, allowedMin), { shouldValidate: true, shouldDirty: true });
+			toast.error(`Maximum expiry is ${formatDuration(maxExpiryHours, 0)} on your ${tier} plan.`);
+		}
+	};
 
 	useEffect(() => {
 		if (phase !== 'ready') return undefined;
@@ -138,7 +205,7 @@ export default function ShareForm() {
 
 	const resetToIdle = () => {
 		cleanup();
-		setEncryptedSummary({ objectSize: 0, partCount: 0 });
+		setEncryptedSummary({ objectSize: 0 });
 		setShareUrl('');
 		setCopied(false);
 		setDownloaded(false);
@@ -185,9 +252,15 @@ export default function ShareForm() {
 
 	const handleReset = () => {
 		if (!securedRef.current) {
-			const ok = window.confirm('You haven\u2019t saved this link yet. Once you start a new share, this link will be gone forever and the files will be unrecoverable.\n\nContinue anyway?');
-			if (!ok) return;
+			setShowResetConfirm(true);
+			return;
 		}
+		resetToIdle();
+		setFiles([]);
+	};
+
+	const confirmReset = () => {
+		setShowResetConfirm(false);
 		resetToIdle();
 		setFiles([]);
 	};
@@ -274,8 +347,9 @@ export default function ShareForm() {
 										setFiles([]);
 										resetToIdle();
 									}}
-									className="shrink-0 text-[11px] font-medium text-secondary underline-offset-4 transition-colors duration-500 hover:text-tertiary hover:underline">
-									Clear
+									className="flex shrink-0 items-center gap-1.5 rounded-lg border border-quaternary/80 bg-quaternary/20 px-2.5 py-1.5 text-[11px] font-semibold text-primary transition-colors duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary">
+									<X size={11} strokeWidth={2.25} />
+									Clear all
 								</button>
 							)
 						}
@@ -341,7 +415,7 @@ export default function ShareForm() {
 					<div className="grid grid-cols-2 gap-3">
 						<div>
 							<div className="relative">
-								<input id="hours-input" type="number" min={0} max={maxExpiryHours} disabled={isBusy} className={`${fieldClass(errors.hours)} pr-9`} {...register('hours', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: maxExpiryHours, message: `Maximum ${maxExpiryHours} hours on your ${tier} plan.` }, valueAsNumber: true })} />
+								<input id="hours-input" type="number" min={0} max={maxExpiryHours} disabled={isBusy} className={`${fieldClass(errors.hours)} pr-9`} {...register('hours', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: maxExpiryHours, message: `Maximum ${maxExpiryHours} hours on your ${tier} plan.` }, valueAsNumber: true })} onChange={handleHoursChange} onBlur={handleHoursBlur} />
 								<span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-secondary">h</span>
 							</div>
 							{errors.hours && <p className="mt-1.5 text-[11px] text-red-400">{errors.hours.message}</p>}
@@ -349,7 +423,7 @@ export default function ShareForm() {
 
 						<div>
 							<div className="relative">
-								<input id="minutes-input" type="number" min={0} max={59} disabled={isBusy} className={`${fieldClass(errors.minutes)} pr-9`} {...register('minutes', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: 59, message: 'Maximum 59.' }, valueAsNumber: true })} />
+								<input id="minutes-input" type="number" min={0} max={59} disabled={isBusy} className={`${fieldClass(errors.minutes)} pr-9`} {...register('minutes', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: 59, message: 'Maximum 59.' }, valueAsNumber: true })} onChange={handleMinutesChange} onBlur={handleMinutesBlur} />
 								<span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-secondary">m</span>
 							</div>
 							{errors.minutes && <p className="mt-1.5 text-[11px] text-red-400">{errors.minutes.message}</p>}
@@ -383,7 +457,7 @@ export default function ShareForm() {
 							<Loader2 size={18} className="animate-spin text-tertiary" />
 						</div>
 						<div>
-							<p className="text-[13px] font-semibold text-primary">Initialising encryption…</p>
+							<p className="text-[13px] font-semibold text-primary">Initializing encryption…</p>
 							<p className="mt-0.5 text-[11px] text-secondary">Loading libsodium and generating your key</p>
 						</div>
 					</div>
@@ -404,7 +478,7 @@ export default function ShareForm() {
 								</p>
 							</div>
 						</div>
-						<button type="button" onClick={handleAbort} className="shrink-0 rounded-lg border border-quaternary bg-quaternary/30 px-3 py-1.5 text-[11px] font-medium text-secondary transition-colors duration-500 hover:bg-quaternary/60 hover:text-primary">
+						<button type="button" onClick={handleAbort} className="shrink-0 rounded-lg border border-quaternary bg-quaternary/30 px-3 py-1.5 text-[11px] font-medium text-secondary transition-colors duration-500 hover:bg-quaternary/60 hover:text-tertiary">
 							Cancel
 						</button>
 					</div>
@@ -415,7 +489,7 @@ export default function ShareForm() {
 							<span className="font-semibold text-primary">{progressPercent}%</span>
 						</div>
 						<div className="h-1.5 w-full overflow-hidden rounded-full bg-quaternary/60">
-							<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+							<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: progress.totalBytes > 0 ? `${Math.max(2, progressPercent)}%` : '0%' }} />
 						</div>
 					</div>
 				</Card>
@@ -430,12 +504,9 @@ export default function ShareForm() {
 							</div>
 							<div>
 								<p className="text-[13px] font-semibold text-primary">Uploading to secure storage…</p>
-								<p className="mt-0.5 text-[11px] text-secondary">
-									Part {uploadProgress.uploadedParts} of {uploadProgress.totalParts}
-								</p>
 							</div>
 						</div>
-						<button type="button" onClick={handleAbort} className="shrink-0 rounded-lg border border-quaternary bg-quaternary/30 px-3 py-1.5 text-[11px] font-medium text-secondary transition-colors duration-500 hover:bg-quaternary/60 hover:text-primary">
+						<button type="button" onClick={handleAbort} className="shrink-0 rounded-lg border border-quaternary bg-quaternary/30 px-3 py-1.5 text-[11px] font-medium text-secondary transition-colors duration-500 hover:bg-quaternary/60 hover:text-tertiary">
 							Cancel
 						</button>
 					</div>
@@ -443,11 +514,11 @@ export default function ShareForm() {
 					{uploadProgress.totalParts > 0 && (
 						<div className="space-y-1.5">
 							<div className="flex items-center justify-between text-[11px]">
-								<span className="text-secondary">Uploading parts</span>
+								<span className="text-secondary">Uploading</span>
 								<span className="font-semibold text-primary">{Math.round((uploadProgress.uploadedParts / uploadProgress.totalParts) * 100)}%</span>
 							</div>
 							<div className="h-1.5 w-full overflow-hidden rounded-full bg-quaternary/60">
-								<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: `${Math.round((uploadProgress.uploadedParts / uploadProgress.totalParts) * 100)}%` }} />
+								<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: uploadProgress.totalParts > 0 ? `${Math.max(2, Math.round((uploadProgress.uploadedParts / uploadProgress.totalParts) * 100))}%` : '0%' }} />
 							</div>
 						</div>
 					)}
@@ -461,7 +532,7 @@ export default function ShareForm() {
 							<Loader2 size={18} className="animate-spin text-tertiary" />
 						</div>
 						<div>
-							<p className="text-[13px] font-semibold text-primary">Finalising share…</p>
+							<p className="text-[13px] font-semibold text-primary">Finalizing share…</p>
 							<p className="mt-0.5 text-[11px] text-secondary">Verifying upload integrity and activating your link</p>
 						</div>
 					</div>
@@ -477,7 +548,7 @@ export default function ShareForm() {
 								title="Share link ready"
 								description="Your files are encrypted and live. Share the link below. only recipients with this link can access the files."
 								action={
-									<button type="button" onClick={handleReset} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-quaternary bg-quaternary/30 px-3 py-1.5 text-[11px] font-medium text-primary transition-colors duration-500 hover:bg-quaternary/60">
+									<button type="button" onClick={handleReset} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-quaternary bg-quaternary/30 px-3 py-1.5 text-[11px] font-medium text-primary transition-colors duration-500 hover:bg-quaternary/60 hover:text-tertiary">
 										<RotateCcw size={11} strokeWidth={2} />
 										New share
 									</button>
@@ -498,44 +569,69 @@ export default function ShareForm() {
 							{copied ? 'Link copied to clipboard' : 'Copy link to clipboard'}
 						</button>
 
-						<div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+						<div className="mt-2 flex flex-col gap-2">
 							{canNativeShare && (
-								<button type="button" onClick={handleNativeShare} className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 active:scale-[0.98] ${shared ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40'}`}>
+								<button type="button" onClick={handleNativeShare} className={`flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 active:scale-[0.98] ${shared ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary'}`}>
 									{shared ? <CheckCircle2 size={12} strokeWidth={2.25} /> : <Share2 size={12} strokeWidth={2.25} />}
 									{shared ? 'Shared' : 'Share via…'}
 								</button>
 							)}
 
-							<button type="button" onClick={handleDownload} className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 active:scale-[0.98] ${downloaded ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40'}`}>
-								{downloaded ? <CheckCircle2 size={12} strokeWidth={2.25} /> : <Download size={12} strokeWidth={2.25} />}
-								{downloaded ? 'Downloaded' : 'Download .txt'}
-							</button>
+							<div className="flex flex-col gap-2 sm:flex-row">
+								<button type="button" onClick={handleDownload} className={`flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 active:scale-[0.98] ${downloaded ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary'}`}>
+									{downloaded ? <CheckCircle2 size={12} strokeWidth={2.25} /> : <Download size={12} strokeWidth={2.25} />}
+									{downloaded ? 'Downloaded' : 'Download link info'}
+								</button>
 
-							<a href={shareUrl} target="_blank" rel="noopener noreferrer" className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-all duration-500 ${canNativeShare ? 'border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40' : 'col-span-2 border-quaternary/80 bg-quaternary/20 text-primary hover:border-tertiary/40 hover:bg-quaternary/40'}`}>
-								<ExternalLink size={12} strokeWidth={2.25} />
-								Open preview
-							</a>
+								<a href={shareUrl} target="_blank" rel="noopener noreferrer" className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-quaternary/80 bg-quaternary/20 text-[11.5px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary">
+									<ExternalLink size={12} strokeWidth={2.25} />
+									Open preview
+								</a>
+							</div>
 						</div>
 
-						<details className="group mt-3 rounded-xl border border-quaternary/60 bg-quaternary/10 px-4 py-2.5 [&_summary::-webkit-details-marker]:hidden">
-							<summary className="flex cursor-pointer list-none items-center justify-between text-[11.5px] font-medium text-secondary transition-colors duration-500 hover:text-primary">
-								<span>Reveal full link</span>
-								<span className="text-[10px] uppercase tracking-[0.14em] text-secondary/70 group-open:hidden">Tap to show</span>
-								<span className="hidden text-[10px] uppercase tracking-[0.14em] text-secondary/70 group-open:inline">Tap to hide</span>
+						<details className="group mt-3 overflow-hidden rounded-xl border border-quaternary/60 bg-quaternary/10 [&_summary::-webkit-details-marker]:hidden">
+							<summary onClick={(e) => e.preventDefault()} className="flex cursor-default list-none items-center justify-between gap-3 px-4 py-3 text-[12px] font-medium text-secondary">
+								<span className="flex items-center gap-2">
+									<Hash size={12} strokeWidth={2.25} className="text-tertiary/80" />
+									Show full link
+								</span>
+								<button
+									type="button"
+									onClick={(e) => {
+										e.preventDefault();
+										const details = e.currentTarget.closest('details');
+										if (details) details.open = !details.open;
+									}}
+									className="rounded-md border border-quaternary/80 bg-quaternary/30 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-secondary transition-colors duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
+									<span className="group-open:hidden">Reveal</span>
+									<span className="hidden group-open:inline">Hide</span>
+								</button>
 							</summary>
 
-							<div className="mt-2.5 flex items-start gap-2 rounded-lg border border-quaternary bg-input-bg p-1 pl-3">
-								<p onClick={handleSelectAll} className="min-w-0 flex-1 select-all break-all font-mono text-[10.5px] leading-relaxed text-primary">
-									{shareUrl}
+							<div className="border-t border-quaternary/60 px-4 py-3">
+								<div className="flex items-stretch gap-2 rounded-lg border border-quaternary/80 bg-input-bg p-2">
+									<p onClick={handleSelectAll} className="flex min-w-0 flex-1 select-all items-center break-all font-mono text-[11.5px] leading-relaxed text-primary">
+										{shareUrl}
+									</p>
+									<button type="button" onClick={handleCopyLink} className="flex h-auto shrink-0 items-center gap-1 self-center rounded-md border border-quaternary bg-quaternary/30 px-2 py-1 text-[10.5px] font-semibold text-primary transition-colors duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary" title="Copy full link">
+										<Copy size={11} strokeWidth={2.25} />
+										Copy
+									</button>
+								</div>
+
+								<p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-secondary">
+									<KeyRound size={11} className="mt-0.5 shrink-0 text-tertiary/80" strokeWidth={2.25} />
+									<span>
+										The highlighted part after the <span className="font-mono text-tertiary/90">#</span> is the decryption key. It only lives in the link itself. Never share the key without the URL, or the URL without the key.
+									</span>
 								</p>
 							</div>
-
-							<p className="mt-2 text-[10.5px] leading-relaxed text-secondary/70">Tap the link to select all of it. The string after the # symbol is the decryption key. Never share it without the rest of the URL.</p>
 						</details>
 
 						<div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
 							<MetaTile label="Files" value={`${files.length} file${files.length === 1 ? '' : 's'}`} sub={formatBytes(totalBytes)} />
-							<MetaTile label="Encrypted size" value={formatBytes(encryptedSummary.objectSize)} sub={`${encryptedSummary.partCount} part${encryptedSummary.partCount === 1 ? '' : 's'}`} />
+							<MetaTile label="Encrypted size" value={formatBytes(encryptedSummary.objectSize)} />
 							<MetaTile label="Uses" value={usesSummary} />
 						</div>
 
@@ -556,12 +652,14 @@ export default function ShareForm() {
 						onClick={() => {
 							resetToIdle();
 						}}
-						className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-500/20 px-6 font-semibold text-red-400 transition-all duration-500 hover:bg-red-500/30 active:scale-[0.98]">
+						className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-500/20 px-6 font-semibold text-red-400 transition-all duration-500 hover:bg-red-500/30 hover:text-red-300 active:scale-[0.98]">
 						<RotateCcw className="size-4" />
 						Retry
 					</button>
 				</div>
 			)}
+
+			<ConfirmDialog open={showResetConfirm} title="Start a new share?" description="You haven't saved this link yet. Once you start a new share, this link will be gone forever and the files will be unrecoverable." confirmLabel="Continue anyway" cancelLabel="Keep link" destructive onConfirm={confirmReset} onCancel={() => setShowResetConfirm(false)} />
 		</div>
 	);
 }

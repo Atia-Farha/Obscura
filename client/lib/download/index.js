@@ -1,4 +1,4 @@
-import publicApi from './public-api';
+import { publicApi } from '../api';
 
 export async function fetchShare(id) {
 	const { data } = await publicApi.get(`/api/v1/public/shares/${id}`);

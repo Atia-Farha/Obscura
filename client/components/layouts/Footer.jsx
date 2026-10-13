@@ -4,7 +4,7 @@ import Logo from '../ui/Logo';
 
 const productLinks = [
 	{ label: 'Features', href: '/#features' },
-	{ label: 'How it use', href: '/#how-to-use' },
+	{ label: 'How to use', href: '/#how-to-use' },
 	{ label: 'Pricing', href: '/#pricing' },
 	{ label: 'FAQ', href: '/#faq' },
 ];

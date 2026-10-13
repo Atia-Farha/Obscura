@@ -2,7 +2,7 @@ import { Zip, ZipPassThrough } from 'fflate';
 import { getSodium } from '../crypto/sodium.js';
 import { PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, PART_SIZE, SECRETSTREAM_HEADER_BYTES, encodeObjectHeader } from '../crypto/format.js';
 
-export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isAborted }) {
+export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isAborted, wrap = true }) {
 	if (!files?.length) throw new Error('No files provided to pipeline.');
 	if (!(cekBytes instanceof Uint8Array) || cekBytes.length !== 32) {
 		throw new Error('Invalid CEK: expected Uint8Array(32).');
@@ -22,7 +22,7 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 	const TAG_MSG = sodium.crypto_secretstream_xchacha20poly1305_TAG_MESSAGE;
 	const TAG_FINAL = sodium.crypto_secretstream_xchacha20poly1305_TAG_FINAL;
 
-	const objectHeader = encodeObjectHeader(ssHeader);
+	const objectHeader = encodeObjectHeader(ssHeader, { wrapped: wrap });
 	const plainBuf = new Uint8Array(PLAINTEXT_CHUNK_SIZE);
 	const partBuf = new Uint8Array(PART_SIZE);
 	let plainFill = 0;
@@ -30,7 +30,7 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 	let partNumber = 1;
 	let totalCiphertextBytes = 0;
 	let headerWritten = 0;
-	let bytesZipped = 0;
+	let bytesPlaintext = 0;
 
 	const throwIfAborted = () => {
 		if (isAborted()) throw new Error('Aborted');
@@ -88,58 +88,74 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 				plainFill = 0;
 			}
 		}
+		bytesPlaintext += bytes.byteLength;
 	}
 
 	function yieldToMain() {
 		return new Promise((resolve) => setTimeout(resolve, 0));
 	}
 
-	await new Promise((resolve, reject) => {
-		let pending = Promise.resolve();
-		const zip = new Zip((err, data) => {
-			if (err) {
-				pending = pending.then(() => {
-					throw err;
-				});
-				return;
-			}
-			pending = pending
-				.then(() => feedPlaintext(data))
-				.then(() => {
-					if (isAborted()) throw new Error('Aborted');
-				});
-		});
+	if (!wrap && files.length === 1) {
+		const file = files[0];
+		throwIfAborted();
+		const reader = file.stream().getReader();
 
-		(async () => {
-			try {
-				for (const file of files) {
-					throwIfAborted();
-					const entry = new ZipPassThrough(file.name);
-					zip.add(entry);
-					const reader = file.stream().getReader();
+		while (true) {
+			throwIfAborted();
+			const { done, value } = await reader.read();
+			if (done) break;
+			feedPlaintext(value);
+			onProgress?.(bytesPlaintext, totalBytes);
+			await yieldToMain();
+		}
+	} else {
+		await new Promise((resolve, reject) => {
+			let pending = Promise.resolve();
+			const zip = new Zip((err, data) => {
+				if (err) {
+					pending = pending.then(() => {
+						throw err;
+					});
+					return;
+				}
+				pending = pending
+					.then(() => feedPlaintext(data))
+					.then(() => {
+						if (isAborted()) throw new Error('Aborted');
+					});
+			});
 
-					while (true) {
+			(async () => {
+				try {
+					for (const file of files) {
 						throwIfAborted();
-						const { done, value } = await reader.read();
-						if (done) break;
-						entry.push(value, false);
-						bytesZipped += value.byteLength;
-						onProgress?.(bytesZipped, totalBytes);
+						const entry = new ZipPassThrough(file.name);
+						zip.add(entry);
+						const reader = file.stream().getReader();
+
+						while (true) {
+							throwIfAborted();
+							const { done, value } = await reader.read();
+							if (done) break;
+							entry.push(value, false);
+							bytesPlaintext += value.byteLength;
+							onProgress?.(bytesPlaintext, totalBytes);
+						}
+
+						entry.push(new Uint8Array(0), true);
+
+						await yieldToMain();
 					}
 
-					entry.push(new Uint8Array(0), true);
-
-					await yieldToMain();
+					zip.end();
+					await pending;
+					resolve();
+				} catch (err) {
+					reject(err);
 				}
-
-				zip.end();
-				await pending;
-				resolve();
-			} catch (err) {
-				reject(err);
-			}
-		})();
-	});
+			})();
+		});
+	}
 
 	encryptChunk(plainFill ? plainBuf.subarray(0, plainFill) : new Uint8Array(0), true);
 	if (partFill) {

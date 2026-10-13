@@ -70,9 +70,9 @@ export default function MobileNav({ open, onClose }) {
 
 	return (
 		<>
-			<div onClick={onClose} className={`fixed inset-0 z-40 bg-background/70 backdrop-blur-sm will-change-transform transition-opacit duration-500 lg:hidden ${open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden="true" />
+			<div onClick={onClose} className={`fixed inset-0 z-40 bg-background/70 backdrop-blur-sm will-change-transform transition-opacity duration-500 lg:hidden ${open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden="true" />
 
-			<aside aria-hidden={!open} className={`fixed left-0 top-0 z-50 flex h-screen w-72 max-w-[85vw] flex-col overflow-hidden border-r border-quaternary/80 bg-background transition-transfor duration-500 ease-out lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+			<aside aria-hidden={!open} className={`fixed left-0 top-0 z-50 flex h-screen w-72 max-w-[85vw] flex-col overflow-hidden border-r border-quaternary/80 bg-background transition-transform duration-500 ease-out lg:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}>
 				<div className="flex shrink-0 items-center justify-between px-5 pb-4 pt-5">
 					<Logo size="lg" />
 

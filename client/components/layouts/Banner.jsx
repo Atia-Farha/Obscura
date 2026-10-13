@@ -40,11 +40,7 @@ const Banner = () => {
 					style={{
 						boxShadow: '0 -30px 120px -40px rgba(242,174,112,0.50), 0 -20px 70px -20px rgba(242,174,112,0.45)',
 					}}>
-					<picture>
-						<source srcSet="/images/desktop-preview.avif" type="image/avif" />
-						<source srcSet="/images/desktop-preview.webp" type="image/webp" />
-						<Image src="/images/desktop-preview.png" alt="Obscura dashboard showing active temporary shares with expiry and usage controls" width={1280} height={800} className="h-auto w-full" priority fetchPriority="high" quality={100} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 100vw, 1080px" placeholder="empty" loading="eager" decoding="sync" />
-					</picture>
+					<Image src="/images/desktop-preview.png" alt="Obscura dashboard showing active temporary shares with expiry and usage controls" width={1280} height={800} className="h-auto w-full" priority fetchPriority="high" quality={100} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 100vw, 1080px" placeholder="empty" loading="eager" decoding="sync" />
 				</div>
 			</div>
 		</section>

@@ -94,7 +94,7 @@ const Navbar = ({ onMenuClick }) => {
 
 	const navItems = [
 		{ label: 'Features', href: '/#features', key: 'features', isActive: !isAtTop && activeSection === '#features' },
-		{ label: 'How it use', href: '/#how-to-use', key: 'how-to-use', isActive: !isAtTop && activeSection === '#how-to-use' },
+		{ label: 'How to use', href: '/#how-to-use', key: 'how-to-use', isActive: !isAtTop && activeSection === '#how-to-use' },
 		{ label: 'Pricing', href: '/#pricing', key: 'pricing', isActive: !isAtTop && activeSection === '#pricing' },
 		{ label: 'FAQ', href: '/#faq', key: 'faq', isActive: !isAtTop && activeSection === '#faq' },
 	];
@@ -124,7 +124,7 @@ const Navbar = ({ onMenuClick }) => {
 										boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04)',
 									}}>
 									{navItems.map((item) => (
-										<Link key={item.key} href={item.href} className={['rounded-full px-4 py-1.5 font-bricolage text-[13px] transition-all duration-200', item.isActive ? 'bg-tertiary font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'font-medium text-secondary hover:bg-white/[0.07] hover:text-primary'].join(' ')}>
+										<Link key={item.key} href={item.href} className={['rounded-full px-4 py-1.5 font-bricolage text-[13px] transition-all duration-500', item.isActive ? 'bg-tertiary font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'font-medium text-secondary hover:bg-white/[0.07] hover:text-primary'].join(' ')}>
 											{item.label}
 										</Link>
 									))}
@@ -145,7 +145,7 @@ const Navbar = ({ onMenuClick }) => {
 									Sign up
 								</Link>
 
-								<button type="button" onClick={handleMenuClick} aria-label="Toggle menu" className="flex h-9 w-9 items-center justify-center rounded-lg text-secondary transition-all duration-200 hover:bg-white/[0.07] hover:text-primary md:hidden">
+								<button type="button" onClick={handleMenuClick} aria-label="Toggle menu" className="flex h-9 w-9 items-center justify-center rounded-lg text-secondary transition-all duration-500 hover:bg-white/[0.07] hover:text-primary md:hidden">
 									{isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
 								</button>
 							</div>
@@ -162,7 +162,7 @@ const Navbar = ({ onMenuClick }) => {
 							}}>
 							<div className="flex flex-col gap-1">
 								{navItems.map((item) => (
-									<Link key={item.key} href={item.href} onClick={closeMobileMenu} className={['rounded-xl px-4 py-3 font-bricolage transition-all duration-200', item.isActive ? 'bg-tertiary text-[15px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'text-[14px] font-medium text-secondary hover:bg-white/[0.07] hover:text-primary'].join(' ')}>
+									<Link key={item.key} href={item.href} onClick={closeMobileMenu} className={['rounded-xl px-4 py-3 font-bricolage transition-all duration-500', item.isActive ? 'bg-tertiary text-[15px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.35)]' : 'text-[14px] font-medium text-secondary hover:bg-white/[0.07] hover:text-primary'].join(' ')}>
 										{item.label}
 									</Link>
 								))}

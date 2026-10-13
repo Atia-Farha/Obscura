@@ -10,7 +10,7 @@ const PasswordInput = forwardRef(function PasswordInput({ hasError, className = 
 	return (
 		<div className="relative">
 			<input ref={ref} type={visible ? 'text' : 'password'} className={`${hasError ? inputErrorClass : inputClass} pr-10 ${className}`} {...registration} {...rest} />
-			<button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary transition-color duration-500 hover:text-tertiary">
+			<button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary transition-colors duration-500 hover:text-tertiary">
 				{visible ? <EyeOff size={iconSize} /> : <Eye size={iconSize} />}
 			</button>
 		</div>

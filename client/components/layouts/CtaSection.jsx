@@ -30,7 +30,7 @@ const CtaSection = () => {
 									Get started now
 								</Link>
 
-								<Link href="#features" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-quaternary/80 bg-input-bg/80 px-7 text-[14px] font-semibold text-primary transition-all duration-300 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary active:scale-[0.98] sm:w-auto">
+								<Link href="#features" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-quaternary/80 bg-input-bg/80 px-7 text-[14px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary active:scale-[0.98] sm:w-auto">
 									Explore features
 								</Link>
 							</div>

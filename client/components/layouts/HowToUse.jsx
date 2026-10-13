@@ -103,7 +103,7 @@ const HowToUse = () => {
 							From your device
 							<span className="block text-tertiary">to theirs, in four steps.</span>
 						</h2>
-						<p className="mx-auto mt-4 max-w-[580px] text-[14px] leading-6 text-secondary sm:text-[15px] sm:leading-7">Pick your files, set who can open the link and for how long, then send it. Recipients click and download — no account required on their end.</p>
+						<p className="mx-auto mt-4 max-w-[580px] text-[14px] leading-6 text-secondary sm:text-[15px] sm:leading-7">Pick your files, set who can open the link and for how long, then send it. Recipients click and download; no account required on their end.</p>
 					</div>
 
 					<div className="relative z-10 mx-auto mt-10 lg:mt-14">
@@ -112,8 +112,8 @@ const HowToUse = () => {
 							{steps.map((step, index) => {
 								const isActive = activeStep === index;
 								return (
-									<button key={step.title} type="button" onClick={() => handleSelect(index)} aria-pressed={isActive} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-300 ${isActive ? 'border-tertiary/50 bg-input-bg shadow-[0_0_20px_rgba(242,174,112,0.06)]' : 'border-quaternary/40 bg-input-bg/60 hover:border-quaternary/70 hover:bg-input-bg'}`}>
-										<span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold tabular-nums transition-colors ${isActive ? 'bg-tertiary/15 text-tertiary' : 'bg-quaternary/30 text-secondary/70'}`}>{index + 1}</span>
+									<button key={step.title} type="button" onClick={() => handleSelect(index)} aria-pressed={isActive} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-500 ${isActive ? 'border-tertiary/50 bg-input-bg shadow-[0_0_20px_rgba(242,174,112,0.06)]' : 'border-quaternary/40 bg-input-bg/60 hover:border-quaternary/70 hover:bg-input-bg'}`}>
+										<span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold tabular-nums transition-colors duration-500 ${isActive ? 'bg-tertiary/15 text-tertiary' : 'bg-quaternary/30 text-secondary/70'}`}>{index + 1}</span>
 										<span className={`text-[12px] font-semibold leading-snug whitespace-normal break-words font-bricolage ${isActive ? 'text-primary' : 'text-secondary'}`}>{step.shortTitle}</span>
 									</button>
 								);
@@ -128,8 +128,8 @@ const HowToUse = () => {
 									const Icon = step.icon;
 									const isActive = activeStep === index;
 									return (
-										<button key={step.title} type="button" onClick={() => handleSelect(index)} aria-pressed={isActive} className={`group flex w-full flex-1 items-center gap-4 rounded-xl border p-4 text-left transition-all duration-300 sm:p-5 ${isActive ? 'border-tertiary/50 bg-input-bg shadow-[0_0_30px_rgba(242,174,112,0.06)]' : 'border-quaternary/40 bg-input-bg/60 hover:border-quaternary/70 hover:bg-input-bg'}`}>
-											<div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${isActive ? 'border-tertiary/40 bg-tertiary/10 text-tertiary' : 'border-quaternary/50 bg-background text-secondary group-hover:text-primary'}`}>
+										<button key={step.title} type="button" onClick={() => handleSelect(index)} aria-pressed={isActive} className={`group flex w-full flex-1 items-center gap-4 rounded-xl border p-4 text-left transition-all duration-500 sm:p-5 ${isActive ? 'border-tertiary/50 bg-input-bg shadow-[0_0_30px_rgba(242,174,112,0.06)]' : 'border-quaternary/40 bg-input-bg/60 hover:border-quaternary/70 hover:bg-input-bg'}`}>
+											<div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors duration-500 ${isActive ? 'border-tertiary/40 bg-tertiary/10 text-tertiary' : 'border-quaternary/50 bg-background text-secondary group-hover:text-primary'}`}>
 												<Icon size={19} strokeWidth={1.7} />
 											</div>
 
@@ -138,7 +138,7 @@ const HowToUse = () => {
 												<h3 className={`mt-1 font-bricolage text-[14px] font-semibold sm:text-[15px] ${isActive ? 'text-primary' : 'text-secondary group-hover:text-primary'}`}>{step.title}</h3>
 											</div>
 
-											<ArrowRight size={16} className={`shrink-0 transition-all ${isActive ? 'translate-x-0.5 text-tertiary' : 'text-quaternary group-hover:translate-x-0.5 group-hover:text-primary'}`} />
+											<ArrowRight size={16} className={`shrink-0 transition-all duration-500 ${isActive ? 'translate-x-0.5 text-tertiary' : 'text-quaternary group-hover:translate-x-0.5 group-hover:text-primary'}`} />
 										</button>
 									);
 								})}
@@ -170,7 +170,7 @@ const HowToUse = () => {
 										</span>
 									</div>
 
-									<button type="button" onClick={() => setIsPaused((prev) => !prev)} aria-label={isPaused ? 'Resume step autoplay' : 'Pause step autoplay'} title={isPaused ? 'Resume autoplay' : 'Pause autoplay'} className="flex h-8 w-8 items-center justify-center rounded-lg border border-quaternary/40 bg-background/60 text-secondary transition-colors hover:border-tertiary/40 hover:bg-input-bg hover:text-primary">
+									<button type="button" onClick={() => setIsPaused((prev) => !prev)} aria-label={isPaused ? 'Resume step autoplay' : 'Pause step autoplay'} title={isPaused ? 'Resume autoplay' : 'Pause autoplay'} className="flex h-8 w-8 items-center justify-center rounded-lg border border-quaternary/40 bg-background/60 text-secondary transition-colors duration-500 hover:border-tertiary/40 hover:bg-input-bg hover:text-primary">
 										{isPaused ? <Play size={14} className="ml-0.5 text-tertiary" /> : <Pause size={14} />}
 									</button>
 								</div>
@@ -193,21 +193,21 @@ const HowToUse = () => {
 								</div>
 
 								<div className="relative mt-6 flex items-center justify-between border-t border-quaternary/30 pt-4 lg:mt-8 lg:pt-5">
-									<button type="button" onClick={handlePrev} className="group/prev inline-flex items-center gap-1.5 font-bricolage text-[12px] font-semibold text-secondary transition-colors hover:text-primary">
-										<ArrowRight size={14} className="rotate-180 transition-transform group-hover/prev:-translate-x-0.5" />
+									<button type="button" onClick={handlePrev} className="group/prev inline-flex items-center gap-1.5 font-bricolage text-[12px] font-semibold text-secondary transition-colors duration-500 hover:text-primary">
+										<ArrowRight size={14} className="rotate-180 transition-transform duration-500 group-hover/prev:-translate-x-0.5" />
 										Previous
 									</button>
 
 									{/* Mobile dot indicators */}
 									<div className="flex items-center gap-1.5 lg:hidden">
 										{steps.map((_, i) => (
-											<button key={i} type="button" onClick={() => handleSelect(i)} aria-label={`Go to step ${i + 1}`} className={`rounded-full transition-all duration-300 ${i === activeStep ? 'h-1.5 w-4 bg-tertiary' : 'h-1.5 w-1.5 bg-quaternary/60 hover:bg-quaternary'}`} />
+											<button key={i} type="button" onClick={() => handleSelect(i)} aria-label={`Go to step ${i + 1}`} className={`rounded-full transition-all duration-500 ${i === activeStep ? 'h-1.5 w-4 bg-tertiary' : 'h-1.5 w-1.5 bg-quaternary/60 hover:bg-quaternary'}`} />
 										))}
 									</div>
 
-									<button type="button" onClick={handleNext} className="group inline-flex items-center gap-1.5 font-bricolage text-[12px] font-semibold text-tertiary transition-colors hover:text-primary">
+									<button type="button" onClick={handleNext} className="group inline-flex items-center gap-1.5 font-bricolage text-[12px] font-semibold text-tertiary transition-colors duration-500 hover:text-primary">
 										{activeStep === steps.length - 1 ? 'Start again' : 'Next step'}
-										<ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+										<ArrowRight size={14} className="transition-transform duration-500 group-hover:translate-x-0.5" />
 									</button>
 								</div>
 							</div>

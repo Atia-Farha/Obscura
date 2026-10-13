@@ -6,8 +6,10 @@ import { toast } from 'sonner';
 
 import FullPageLoader from '../../components/ui/FullPageLoader';
 import Logo from '../../components/ui/Logo';
-import { authClient, signOut, useSession } from '../../lib/auth-client';
+import { authClient, useSession } from '../../lib/auth-client';
 import { formatErrorMessage } from '../../lib/formatError';
+import { sanitizeRedirect } from '../../lib/redirect';
+import { performSignOut } from '../../lib/signOut';
 
 function VerifyEmailInner() {
 	const router = useRouter();
@@ -18,7 +20,7 @@ function VerifyEmailInner() {
 	const tokenProcessedRef = useRef(false);
 
 	const tokenParam = searchParams.get('token');
-	const callbackParam = searchParams.get('callbackURL') ?? '/dashboard';
+	const callbackParam = sanitizeRedirect(searchParams.get('callbackURL'));
 
 	useEffect(() => {
 		if (!tokenParam || tokenProcessedRef.current) return;
@@ -105,7 +107,7 @@ function VerifyEmailInner() {
 	};
 
 	const handleLogout = async () => {
-		const { error } = await signOut();
+		const { error } = await performSignOut();
 
 		if (error) {
 			toast.error(formatErrorMessage(error, "Couldn't sign out."));
@@ -113,7 +115,6 @@ function VerifyEmailInner() {
 		}
 
 		toast.success('Signed out successfully.');
-		window.sessionStorage.setItem('obscura:signing-out', '1');
 		router.replace('/login');
 	};
 
@@ -142,7 +143,7 @@ function VerifyEmailInner() {
 					<p className="mt-4 text-sm leading-6 text-secondary">Please verify your email address before accessing your dashboard and other features.</p>
 
 					<button type="button" onClick={handleCheckVerification} disabled={isChecking} className="btn-primary mt-6 w-full">
-						{isChecking ? 'Checking...' : "I've verified my email"}
+						{isChecking ? 'Checking…' : "I've verified my email"}
 					</button>
 
 					<button type="button" onClick={handleResend} disabled={isResending} className="btn-secondary mt-3 w-full">

@@ -75,9 +75,6 @@ export const viewport = {
 export default function RootLayout({ children }) {
 	return (
 		<html lang="en" className={`${bricolage.variable} ${instrument.variable} h-full antialiased`} suppressHydrationWarning>
-			<head>
-				<link rel="preload" as="image" href="/images/desktop-preview.webp" type="image/webp" fetchPriority="high" />
-			</head>
 			<body className="min-h-full flex flex-col bg-background" suppressHydrationWarning>
 				<SWRProvider>{children}</SWRProvider>
 				<Toaster

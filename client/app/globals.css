@@ -63,7 +63,7 @@ body {
 	border-radius: 9999px;
 	border: 2px solid transparent;
 	background-clip: padding-box;
-	transition: background-color 0.3s ease;
+	transition: background-color 500ms ease;
 }
 
 *::-webkit-scrollbar-thumb:hover {
@@ -94,11 +94,11 @@ input[type='reset']:disabled,
 
 @layer components {
 	.btn-primary {
-		@apply inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-tertiary px-5 text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+		@apply inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-tertiary px-5 text-[13px] font-semibold text-background shadow-[0_0_24px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:text-background/90 hover:shadow-[0_0_32px_rgba(242,174,112,0.4)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 	}
 
 	.btn-secondary {
-		@apply inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-quaternary/80 bg-quaternary/20 px-5 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-primary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+		@apply inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-quaternary/80 bg-quaternary/20 px-5 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 	}
 }
 

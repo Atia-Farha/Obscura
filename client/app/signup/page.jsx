@@ -151,7 +151,7 @@ export default function SignUp() {
 										<div className="mt-2.5 space-y-2">
 											<div className="flex items-center gap-1.5">
 												{STRENGTH_BARS.map((item) => (
-													<div key={item} className={`h-[3px] flex-1 rounded-full transition-color duration-500 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/60'}`} />
+													<div key={item} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${item < strengthBars ? 'bg-tertiary' : 'bg-quaternary/60'}`} />
 												))}
 
 												<span className="w-10 shrink-0 text-right text-[10px] font-medium text-secondary">{password ? strengthLabel : ''}</span>

@@ -2,8 +2,9 @@ import { getSodium } from './sodium.js';
 
 export const CEK_BYTES = 32;
 
-export function generateCEK() {
-	return crypto.getRandomValues(new Uint8Array(CEK_BYTES));
+export async function generateCEK() {
+	const sodium = await getSodium();
+	return sodium.crypto_secretbox_keygen();
 }
 
 export async function encodeCEK(bytes) {

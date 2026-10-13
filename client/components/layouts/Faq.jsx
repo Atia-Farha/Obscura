@@ -77,14 +77,14 @@ const Faq = () => {
 							const buttonId = `faq-q-${index}`;
 
 							return (
-								<div key={item.question} className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg transition-all duration-300 hover:border-quaternary/70">
-									<button type="button" id={buttonId} aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggle(index)} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors sm:px-6 sm:py-5">
+								<div key={item.question} className="group relative overflow-hidden rounded-2xl border border-quaternary/40 bg-input-bg transition-all duration-500 hover:border-quaternary/70">
+									<button type="button" id={buttonId} aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggle(index)} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors duration-500 sm:px-6 sm:py-5">
 										<span className="font-bricolage text-[14px] font-semibold text-primary sm:text-[15px] lg:text-[16px]">{item.question}</span>
 
-										<ChevronDown size={18} strokeWidth={1.7} className={`shrink-0 text-secondary transition-all duration-300 motion-safe:group-aria-expanded:rotate-180 motion-safe:group-aria-expanded:text-tertiary ${isOpen ? 'rotate-180 text-tertiary' : ''}`} />
+										<ChevronDown size={18} strokeWidth={1.7} className={`shrink-0 text-secondary transition-all duration-500 motion-safe:group-aria-expanded:rotate-180 motion-safe:group-aria-expanded:text-tertiary ${isOpen ? 'rotate-180 text-tertiary' : ''}`} />
 									</button>
 
-									<div id={panelId} role="region" aria-labelledby={buttonId} hidden={!isOpen} className={`grid transition-all duration-300 ease-out motion-safe:duration-300 ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+									<div id={panelId} role="region" aria-labelledby={buttonId} hidden={!isOpen} className={`grid transition-all duration-500 ease-out motion-safe:duration-500 ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
 										<div className="overflow-hidden">
 											<p className="px-5 pb-5 text-[13px] leading-6 text-secondary sm:px-6 sm:pb-6 sm:text-[14px] sm:leading-7">{item.answer}</p>
 										</div>

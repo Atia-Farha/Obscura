@@ -1,6 +1,6 @@
 import { runPipelineMain } from './main.js';
 
-export function createPipeline({ onProgress, onPart, onDone, onError }) {
+export function createPipeline({ onProgress, onPart, onDone, onError, wrap = true }) {
 	let isAborted = false;
 
 	return {
@@ -15,6 +15,7 @@ export function createPipeline({ onProgress, onPart, onDone, onError }) {
 						onProgress,
 						onPart,
 						isAborted: () => isAborted,
+						wrap,
 					});
 					if (isAborted) return;
 					onDone?.({ partCount, objectSize });

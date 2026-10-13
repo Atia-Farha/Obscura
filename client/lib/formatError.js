@@ -1,3 +1,18 @@
+import { formatRelativePhrase } from './time';
+
+export function humanizeServerMessage(message) {
+	if (!message || typeof message !== 'string') return message;
+
+	const withRelative = message.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/g, (iso) => {
+		return formatRelativePhrase(iso) ?? iso;
+	});
+
+	return withRelative
+		.replace(/\b(on|at)\s+((?:\d+\s+(?:minute|hour|day)s?\s+ago)|just now)\b/gi, '$2')
+		.replace(/\bon\s+in\s+/gi, 'in ')
+		.replace(/\b(activates?|created?|scheduled?)\s+on\s+((?:\d+\s+(?:minute|hour|day)s?\s+ago)|just now|in\s+\d+\s+(?:minute|hour|day)s?)\b/gi, '$1 $2');
+}
+
 export function formatErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
 	if (!err) return fallback;
 
