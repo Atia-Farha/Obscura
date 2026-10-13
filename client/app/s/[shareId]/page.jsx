@@ -7,7 +7,7 @@ import { Download, FileText, KeyRound, ShieldAlert, ShieldCheck } from 'lucide-r
 
 import Logo from '../../../components/ui/Logo';
 import { decodeCEK } from '../../../lib/crypto/keys';
-import { fetchShare, fetchShareDownloadUrl } from '../../../lib/download';
+import { fetchShare, consumeShareDownload, fetchShareDownloadUrl } from '../../../lib/download';
 import { useDownloadShare } from '../../../lib/download/useDownloadShare';
 import { formatBytes } from '../../../lib/format';
 import { formatRelativeTime } from '../../../lib/time';
@@ -34,6 +34,7 @@ export default function SharePage() {
 
 	const { status: downloadStatus, bytesProcessed, totalBytes, result, error: downloadError, download, abort } = useDownloadShare();
 
+	// পেজ ওপেন হলে শুধু ইনফো আনবে (কোনো কাউন্ট কাটবে না)
 	useEffect(() => {
 		if (!shareId) return;
 
@@ -45,8 +46,6 @@ export default function SharePage() {
 				if (cancelled) return;
 
 				setMetadataState({ status: 'ready', payload: data, error: null });
-				setDownloadUrl(data.downloadUrl ?? null);
-				setGrantToken(data.grantToken ?? null);
 				setObjectSize(data.objectSize ?? 0);
 				setFileCount(data.fileCount ?? 0);
 			} catch (err) {
@@ -60,20 +59,39 @@ export default function SharePage() {
 		};
 	}, [shareId]);
 
+	// ডাউনলোড বাটনে ক্লিক করলেই কেবল কাউন্ট ১ কাটবে
 	const handleStartDownload = async () => {
 		if (!cekBase64) {
 			toast.error('Missing decryption key in URL.');
 			return;
 		}
 
-		if (!downloadUrl) {
-			toast.error('No download URL available.');
-			return;
-		}
-
 		try {
+			let currentUrl = downloadUrl;
+
+			// যদি এখনো লিংক না নেওয়া হয়ে থাকে, তবে সার্ভার থেকে ১টি কাউন্ট ব্যবহার করে লিংক আনা হবে
+			if (!currentUrl) {
+				const accessData = await consumeShareDownload(shareId);
+				currentUrl = accessData.downloadUrl;
+				setDownloadUrl(currentUrl);
+				setGrantToken(accessData.grantToken ?? null);
+
+				// স্ক্রিনের "Uses remaining" কাউন্ট আপডেট করা
+				if (accessData.remainingUses !== undefined) {
+					setMetadataState((prev) => ({
+						...prev,
+						payload: { ...prev.payload, remainingUses: accessData.remainingUses },
+					}));
+				}
+			}
+
+			if (!currentUrl) {
+				toast.error('No download URL returned by server.');
+				return;
+			}
+
 			const cekBytes = await decodeCEK(cekBase64);
-			await download({ url: downloadUrl, cekBytes });
+			await download({ url: currentUrl, cekBytes });
 		} catch (err) {
 			toast.error(err?.message ?? 'Could not start download.');
 		}
@@ -133,7 +151,6 @@ export default function SharePage() {
 	const expiresInLabel = meta.expiresAt ? formatRelativeTime(meta.expiresAt) : null;
 
 	return (
-		
 		<ScreenShell>
 			<Panel>
 				<Logo size="lg" className="mx-auto mb-5 justify-center" />
