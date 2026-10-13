@@ -18,6 +18,16 @@
 	--color-input-bg: var(--input-bg);
 }
 
+::selection {
+	background-color: rgba(242, 174, 112, 0.4);
+	color: var(--primary);
+}
+
+::-moz-selection {
+	background-color: rgba(242, 174, 112, 0.4);
+	color: var(--primary);
+}
+
 @theme inline {
 	--font-bricolage: var(--font-bricolage), 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
 	--font-sans: var(--font-instrument), 'Segoe UI', system-ui, -apple-system, sans-serif;

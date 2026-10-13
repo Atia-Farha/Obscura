@@ -2,15 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { getSodium } from '../crypto/sodium.js';
-import {
-	MAGIC,
-	FORMAT_VERSION,
-	CHUNK_SIZE_LOG2,
-	PLAINTEXT_CHUNK_SIZE,
-	CRYPTO_ABYTES,
-	SECRETSTREAM_HEADER_BYTES,
-	OBJECT_HEADER_SIZE,
-} from '../crypto/format.js';
+import { MAGIC, FORMAT_VERSION, CHUNK_SIZE_LOG2, PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, SECRETSTREAM_HEADER_BYTES, OBJECT_HEADER_SIZE } from '../crypto/format.js';
 
 export function useDownloadShare() {
 	const abortControllerRef = useRef(null);

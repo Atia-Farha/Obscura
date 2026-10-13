@@ -542,7 +542,7 @@ export default function ShareForm() {
 						<div className="mt-4 flex items-center gap-2 rounded-xl border border-tertiary/20 bg-tertiary/6 px-4 py-3">
 							<ShieldCheck size={15} className="shrink-0 text-tertiary" strokeWidth={1.75} />
 							<p className="text-[12px] leading-relaxed text-secondary">
-								Encrypted with <span className="font-semibold text-primary">XChaCha20-Poly1305</span> · Key lives only in this browser tab · Server never sees plaintext
+								Encrypted with <span className="font-semibold text-primary">XChaCha20-Poly1305</span>. Key lives only in the file sharing link. Server never sees plaintext.
 							</p>
 						</div>
 					</div>

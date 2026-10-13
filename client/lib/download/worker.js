@@ -68,53 +68,55 @@ function startDecrypt(headerBuf, cekBytes, reader, carry) {
 
 	const ssHeader = headerBuf.subarray(8, 8 + SECRETSTREAM_HEADER_BYTES);
 
-	getSodium().then((sodium) => {
-		const pullRes = sodium.crypto_secretstream_xchacha20poly1305_init_pull(ssHeader, cekBytes);
-		const ssState = typeof pullRes === 'object' && pullRes?.state ? pullRes.state : pullRes;
+	getSodium()
+		.then((sodium) => {
+			const pullRes = sodium.crypto_secretstream_xchacha20poly1305_init_pull(ssHeader, cekBytes);
+			const ssState = typeof pullRes === 'object' && pullRes?.state ? pullRes.state : pullRes;
 
-		const cipherChunkSize = PLAINTEXT_CHUNK_SIZE + CRYPTO_ABYTES;
-		let buffer = carry.byteLength > 0 ? new Uint8Array(carry) : new Uint8Array(0);
+			const cipherChunkSize = PLAINTEXT_CHUNK_SIZE + CRYPTO_ABYTES;
+			let buffer = carry.byteLength > 0 ? new Uint8Array(carry) : new Uint8Array(0);
 
-		const decryptedChunks = [];
+			const decryptedChunks = [];
 
-		const pump = async () => {
-			try {
-				while (true) {
-					if (aborted) return;
+			const pump = async () => {
+				try {
+					while (true) {
+						if (aborted) return;
 
-					if (buffer.byteLength < cipherChunkSize) {
-						const { value, done } = await reader.read();
-						if (done) {
-							if (buffer.byteLength > 0) {
-								throw new Error(`Truncated cipher stream: ${buffer.byteLength} bytes remaining.`);
+						if (buffer.byteLength < cipherChunkSize) {
+							const { value, done } = await reader.read();
+							if (done) {
+								if (buffer.byteLength > 0) {
+									throw new Error(`Truncated cipher stream: ${buffer.byteLength} bytes remaining.`);
+								}
+								const blob = new Blob(decryptedChunks, { type: 'application/zip' });
+								self.postMessage({ type: 'done', payload: { blob } });
+								return;
 							}
-							const blob = new Blob(decryptedChunks, { type: 'application/zip' });
-							self.postMessage({ type: 'done', payload: { blob } });
-							return;
+
+							const next = new Uint8Array(buffer.byteLength + value.byteLength);
+							next.set(buffer, 0);
+							next.set(value, buffer.byteLength);
+							buffer = next;
 						}
 
-						const next = new Uint8Array(buffer.byteLength + value.byteLength);
-						next.set(buffer, 0);
-						next.set(value, buffer.byteLength);
-						buffer = next;
+						const cipher = buffer.subarray(0, cipherChunkSize);
+						const result = sodium.crypto_secretstream_xchacha20poly1305_pull(ssState, cipher, null);
+
+						if (result.message && result.message.byteLength > 0) {
+							decryptedChunks.push(result.message);
+						}
+
+						buffer = buffer.subarray(cipherChunkSize);
 					}
-
-					const cipher = buffer.subarray(0, cipherChunkSize);
-					const result = sodium.crypto_secretstream_xchacha20poly1305_pull(ssState, cipher, null);
-
-					if (result.message && result.message.byteLength > 0) {
-						decryptedChunks.push(result.message);
-					}
-
-					buffer = buffer.subarray(cipherChunkSize);
+				} catch (err) {
+					if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
 				}
-			} catch (err) {
-				if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
-			}
-		};
+			};
 
-		pump();
-	}).catch((err) => {
-		if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
-	});
+			pump();
+		})
+		.catch((err) => {
+			if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
+		});
 }

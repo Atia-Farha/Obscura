@@ -113,6 +113,7 @@ function VerifyEmailInner() {
 		}
 
 		toast.success('Signed out successfully.');
+		window.sessionStorage.setItem('obscura:signing-out', '1');
 		router.replace('/login');
 	};
 

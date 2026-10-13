@@ -22,13 +22,13 @@ export async function consumeShareAccessService(shareId: string) {
       throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "This link is no longer available.");
     }
     if (share.status === "REVOKED") {
-      throw new AppError(410, ErrorCodes.SHARE_REVOKED, "The sender disabled this link.");
+      throw new AppError(410, ErrorCodes.SHARE_REVOKED, "The sender revoked this link.");
     }
     if (share.expiresAt <= new Date() || share.status === "EXPIRED") {
       throw new AppError(410, ErrorCodes.SHARE_EXPIRED, `This link expired on ${share.expiresAt.toISOString()}.`);
     }
     if (share.maxUses !== null && share.usedCount >= share.maxUses) {
-      throw new AppError(410, ErrorCodes.SHARE_USAGE_EXHAUSTED, "This link has reached its download limit.");
+      throw new AppError(410, ErrorCodes.SHARE_USAGE_EXHAUSTED, "This link has reached its use limit.");
     }
     throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "This link is no longer available.");
   }

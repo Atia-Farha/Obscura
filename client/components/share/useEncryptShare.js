@@ -103,7 +103,6 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 					const { partNumber, blob } = collectedParts[i];
 					const url = partUrls[i]?.url ?? partUrls[i];
 
-
 					if (!url) {
 						emit('error', { message: `Missing presigned URL for part ${partNumber}.` });
 						return;

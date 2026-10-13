@@ -3,19 +3,15 @@
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 
-export default function BackButton({ className = '', fallback = '/', label = 'Back' }) {
+export default function BackButton({ className = '', href = '/', label = 'Home' }) {
 	const router = useRouter();
 
-	function handleBack() {
-		if (typeof window !== 'undefined' && window.history.length > 1) {
-			router.back();
-		} else {
-			router.push(fallback);
-		}
+	function handleClick() {
+		router.push(href);
 	}
 
 	return (
-		<button type="button" onClick={handleBack} aria-label={label} className={`inline-flex items-center gap-1.5 text-[12px] font-medium text-secondary transition-colors duration-500 hover:text-tertiary ${className}`}>
+		<button type="button" onClick={handleClick} aria-label={label} className={`inline-flex items-center gap-1.5 text-[12px] font-medium text-secondary transition-colors duration-500 hover:text-tertiary ${className}`}>
 			<ArrowLeft size={14} strokeWidth={2} />
 			<span>{label}</span>
 		</button>

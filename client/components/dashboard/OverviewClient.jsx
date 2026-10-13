@@ -4,9 +4,8 @@ import Link from 'next/link';
 import useSWR from 'swr';
 import { toast } from 'sonner';
 import { useState, useSyncExternalStore } from 'react';
-import { Activity, ArrowRight, ArrowUpRight, CheckCircle2, Copy, Download, ExternalLink, FolderClock, HardDrive, Lock, Plus, ShieldOff, Sparkles, Zap } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, Download, FolderClock, HardDrive, Lock, Plus, ShieldOff, Sparkles, Zap } from 'lucide-react';
 
-import { APP_BASE_URL } from '../../lib/env';
 import { useSession } from '../../lib/auth-client';
 import { formatBytes } from '../../lib/format';
 import { formatErrorMessage } from '../../lib/formatError';
@@ -23,10 +22,6 @@ function useIsMounted() {
 		() => true,
 		() => false,
 	);
-}
-
-function buildShareLink(shareId) {
-	return `${APP_BASE_URL}/s/${shareId}`;
 }
 
 function formatRelativeTime(dateInput) {
@@ -232,7 +227,7 @@ export default function OverviewClient() {
 										Size
 									</th>
 									<th scope="col" className="px-4 py-3 font-semibold">
-										Downloads
+										Uses
 									</th>
 									<th scope="col" className="px-4 py-3 font-semibold">
 										Expires
@@ -314,23 +309,10 @@ function StatusBadge({ status }) {
 }
 
 function OverviewShareRow({ share, onRevoke, isRevoking }) {
-	const [copied, setCopied] = useState(false);
-	const shareLink = buildShareLink(share.id);
 	const shortId = share.id?.slice(0, 8) ?? '—';
 	const fileCount = share.fileCount ?? 0;
 	const isActive = share.status === 'ACTIVE';
 	const expiry = timeUntilExpiry(share.expiresAt);
-
-	const handleCopy = async () => {
-		try {
-			await navigator.clipboard.writeText(shareLink);
-			setCopied(true);
-			toast.success('Link copied to clipboard.');
-			setTimeout(() => setCopied(false), 2500);
-		} catch {
-			toast.error('Could not copy link.');
-		}
-	};
 
 	return (
 		<tr className="group transition-colors duration-300 hover:bg-quaternary/15">
@@ -362,13 +344,6 @@ function OverviewShareRow({ share, onRevoke, isRevoking }) {
 
 			<td className="px-6 py-3.5">
 				<div className="flex items-center justify-end gap-1.5">
-					<button type="button" onClick={handleCopy} title="Copy share URL" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-quaternary/80 bg-quaternary/20 px-2 text-[11px] font-semibold text-secondary transition-colors duration-300 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-primary">
-						{copied ? <CheckCircle2 size={11} className="text-emerald-400" /> : <Copy size={11} />}
-						{copied ? 'Copied' : 'Copy'}
-					</button>
-					<a href={shareLink} target="_blank" rel="noopener noreferrer" title="Open share URL" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-quaternary/80 bg-quaternary/20 text-secondary transition-colors duration-300 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary">
-						<ExternalLink size={11} />
-					</a>
 					{isActive && (
 						<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this share" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/5 px-2 text-[11px] font-semibold text-red-400 transition-colors duration-300 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
 							{isRevoking ? <Spinner size="sm" /> : <ShieldOff size={11} />}

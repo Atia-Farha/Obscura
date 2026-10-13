@@ -18,6 +18,11 @@ export function AuthGuard({ children }) {
 		if (isPending) return;
 
 		if (!session) {
+			if (typeof window !== 'undefined' && window.sessionStorage.getItem('obscura:signing-out') === '1') {
+				window.sessionStorage.removeItem('obscura:signing-out');
+				router.replace('/login');
+				return;
+			}
 			router.replace(`/login?redirectTo=${encodeURIComponent(pathname)}`);
 			return;
 		}

@@ -1,4 +1,6 @@
 /** @type {import('next').NextConfig} */
+const API_PROXY_TARGET = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
+
 const nextConfig = {
 	poweredByHeader: false,
 	reactStrictMode: true,
@@ -16,7 +18,7 @@ const nextConfig = {
 		return [
 			{
 				source: '/api/:path*',
-				destination: 'https://obscura-backend-olive.vercel.app/api/:path*',
+				destination: `${API_PROXY_TARGET}/api/:path*`,
 			},
 		];
 	},

@@ -1,8 +1,8 @@
 'use client';
 
-import { AlertTriangle, CreditCard, LogOut, Trash2, User } from 'lucide-react';
+import { AlertTriangle, CreditCard, LogOut, Pencil, Trash2, User } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -118,7 +118,6 @@ function SubscriptionTab() {
 									<span className="text-[12px] text-secondary">{p.period}</span>
 								</div>
 
-								{/* Limits: show live backend data for current tier; generic labels for others */}
 								<div className="mt-5 space-y-2.5 text-[12px]">
 									<div className="flex items-center justify-between border-b border-quaternary/30 pb-2">
 										<span className="text-secondary">Share Size:</span>
@@ -165,6 +164,8 @@ function SubscriptionTab() {
 }
 
 function NameCard({ user, refetchSession }) {
+	const [isEditing, setIsEditing] = useState(false);
+
 	const {
 		register,
 		handleSubmit,
@@ -192,6 +193,7 @@ function NameCard({ user, refetchSession }) {
 		}
 
 		toast.success('Personal information updated.');
+		setIsEditing(false);
 
 		await refetchSession?.();
 	};
@@ -209,28 +211,49 @@ function NameCard({ user, refetchSession }) {
 							Full Name
 						</label>
 
-						<input
-							id="fullName"
-							type="text"
-							placeholder="Your full name"
-							className={fieldClass(errors.fullName)}
-							{...register('fullName', {
-								required: 'Full name cannot be empty.',
-								minLength: {
-									value: 2,
-									message: 'Name must be at least 2 characters.',
-								},
-							})}
-						/>
+						<div className="flex items-stretch gap-0">
+							<input
+								id="fullName"
+								type="text"
+								placeholder="Your full name"
+								disabled={!isEditing}
+								className={fieldClass(errors.fullName) + (isEditing ? '' : ' rounded-r-none border-r-0 cursor-not-allowed opacity-70')}
+								{...register('fullName', {
+									required: 'Full name cannot be empty.',
+									minLength: {
+										value: 2,
+										message: 'Name must be at least 2 characters.',
+									},
+								})}
+							/>
+
+							{!isEditing && (
+								<button type="button" onClick={() => setIsEditing(true)} title="Edit name" aria-label="Edit name" className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg rounded-l-none border border-quaternary bg-quaternary/30 text-secondary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
+									<Pencil size={13} />
+								</button>
+							)}
+						</div>
 
 						{errors.fullName ? <p className="mt-1.5 text-[12px] text-red-400">{errors.fullName.message}</p> : <p className="mt-2 text-[12px] leading-relaxed text-secondary">Your name will be visible to collaborators and included on generated receipts and audit logs.</p>}
 					</div>
 
-					<div className="flex justify-end pt-2">
-						<button type="submit" disabled={isSubmitting} className="btn-primary">
-							{isSubmitting ? 'Saving…' : 'Save Changes'}
-						</button>
-					</div>
+					{isEditing && (
+						<div className="flex justify-end gap-2 pt-2">
+							<button
+								type="button"
+								onClick={() => {
+									reset({ fullName: user?.name ?? '' });
+									setIsEditing(false);
+								}}
+								disabled={isSubmitting}
+								className="btn-secondary hover:!border-tertiary/40 hover:!text-tertiary [&_svg]:hover:!text-tertiary">
+								Cancel
+							</button>
+							<button type="submit" disabled={isSubmitting} className="btn-primary">
+								{isSubmitting ? 'Saving…' : 'Save Changes'}
+							</button>
+						</div>
+					)}
 				</div>
 			</form>
 		</Card>
@@ -239,6 +262,7 @@ function NameCard({ user, refetchSession }) {
 
 function EmailCard({ user }) {
 	const router = useRouter();
+	const [isEditing, setIsEditing] = useState(false);
 
 	const {
 		register,
@@ -269,6 +293,7 @@ function EmailCard({ user }) {
 		}
 
 		toast.success('Email address updated. Check your new inbox to verify.');
+		setIsEditing(false);
 		router.push('/verify-email');
 	};
 
@@ -285,28 +310,49 @@ function EmailCard({ user }) {
 							Email Address
 						</label>
 
-						<input
-							id="email"
-							type="email"
-							placeholder="you@example.com"
-							className={fieldClass(errors.email)}
-							{...register('email', {
-								required: 'Email address cannot be empty.',
-								pattern: {
-									value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-									message: 'Please enter a valid email address.',
-								},
-							})}
-						/>
+						<div className="flex items-stretch gap-0">
+							<input
+								id="email"
+								type="email"
+								placeholder="you@example.com"
+								disabled={!isEditing}
+								className={fieldClass(errors.email) + (isEditing ? '' : ' rounded-r-none border-r-0 cursor-not-allowed opacity-70')}
+								{...register('email', {
+									required: 'Email address cannot be empty.',
+									pattern: {
+										value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+										message: 'Please enter a valid email address.',
+									},
+								})}
+							/>
+
+							{!isEditing && (
+								<button type="button" onClick={() => setIsEditing(true)} title="Edit email" aria-label="Edit email" className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg rounded-l-none border border-quaternary bg-quaternary/30 text-secondary transition-all duration-500 hover:border-tertiary/40 hover:bg-quaternary/60 hover:text-tertiary">
+									<Pencil size={13} />
+								</button>
+							)}
+						</div>
 
 						{errors.email ? <p className="mt-1.5 text-[12px] text-red-400">{errors.email.message}</p> : <p className="mt-2 text-[12px] leading-relaxed text-secondary">Your email address is used for account security, sign-in, and receipt notifications.</p>}
 					</div>
 
-					<div className="flex justify-end pt-2">
-						<button type="submit" disabled={isSubmitting} className="btn-primary">
-							{isSubmitting ? 'Saving…' : 'Save Changes'}
-						</button>
-					</div>
+					{isEditing && (
+						<div className="flex justify-end gap-2 pt-2">
+							<button
+								type="button"
+								onClick={() => {
+									reset({ email: user?.email ?? '' });
+									setIsEditing(false);
+								}}
+								disabled={isSubmitting}
+								className="btn-secondary hover:!border-tertiary/40 hover:!text-tertiary [&_svg]:hover:!text-tertiary">
+								Cancel
+							</button>
+							<button type="submit" disabled={isSubmitting} className="btn-primary">
+								{isSubmitting ? 'Saving…' : 'Save Changes'}
+							</button>
+						</div>
+					)}
 				</div>
 			</form>
 		</Card>
@@ -469,8 +515,8 @@ function SessionCard() {
 			return;
 		}
 
-		toast.success('Signed out successfully.');
-		router.push('/login');
+		window.sessionStorage.setItem('obscura:signing-out', '1');
+		router.replace('/login');
 	};
 
 	return (
@@ -526,7 +572,8 @@ function DeleteCard() {
 		await signOut();
 
 		toast.success('Account deleted successfully.');
-		router.push('/login');
+		window.sessionStorage.setItem('obscura:signing-out', '1');
+		router.replace('/login');
 	};
 
 	return (
