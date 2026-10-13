@@ -22,6 +22,16 @@ const STATUS_META = {
 	FAILED: { label: 'Failed', dot: 'bg-red-400', text: 'text-red-400' },
 };
 
+const FILTER_TABS = [
+	{ key: 'ALL', label: 'All' },
+	{ key: 'ACTIVE', label: STATUS_META.ACTIVE.label },
+	{ key: 'UPLOADING', label: STATUS_META.UPLOADING.label },
+	{ key: 'EXPIRED', label: STATUS_META.EXPIRED.label },
+	{ key: 'EXHAUSTED', label: STATUS_META.EXHAUSTED.label },
+	{ key: 'REVOKED', label: STATUS_META.REVOKED.label },
+	{ key: 'FAILED', label: STATUS_META.FAILED.label },
+];
+
 function StatusBadge({ status }) {
 	const meta = STATUS_META[status] ?? { label: status, dot: 'bg-secondary', text: 'text-secondary' };
 	return (
@@ -92,6 +102,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 
 export default function SharedPage() {
 	const [revokingId, setRevokingId] = useState(null);
+	const [activeFilter, setActiveFilter] = useState('ALL');
 	const { data: session } = useSession();
 
 	const swrKey = session?.user ? '/api/v1/shares' : null;
@@ -103,6 +114,14 @@ export default function SharedPage() {
 	const { tier, isPro, maxActiveShares, isLoading: tierLoading } = useTier();
 	const activeCount = shares.filter((s) => s.status === 'ACTIVE' || s.status === 'UPLOADING').length;
 	const atActiveLimit = activeCount >= maxActiveShares;
+
+	const statusCounts = shares.reduce((acc, s) => {
+		if (s.status) acc[s.status] = (acc[s.status] ?? 0) + 1;
+		return acc;
+	}, {});
+
+	const filteredShares = activeFilter === 'ALL' ? shares : shares.filter((s) => s.status === activeFilter);
+	const activeFilterLabel = FILTER_TABS.find((t) => t.key === activeFilter)?.label ?? 'All';
 
 	const handleRevoke = async (shareId) => {
 		setRevokingId(shareId);
@@ -190,11 +209,37 @@ export default function SharedPage() {
 			)}
 
 			{!isLoading && !error && shares.length > 0 && (
-				<div className="space-y-2.5">
-					{shares.map((share) => (
-						<ShareCard key={share.id} share={share} onRevoke={handleRevoke} isRevoking={revokingId === share.id} />
-					))}
-				</div>
+				<>
+					<div role="tablist" aria-label="Filter shares by status" className="-mx-1 flex flex-nowrap items-center gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+						{FILTER_TABS.map((tab) => {
+							const isActive = activeFilter === tab.key;
+							const count = tab.key === 'ALL' ? shares.length : (statusCounts[tab.key] ?? 0);
+							const isDisabled = tab.key !== 'ALL' && count === 0;
+							return (
+								<button key={tab.key} type="button" role="tab" aria-selected={isActive} aria-controls="shared-list" disabled={isDisabled} onClick={() => setActiveFilter(tab.key)} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition-all duration-500 ${isActive ? 'border-tertiary/40 bg-tertiary/10 text-tertiary' : 'border-quaternary/50 bg-quaternary/[0.04] text-secondary hover:border-quaternary/80 hover:bg-quaternary/[0.12] hover:text-primary'} disabled:cursor-not-allowed disabled:opacity-50`}>
+									<span className="font-bricolage tabular-nums">{tab.label}</span>
+									<span className={`rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums ${isActive ? 'bg-tertiary/15 text-tertiary' : 'bg-quaternary/30 text-secondary/80'}`}>{count}</span>
+								</button>
+							);
+						})}
+					</div>
+
+					{filteredShares.length === 0 ? (
+						<section className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-quaternary/50 bg-quaternary/[0.04] px-6 py-12 text-center">
+							<p className="text-[13.5px] font-semibold text-primary">No {activeFilterLabel.toLowerCase()} shares</p>
+							<p className="text-[12px] text-secondary">No links match this filter right now.</p>
+							<button type="button" onClick={() => setActiveFilter('ALL')} className="mt-1 flex items-center gap-1.5 rounded-lg border border-quaternary/60 bg-quaternary/30 px-3.5 py-2 text-[12px] font-medium text-primary transition-all duration-500 hover:border-quaternary hover:bg-quaternary/50">
+								Show all shares
+							</button>
+						</section>
+					) : (
+						<div id="shared-list" className="space-y-2.5">
+							{filteredShares.map((share) => (
+								<ShareCard key={share.id} share={share} onRevoke={handleRevoke} isRevoking={revokingId === share.id} />
+							))}
+						</div>
+					)}
+				</>
 			)}
 		</div>
 	);

@@ -27,18 +27,18 @@ The dev server runs at `http://localhost:3000`. Full local-development instructi
 
 1. [Overview](#overview)
 2. [System Design](#system-design)
-3. [Architectural Decisions](#architectural-decisions)
-4. [Tech Stack](#tech-stack)
-5. [Project Structure](#project-structure)
-6. [Routing Model](#routing-model)
+3. [Tech Stack](#tech-stack)
+4. [Project Structure](#project-structure)
+5. [Routing Model](#routing-model)
+6. [Architectural Decisions](#architectural-decisions)
 7. [Authentication and Authorization](#authentication-and-authorization)
 8. [Zero-Knowledge Encryption Pipeline](#zero-knowledge-encryption-pipeline)
 9. [Design System](#design-system)
 10. [Data Fetching and State](#data-fetching-and-state)
-11. [SEO and Discoverability](#seo-and-discoverability)
-12. [Environment Variables](#environment-variables)
-13. [Local Development](#local-development)
-14. [Build and Deployment](#build-and-deployment)
+11. [Environment Variables](#environment-variables)
+12. [Local Development](#local-development)
+13. [Build and Deployment](#build-and-deployment)
+14. [SEO and Discoverability](#seo-and-discoverability)
 15. [Code Quality and Conventions](#code-quality-and-conventions)
 16. [Recap](#recap)
 
@@ -528,88 +528,6 @@ graph LR
 
 ---
 
-## Architectural Decisions
-
-This section is the single source of truth for the "why" behind the codebase. It is organized by concern and every entry names the file that implements the decision.
-
-### Routing and layout
-
-- **Route groups are used sparingly, not as a layout boundary.** Only the landing surface lives under `app/(root)/`, because the route group hides the `(`root`)` segment from the URL while letting the homepage inherit a landing-only SEO + JSON-LD layout. Auth, dashboard, verify, reset, and recipient pages stay as explicit segments so their URLs and `robots` settings are predictable and reviewable. Files: `app/(root)/layout.jsx`, plus the explicit segments in `app/login/`, `app/signup/`, `app/reset-password/`, `app/verify-email/`, `app/dashboard/`, and `app/s/[shareId]/`.
-- **No marketing layout beyond the root.** The root `app/layout.jsx` is the only layout that mounts `SWRProvider` and the Sonner toaster, so every page inherits them without a per-segment wrapper. File: `app/layout.jsx`.
-- **Title template at the root, overrides per page.** `metadata.title = { default: 'Obscura | ...', template: '%s' }` in `app/layout.jsx` keeps every page title prefixed with the brand by default, while per-page `metadata.title` strings ride the template. Files: `app/layout.jsx`, `app/landing-seo.js`, `app/login-seo.js`, `app/signup-seo.js`.
-- **Per-page `robots: { index: false, follow: false, nocache: true }`** for `/login`, `/signup`, `/reset-password`, `/verify-email`, and `/s/[shareId]`. The dashboard adds `noimageindex`. The recipient page adds `noarchive` and `nosnippet`. This keeps private and ephemeral surfaces out of search indexes without hiding the marketing site. Files: each route's `layout.jsx`.
-
-### Authentication and authorization
-
-- **Three independent layers, each catching what the previous cannot.**
-    1. `proxy.js` (edge middleware) issues a `fetch` to `${API_BASE_URL}/api/auth/get-session` with the request's cookies, treats any non-2xx as anonymous, and redirects at the navigation layer. Its matcher is `['/dashboard/:path*', '/login', '/signup', '/reset-password']` and it explicitly bypasses `api/auth` and `api/v1` so it never doubles as an auth proxy. File: `proxy.js`.
-    2. `AuthGuard` and `GuestGuard` run after hydration. `AuthGuard` redirects anonymous users with `?redirectTo=<originalPath>` and unverified users to `/verify-email`. `GuestGuard` redirects signed-in users to `/dashboard` (or `/verify-email` if unverified). Both render `FullPageLoader` while SWR is pending to avoid a flash of unauthenticated content. Files: `components/auth/AuthGuard.jsx`, `components/auth/GuestGuard.jsx`.
-    3. SWR keys for protected data are gated on `session?.user` (`/api/v1/shares`, `/api/v1/subscriptions/tier`, etc.), so a stale tab that loses its session cannot accidentally hit authenticated endpoints. Files: `components/dashboard/OverviewClient.jsx`, `app/dashboard/shared/page.jsx`, `lib/useTier.js`.
-- **Open-redirect defense on `redirectTo`.** `sanitizeRedirect` rejects values that do not start with `/`, that start with `//` (protocol-relative), or that start with `/\` (backslash smuggling). The login and verify-email pages are the only consumers today. File: `lib/redirect.js`.
-- **Sign-out is wrapped, not inlined.** `performSignOut` calls `better-auth`'s `signOut`, captures the error, and returns `{ error }` instead of throwing. Three call sites use it: `app/verify-email/page.jsx`, `components/dashboard/SettingsClient.jsx` (session card and delete card). File: `lib/signOut.js`.
-- **Session source is the better-auth React client.** `authClient` is built once in `lib/auth-client.js` with `credentials: 'include'`, then `signIn`, `signUp`, `signOut`, `useSession`, and `resetPassword` are re-exported so the rest of the codebase imports a flat surface. File: `lib/auth-client.js`.
-
-### Encryption and zero-knowledge guarantees
-
-- **Cipher choice: XChaCha20-Poly1305 in `secretstream` mode.** XChaCha20's extended nonce removes nonce-reuse risk for a per-share key, Poly1305 provides AEAD on every chunk, and `secretstream` (vs one-shot `secretbox`) lets the pipeline stream plaintext through 1 MiB chunks without materializing the full file. Files: `lib/crypto/keys.js`, `lib/crypto/format.js`, `lib/pipeline/main.js`.
-- **Container format with a magic header and a version byte.** `OBSC` (4 bytes) + `version` (1 byte, currently `0x02`) + `flags` (1 byte, `WRAPPED = 0x01` indicates zip container) + `chunkSizeLog2` (1 byte) + reserved (1 byte) + 24-byte secretstream header. The download worker accepts legacy `0x01` (which was always wrapped) for backwards compatibility, but new uploads always write `0x02` with the `WRAPPED` flag. Files: `lib/crypto/format.js`, `lib/download/worker.js`.
-- **Two chunk sizes chosen for memory and network together.** Plaintext chunks are 1 MiB so the encryption pipeline never holds more than that in memory at a time. Parts are 16 MiB so each multipart PUT moves a meaningful payload without being rejected by storage providers. The 17-byte overhead per chunk (`CRYPTO_ABYTES`) is baked into the cipher chunk size. File: `lib/crypto/format.js`.
-- **Wrapped mode vs raw mode.** When there is exactly one file and `wrap` is false, the pipeline streams the file straight into the encryption buffer (no zip container). When there is more than one file (or `wrap` is true), the pipeline builds a streaming zip with `fflate`'s `Zip` and `ZipPassThrough`, interleaving each entry's read with the chunk encryption. The recipient worker also unzips, and falls back to raw emission if unzipping a single-file share ever fails. File: `lib/pipeline/main.js`, with the worker-side fallback in `lib/download/worker.js`.
-- **`yieldToMain` between iterations.** Both the raw-mode read loop and the wrapped-mode zip pipeline call `await new Promise(r => setTimeout(r, 0))` after each chunk so the main thread can render progress and process input. Without it, encrypting a large file would freeze the UI. File: `lib/pipeline/main.js`.
-- **Dynamic imports keep the crypto bundle off the critical path.** `useEncryptShare` only `import()`s `lib/crypto/keys.js`, `lib/pipeline/client.js` (the wrapper around `lib/pipeline/main.js`), `lib/shares.js`, and `lib/env.js` when the user clicks "Encrypt and Upload". libsodium-wrappers-sumo is the largest dependency in the project, so deferring it materially shortens initial load. Files: `components/share/useEncryptShare.js`, `lib/crypto/sodium.js`.
-- **Decryption runs in a module Web Worker.** `lib/download/worker.js` is spawned as `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })`, receives the CEK as a transferred `ArrayBuffer` (zero copy), and streams the response through libsodium. The main thread accumulates `file` and `fileBytes` messages and only holds plaintext after the worker posts it back. Files: `lib/download/useDownloadShare.js`, `lib/download/worker.js`.
-- **Progress throttling in the worker.** The worker emits `progress` no more than every 100 ms so the UI does not drown in postMessage traffic. The main thread additionally coalesces with `requestAnimationFrame` so the progress bar updates at most once per frame. Files: `lib/download/worker.js`, `components/share/useEncryptShare.js`.
-- **Abort is honored at every chunk boundary.** Both the encryption pipeline and the decryption worker check their abort flag at each chunk read, each zip callback, and each `crypto_secretstream_xchacha20poly1305_push`. The orchestrating hooks also abort the in-flight `fetch` via an `AbortController` so a mid-upload cancel propagates to multipart PUTs. Files: `lib/pipeline/main.js`, `lib/pipeline/client.js`, `lib/download/worker.js`, `components/share/useEncryptShare.js`, `lib/download/useDownloadShare.js`.
-- **The recipient page gates every render on `useIsClient` and a present CEK.** The page short-circuits to a "Missing decryption key" screen before any SWR fetch, so a user who pastes the URL without the fragment gets a clear error and never wastes a download-use. File: `app/s/[shareId]/page.jsx`.
-- **Consume-vs-refresh split for download URLs.** The recipient page calls `consumeShareDownload` once on first decrypt (which decrements `remainingUses` and returns a signed URL), and `fetchShareDownloadUrl` only to re-mint the URL when it has expired mid-flow. Both writes are mirrored into the local SWR cache so the metadata display stays consistent without a refetch. Files: `lib/download/index.js`, `app/s/[shareId]/page.jsx`.
-- **The "secured" guard on the ready card.** The share form mounts a `beforeunload` listener that fires only while `phase === 'ready'` and only if the user has not yet copied, downloaded, or native-shared the link (`securedRef`). The "New share" reset action is intercepted by a `ConfirmDialog` that warns the link will be lost. This is the only place the codebase trades a small UX interruption for a real safety guarantee. File: `components/share/ShareForm.jsx`.
-
-### Network and data access
-
-- **Two axios instances with different semantics.** `api` is the default, with `withCredentials: true` and raw server messages. `publicApi` is the unauthenticated variant with `humanizeMessages: true`, used by the recipient page so the raw `INVALID_CEK` and `EXPIRED` codes get humanized before they bubble up. Both share the same response interceptor that unwraps `{ success, data }` envelopes and normalizes errors into real `Error` instances with `code` and `status`. File: `lib/api.js`.
-- **Separate `putBlob` for multipart uploads.** Multipart PUTs go through a one-off `putBlob(url, blob, options)` that sets `Content-Type: application/octet-stream`, sets `maxRedirects: 0` (presigned URLs cannot follow), and uses `transformRequest: [data => data]` so axios does not try to JSON-encode the binary blob. This is also the only call that returns the raw response so the orchestrator can read the `ETag` header. File: `lib/api.js`.
-- **Three-attempt exponential backoff on part PUTs.** `useEncryptShare` retries each part up to 3 times with delays of 1s, 3s, and 9s. Aborts short-circuit immediately. After the final attempt the part is reported as an error and the pipeline tears down. File: `components/share/useEncryptShare.js`.
-- **Optimistic updates with revalidation on revoke.** Both `app/dashboard/shared/page.jsx` and `components/dashboard/OverviewClient.jsx` use SWR's `mutate(asyncFn, { revalidate: true })` to flip the local share to `REVOKED` synchronously, then call the server, then let the background revalidation reconcile. The user gets instant feedback even on a slow network.
-- **SWR config: 10s dedupe, 3 retries, focus revalidation by default, with per-hook opt-outs.** `SWRProvider` enables `revalidateOnFocus` and `shouldRetryOnError` for live dashboard data. `useTier` and `useDownloadShare` opt out of focus revalidation because subscription limits and streaming downloads should not refire on a tab switch. Files: `components/providers/SWRProvider.jsx`, `lib/useTier.js`.
-- **Plan fallback inside `useTier`.** The hook ships a `FALLBACK` constant with the FREE-plan limits and uses it whenever SWR returns `undefined`. This means every tier-sensitive surface renders with sensible FREE values during the initial null period and never flickers between "no plan" and "FREE". File: `lib/useTier.js`.
-
-### State, forms, and UI primitives
-
-- **`react-hook-form` is the single form library.** Every form (login, signup, reset, verify, settings name/email/password/delete, share options) uses it with `mode: 'onChange'`. Live password strength uses `useWatch` to drive the inline rules and the strength bars. The `useEditableField` hook wraps it to provide a "view / edit" toggle that resets the editing flag whenever `resetKey` (the server value) changes, so the card collapses back to display mode after a save. Files: auth and settings pages, plus `lib/useEditableField.js`.
-- **Reusable field class strings.** `inputClass`, `inputErrorClass`, `labelClass`, and `fieldClass(hasError)` are defined once in `lib/fieldClasses.js` and consumed by every form. Changing the focus ring or the error border in one place updates every form.
-- **`useIsClient` is a zero-cost hydration flag.** Built on `useSyncExternalStore` with `subscribe = () => () => {}` (no real subscription) and a snapshot that returns `true` on the client and `false` on the server. Preferred over `useEffect` because it produces no client/server mismatch warning and never re-renders. File: `lib/useIsClient.js`.
-- **Modal is a focus-managed dialog with a body scroll lock.** It sets focus on mount, listens for `Escape`, restores the previous `body.style.overflow` on close, and closes on backdrop click only when the click target is the backdrop itself. `ConfirmDialog` is a thin wrapper that adds cancel/confirm buttons and a destructive style. Files: `components/ui/Modal.jsx`, `components/ui/ConfirmDialog.jsx`.
-- **`MobileNav` locks scroll manually.** Rather than using the browser's `overflow: hidden` (which can cause layout shift on iOS), it sets `body.style.position = 'fixed'`, `top = -<scrollY>px`, and restores the previous scroll position on close. The `pathname` effect closes the drawer on every navigation. File: `components/dashboard/MobileNav.jsx`.
-- **`Container` is the single max-width wrapper.** Every marketing section uses it; no other file sets the section width. File: `components/layouts/Container.jsx`.
-- **Button styles are component classes, not utility soup.** `.btn-primary` and `.btn-secondary` are defined under `@layer components` in `app/globals.css` and referenced everywhere so the orange glow, the active scale, and the disabled opacity are uniform.
-
-### Performance and bundle hygiene
-
-- **Three heavy surfaces are split out via `next/dynamic`.** `LazyCobeGlobe` and `LazyShareForm` use `ssr: false` and a fallback. `useEncryptShare` further splits the crypto and pipeline modules behind a button click. The marketing page can render with the fonts and Sonner toaster and stay interactive while the heavier chunks load in the background. Files: `components/layouts/LazyCobeGlobe.jsx`, `components/share/LazyShareForm.jsx`, `components/share/useEncryptShare.js`.
-- **Package import optimization for icon-heavy libraries.** `next.config.js` sets `experimental.optimizePackageImports: ['lucide-react', 'sonner', 'better-auth']`, which lets Next.js tree-shake the unused exports and shrink the initial bundle.
-- **Image optimization with a year-long cache.** `next.config.js` configures AVIF and WebP first, an explicit `deviceSizes` and `imageSizes` array, and `minimumCacheTTL: 31536000`. The hero image is loaded with `priority`, `fetchPriority="high"`, and `quality={100}` so the LCP image is in cache before paint. File: `components/layouts/Banner.jsx`.
-- **API rewrite for single-domain deployments.** `next.config.js` rewrites `/api/:path*` to `${API_PROXY_TARGET}/api/:path*` so the client and the backend can live behind one domain in production while the frontend still calls relative `/api/...` paths during development.
-- **The cobe globe is gated on WebGL and `requestAnimationFrame`.** `CobeGlobe` checks for a `webgl` context, falls back silently if missing, and tears down the cobe instance plus the animation frame on unmount. The `dynamic` import prevents the cobe bundle from loading on screens that never render the globe. File: `components/layouts/CobeGlobe.jsx`.
-- **`pnpm-workspace.yaml` opts out of native builds.** `sharp: false` and `unrs-resolver: false` are set so pnpm does not try to compile the optional native bindings. This keeps CI installs fast and reproducible.
-
-### SEO, metadata, and discoverability
-
-- **Per-route `*-seo.js` files are co-located with the root layout.** Each export pair (`metadata` + `structuredData`) is a single object so the route's `layout.jsx` only needs to import both and inject the JSON-LD via `<StructuredData />`. Files: `app/landing-seo.js`, `app/login-seo.js`, `app/signup-seo.js`, plus the `layout.jsx` files that consume them.
-- **JSON-LD as a tiny helper, not a library.** `StructuredData` is a 4-line component that wraps `dangerouslySetInnerHTML` with the correct `type="application/ld+json"` attribute. File: `app/StructuredData.jsx`.
-- **Sitemap is server-rendered and static.** `app/sitemap.js` returns three entries with hardcoded change frequencies and priorities, anchored at the canonical production host.
-- **Open Graph images are pre-encoded in three formats.** `og-image.png`, `og-login.png`, and `og-signup.png` are the canonical 1200x630 PNGs; the `.webp` variants exist for browsers that prefer them. The `next/image` pipeline emits AVIF/WebP automatically from the PNG source. Files: `public/images/`, plus the `*-seo.js` files.
-- **Favicons resolve from the same source.** `app/icon.svg` is the canonical brand mark; the `app/layout.jsx` `icons` block wires `icon.svg`, `favicon.ico`, and `apple: /icons/icon.png` so every browser context picks the right one. Files: `app/layout.jsx`, `public/icons/`.
-
-### Tooling and conventions
-
-- **Flat ESLint config with Prettier as the final layer.** `eslint.config.mjs` spreads `nextVitals` and `nextTs` and ends with `eslint-config-prettier`, so any rule Prettier owns is turned off in ESLint. Keeps the two tools out of each other's way.
-- **Prettier with tabs and a generous line width.** `.prettierrc` sets `tabWidth: 4`, `useTabs: true`, `printWidth: 9999`, `bracketSameLine: true`, `singleQuote: true`, and `trailingComma: 'all'`. The `printWidth` of 9999 is the codebase's quiet admission that horizontal space is cheaper than a wrapped Tailwind class.
-- **Prettier ignores the lockfiles and `public/`.** `.prettierignore` skips `node_modules`, `.next`, `dist`, `build`, `coverage`, the lockfiles, the public directory (binary assets), and everything under `.env.*` except `.env.example`.
-- **`AGENTS.md` / `CLAUDE.md` are generated, not hand-written.** The block at the top of `AGENTS.md` is re-added by `next dev` and is referenced from `CLAUDE.md`. The project treats them as framework output, not project documentation.
-- **Error normalization happens in two places.** `humanizeServerMessage` rewrites ISO dates in server messages to relative phrases and cleans up artifacts like `on in 2 hours ago`. `formatErrorMessage` maps known server codes (`INVALID_EMAIL_OR_PASSWORD`, `USER_ALREADY_EXISTS`, `TOO_MANY_REQUESTS`, etc.) to user-friendly strings. Together they ensure the UI never shows a raw `INVALID_CREDENTIALS` or a server-side `Timestamps` object. File: `lib/formatError.js`.
-
----
-
 ## Tech Stack
 
 | Layer             | Choice                    | Version |
@@ -738,6 +656,88 @@ The metadata blocks for `/login`, `/signup`, `/reset-password`, `/verify-email`,
 
 ---
 
+## Architectural Decisions
+
+This section is the single source of truth for the "why" behind the codebase. It is organized by concern and every entry names the file that implements the decision.
+
+### Routing and layout
+
+- **Route groups are used sparingly, not as a layout boundary.** Only the landing surface lives under `app/(root)/`, because the route group hides the `(`root`)` segment from the URL while letting the homepage inherit a landing-only SEO + JSON-LD layout. Auth, dashboard, verify, reset, and recipient pages stay as explicit segments so their URLs and `robots` settings are predictable and reviewable. Files: `app/(root)/layout.jsx`, plus the explicit segments in `app/login/`, `app/signup/`, `app/reset-password/`, `app/verify-email/`, `app/dashboard/`, and `app/s/[shareId]/`.
+- **No marketing layout beyond the root.** The root `app/layout.jsx` is the only layout that mounts `SWRProvider` and the Sonner toaster, so every page inherits them without a per-segment wrapper. File: `app/layout.jsx`.
+- **Title template at the root, overrides per page.** `metadata.title = { default: 'Obscura | ...', template: '%s' }` in `app/layout.jsx` keeps every page title prefixed with the brand by default, while per-page `metadata.title` strings ride the template. Files: `app/layout.jsx`, `app/landing-seo.js`, `app/login-seo.js`, `app/signup-seo.js`.
+- **Per-page `robots: { index: false, follow: false, nocache: true }`** for `/login`, `/signup`, `/reset-password`, `/verify-email`, and `/s/[shareId]`. The dashboard adds `noimageindex`. The recipient page adds `noarchive` and `nosnippet`. This keeps private and ephemeral surfaces out of search indexes without hiding the marketing site. Files: each route's `layout.jsx`.
+
+### Authentication and authorization
+
+- **Three independent layers, each catching what the previous cannot.**
+    1. `proxy.js` (edge middleware) issues a `fetch` to `${API_BASE_URL}/api/auth/get-session` with the request's cookies, treats any non-2xx as anonymous, and redirects at the navigation layer. Its matcher is `['/dashboard/:path*', '/login', '/signup', '/reset-password']` and it explicitly bypasses `api/auth` and `api/v1` so it never doubles as an auth proxy. File: `proxy.js`.
+    2. `AuthGuard` and `GuestGuard` run after hydration. `AuthGuard` redirects anonymous users with `?redirectTo=<originalPath>` and unverified users to `/verify-email`. `GuestGuard` redirects signed-in users to `/dashboard` (or `/verify-email` if unverified). Both render `FullPageLoader` while SWR is pending to avoid a flash of unauthenticated content. Files: `components/auth/AuthGuard.jsx`, `components/auth/GuestGuard.jsx`.
+    3. SWR keys for protected data are gated on `session?.user` (`/api/v1/shares`, `/api/v1/subscriptions/tier`, etc.), so a stale tab that loses its session cannot accidentally hit authenticated endpoints. Files: `components/dashboard/OverviewClient.jsx`, `app/dashboard/shared/page.jsx`, `lib/useTier.js`.
+- **Open-redirect defense on `redirectTo`.** `sanitizeRedirect` rejects values that do not start with `/`, that start with `//` (protocol-relative), or that start with `/\` (backslash smuggling). The login and verify-email pages are the only consumers today. File: `lib/redirect.js`.
+- **Sign-out is wrapped, not inlined.** `performSignOut` calls `better-auth`'s `signOut`, captures the error, and returns `{ error }` instead of throwing. Three call sites use it: `app/verify-email/page.jsx`, `components/dashboard/SettingsClient.jsx` (session card and delete card). File: `lib/signOut.js`.
+- **Session source is the better-auth React client.** `authClient` is built once in `lib/auth-client.js` with `credentials: 'include'`, then `signIn`, `signUp`, `signOut`, `useSession`, and `resetPassword` are re-exported so the rest of the codebase imports a flat surface. File: `lib/auth-client.js`.
+
+### Encryption and zero-knowledge guarantees
+
+- **Cipher choice: XChaCha20-Poly1305 in `secretstream` mode.** XChaCha20's extended nonce removes nonce-reuse risk for a per-share key, Poly1305 provides AEAD on every chunk, and `secretstream` (vs one-shot `secretbox`) lets the pipeline stream plaintext through 1 MiB chunks without materializing the full file. Files: `lib/crypto/keys.js`, `lib/crypto/format.js`, `lib/pipeline/main.js`.
+- **Container format with a magic header and a version byte.** `OBSC` (4 bytes) + `version` (1 byte, currently `0x02`) + `flags` (1 byte, `WRAPPED = 0x01` indicates zip container) + `chunkSizeLog2` (1 byte) + reserved (1 byte) + 24-byte secretstream header. The download worker accepts legacy `0x01` (which was always wrapped) for backwards compatibility, but new uploads always write `0x02` with the `WRAPPED` flag. Files: `lib/crypto/format.js`, `lib/download/worker.js`.
+- **Two chunk sizes chosen for memory and network together.** Plaintext chunks are 1 MiB so the encryption pipeline never holds more than that in memory at a time. Parts are 16 MiB so each multipart PUT moves a meaningful payload without being rejected by storage providers. The 17-byte overhead per chunk (`CRYPTO_ABYTES`) is baked into the cipher chunk size. File: `lib/crypto/format.js`.
+- **Wrapped mode vs raw mode.** When there is exactly one file and `wrap` is false, the pipeline streams the file straight into the encryption buffer (no zip container). When there is more than one file (or `wrap` is true), the pipeline builds a streaming zip with `fflate`'s `Zip` and `ZipPassThrough`, interleaving each entry's read with the chunk encryption. The recipient worker also unzips, and falls back to raw emission if unzipping a single-file share ever fails. File: `lib/pipeline/main.js`, with the worker-side fallback in `lib/download/worker.js`.
+- **`yieldToMain` between iterations.** Both the raw-mode read loop and the wrapped-mode zip pipeline call `await new Promise(r => setTimeout(r, 0))` after each chunk so the main thread can render progress and process input. Without it, encrypting a large file would freeze the UI. File: `lib/pipeline/main.js`.
+- **Dynamic imports keep the crypto bundle off the critical path.** `useEncryptShare` only `import()`s `lib/crypto/keys.js`, `lib/pipeline/client.js` (the wrapper around `lib/pipeline/main.js`), `lib/shares.js`, and `lib/env.js` when the user clicks "Encrypt and Upload". libsodium-wrappers-sumo is the largest dependency in the project, so deferring it materially shortens initial load. Files: `components/share/useEncryptShare.js`, `lib/crypto/sodium.js`.
+- **Decryption runs in a module Web Worker.** `lib/download/worker.js` is spawned as `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })`, receives the CEK as a transferred `ArrayBuffer` (zero copy), and streams the response through libsodium. The main thread accumulates `file` and `fileBytes` messages and only holds plaintext after the worker posts it back. Files: `lib/download/useDownloadShare.js`, `lib/download/worker.js`.
+- **Progress throttling in the worker.** The worker emits `progress` no more than every 100 ms so the UI does not drown in postMessage traffic. The main thread additionally coalesces with `requestAnimationFrame` so the progress bar updates at most once per frame. Files: `lib/download/worker.js`, `components/share/useEncryptShare.js`.
+- **Abort is honored at every chunk boundary.** Both the encryption pipeline and the decryption worker check their abort flag at each chunk read, each zip callback, and each `crypto_secretstream_xchacha20poly1305_push`. The orchestrating hooks also abort the in-flight `fetch` via an `AbortController` so a mid-upload cancel propagates to multipart PUTs. Files: `lib/pipeline/main.js`, `lib/pipeline/client.js`, `lib/download/worker.js`, `components/share/useEncryptShare.js`, `lib/download/useDownloadShare.js`.
+- **The recipient page gates every render on `useIsClient` and a present CEK.** The page short-circuits to a "Missing decryption key" screen before any SWR fetch, so a user who pastes the URL without the fragment gets a clear error and never wastes a download-use. File: `app/s/[shareId]/page.jsx`.
+- **Consume-vs-refresh split for download URLs.** The recipient page calls `consumeShareDownload` once on first decrypt (which decrements `remainingUses` and returns a signed URL), and `fetchShareDownloadUrl` only to re-mint the URL when it has expired mid-flow. Both writes are mirrored into the local SWR cache so the metadata display stays consistent without a refetch. Files: `lib/download/index.js`, `app/s/[shareId]/page.jsx`.
+- **The "secured" guard on the ready card.** The share form mounts a `beforeunload` listener that fires only while `phase === 'ready'` and only if the user has not yet copied, downloaded, or native-shared the link (`securedRef`). The "New share" reset action is intercepted by a `ConfirmDialog` that warns the link will be lost. This is the only place the codebase trades a small UX interruption for a real safety guarantee. File: `components/share/ShareForm.jsx`.
+
+### Network and data access
+
+- **Two axios instances with different semantics.** `api` is the default, with `withCredentials: true` and raw server messages. `publicApi` is the unauthenticated variant with `humanizeMessages: true`, used by the recipient page so the raw `INVALID_CEK` and `EXPIRED` codes get humanized before they bubble up. Both share the same response interceptor that unwraps `{ success, data }` envelopes and normalizes errors into real `Error` instances with `code` and `status`. File: `lib/api.js`.
+- **Separate `putBlob` for multipart uploads.** Multipart PUTs go through a one-off `putBlob(url, blob, options)` that sets `Content-Type: application/octet-stream`, sets `maxRedirects: 0` (presigned URLs cannot follow), and uses `transformRequest: [data => data]` so axios does not try to JSON-encode the binary blob. This is also the only call that returns the raw response so the orchestrator can read the `ETag` header. File: `lib/api.js`.
+- **Three-attempt exponential backoff on part PUTs.** `useEncryptShare` retries each part up to 3 times with delays of 1s, 3s, and 9s. Aborts short-circuit immediately. After the final attempt the part is reported as an error and the pipeline tears down. File: `components/share/useEncryptShare.js`.
+- **Optimistic updates with revalidation on revoke.** Both `app/dashboard/shared/page.jsx` and `components/dashboard/OverviewClient.jsx` use SWR's `mutate(asyncFn, { revalidate: true })` to flip the local share to `REVOKED` synchronously, then call the server, then let the background revalidation reconcile. The user gets instant feedback even on a slow network.
+- **SWR config: 10s dedupe, 3 retries, focus revalidation by default, with per-hook opt-outs.** `SWRProvider` enables `revalidateOnFocus` and `shouldRetryOnError` for live dashboard data. `useTier` and `useDownloadShare` opt out of focus revalidation because subscription limits and streaming downloads should not refire on a tab switch. Files: `components/providers/SWRProvider.jsx`, `lib/useTier.js`.
+- **Plan fallback inside `useTier`.** The hook ships a `FALLBACK` constant with the FREE-plan limits and uses it whenever SWR returns `undefined`. This means every tier-sensitive surface renders with sensible FREE values during the initial null period and never flickers between "no plan" and "FREE". File: `lib/useTier.js`.
+
+### State, forms, and UI primitives
+
+- **`react-hook-form` is the single form library.** Every form (login, signup, reset, verify, settings name/email/password/delete, share options) uses it with `mode: 'onChange'`. Live password strength uses `useWatch` to drive the inline rules and the strength bars. The `useEditableField` hook wraps it to provide a "view / edit" toggle that resets the editing flag whenever `resetKey` (the server value) changes, so the card collapses back to display mode after a save. Files: auth and settings pages, plus `lib/useEditableField.js`.
+- **Reusable field class strings.** `inputClass`, `inputErrorClass`, `labelClass`, and `fieldClass(hasError)` are defined once in `lib/fieldClasses.js` and consumed by every form. Changing the focus ring or the error border in one place updates every form.
+- **`useIsClient` is a zero-cost hydration flag.** Built on `useSyncExternalStore` with `subscribe = () => () => {}` (no real subscription) and a snapshot that returns `true` on the client and `false` on the server. Preferred over `useEffect` because it produces no client/server mismatch warning and never re-renders. File: `lib/useIsClient.js`.
+- **Modal is a focus-managed dialog with a body scroll lock.** It sets focus on mount, listens for `Escape`, restores the previous `body.style.overflow` on close, and closes on backdrop click only when the click target is the backdrop itself. `ConfirmDialog` is a thin wrapper that adds cancel/confirm buttons and a destructive style. Files: `components/ui/Modal.jsx`, `components/ui/ConfirmDialog.jsx`.
+- **`MobileNav` locks scroll manually.** Rather than using the browser's `overflow: hidden` (which can cause layout shift on iOS), it sets `body.style.position = 'fixed'`, `top = -<scrollY>px`, and restores the previous scroll position on close. The `pathname` effect closes the drawer on every navigation. File: `components/dashboard/MobileNav.jsx`.
+- **`Container` is the single max-width wrapper.** Every marketing section uses it; no other file sets the section width. File: `components/layouts/Container.jsx`.
+- **Button styles are component classes, not utility soup.** `.btn-primary` and `.btn-secondary` are defined under `@layer components` in `app/globals.css` and referenced everywhere so the orange glow, the active scale, and the disabled opacity are uniform.
+
+### Performance and bundle hygiene
+
+- **Three heavy surfaces are split out via `next/dynamic`.** `LazyCobeGlobe` and `LazyShareForm` use `ssr: false` and a fallback. `useEncryptShare` further splits the crypto and pipeline modules behind a button click. The marketing page can render with the fonts and Sonner toaster and stay interactive while the heavier chunks load in the background. Files: `components/layouts/LazyCobeGlobe.jsx`, `components/share/LazyShareForm.jsx`, `components/share/useEncryptShare.js`.
+- **Package import optimization for icon-heavy libraries.** `next.config.js` sets `experimental.optimizePackageImports: ['lucide-react', 'sonner', 'better-auth']`, which lets Next.js tree-shake the unused exports and shrink the initial bundle.
+- **Image optimization with a year-long cache.** `next.config.js` configures AVIF and WebP first, an explicit `deviceSizes` and `imageSizes` array, and `minimumCacheTTL: 31536000`. The hero image is loaded with `priority`, `fetchPriority="high"`, and `quality={100}` so the LCP image is in cache before paint. File: `components/layouts/Banner.jsx`.
+- **API rewrite for single-domain deployments.** `next.config.js` rewrites `/api/:path*` to `${API_PROXY_TARGET}/api/:path*` so the client and the backend can live behind one domain in production while the frontend still calls relative `/api/...` paths during development.
+- **The cobe globe is gated on WebGL and `requestAnimationFrame`.** `CobeGlobe` checks for a `webgl` context, falls back silently if missing, and tears down the cobe instance plus the animation frame on unmount. The `dynamic` import prevents the cobe bundle from loading on screens that never render the globe. File: `components/layouts/CobeGlobe.jsx`.
+- **`pnpm-workspace.yaml` opts out of native builds.** `sharp: false` and `unrs-resolver: false` are set so pnpm does not try to compile the optional native bindings. This keeps CI installs fast and reproducible.
+
+### SEO, metadata, and discoverability
+
+- **Per-route `*-seo.js` files are co-located with the root layout.** Each export pair (`metadata` + `structuredData`) is a single object so the route's `layout.jsx` only needs to import both and inject the JSON-LD via `<StructuredData />`. Files: `app/landing-seo.js`, `app/login-seo.js`, `app/signup-seo.js`, plus the `layout.jsx` files that consume them.
+- **JSON-LD as a tiny helper, not a library.** `StructuredData` is a 4-line component that wraps `dangerouslySetInnerHTML` with the correct `type="application/ld+json"` attribute. File: `app/StructuredData.jsx`.
+- **Sitemap is server-rendered and static.** `app/sitemap.js` returns three entries with hardcoded change frequencies and priorities, anchored at the canonical production host.
+- **Open Graph images are pre-encoded in three formats.** `og-image.png`, `og-login.png`, and `og-signup.png` are the canonical 1200x630 PNGs; the `.webp` variants exist for browsers that prefer them. The `next/image` pipeline emits AVIF/WebP automatically from the PNG source. Files: `public/images/`, plus the `*-seo.js` files.
+- **Favicons resolve from the same source.** `app/icon.svg` is the canonical brand mark; the `app/layout.jsx` `icons` block wires `icon.svg`, `favicon.ico`, and `apple: /icons/icon.png` so every browser context picks the right one. Files: `app/layout.jsx`, `public/icons/`.
+
+### Tooling and conventions
+
+- **Flat ESLint config with Prettier as the final layer.** `eslint.config.mjs` spreads `nextVitals` and `nextTs` and ends with `eslint-config-prettier`, so any rule Prettier owns is turned off in ESLint. Keeps the two tools out of each other's way.
+- **Prettier with tabs and a generous line width.** `.prettierrc` sets `tabWidth: 4`, `useTabs: true`, `printWidth: 9999`, `bracketSameLine: true`, `singleQuote: true`, and `trailingComma: 'all'`. The `printWidth` of 9999 is the codebase's quiet admission that horizontal space is cheaper than a wrapped Tailwind class.
+- **Prettier ignores the lockfiles and `public/`.** `.prettierignore` skips `node_modules`, `.next`, `dist`, `build`, `coverage`, the lockfiles, the public directory (binary assets), and everything under `.env.*` except `.env.example`.
+- **`AGENTS.md` / `CLAUDE.md` are generated, not hand-written.** The block at the top of `AGENTS.md` is re-added by `next dev` and is referenced from `CLAUDE.md`. The project treats them as framework output, not project documentation.
+- **Error normalization happens in two places.** `humanizeServerMessage` rewrites ISO dates in server messages to relative phrases and cleans up artifacts like `on in 2 hours ago`. `formatErrorMessage` maps known server codes (`INVALID_EMAIL_OR_PASSWORD`, `USER_ALREADY_EXISTS`, `TOO_MANY_REQUESTS`, etc.) to user-friendly strings. Together they ensure the UI never shows a raw `INVALID_CREDENTIALS` or a server-side `Timestamps` object. File: `lib/formatError.js`.
+
+---
+
 ## Authentication and Authorization
 
 The implementation detail of every decision below is documented in [Architectural Decisions > Authentication and authorization](#authentication-and-authorization). This section is the operational reference: who can be where, and when.
@@ -837,17 +837,6 @@ Three places define visual status states because the semantics differ:
 
 ---
 
-## SEO and Discoverability
-
-- **Per-route metadata**: `landing-seo.js`, `login-seo.js`, and `signup-seo.js` are co-located next to the root layout and consumed by their respective `app/<route>/layout.jsx`.
-- **JSON-LD**: `StructuredData.jsx` is a tiny helper that injects a `<script type="application/ld+json">` block. It is used three times: landing (`WebApplication`), login (`LoginAction`), signup (`SignUpAction`).
-- **Sitemap**: `app/sitemap.js` produces a 3-entry sitemap (root, signup, login) with a weekly/monthly cadence.
-- **Robots**: `public/robots.txt` allows the entire site but disallows `/dashboard/*`, `/verify-email`, `/reset-password`, and `/s/`. The sitemap URL points at the deployed Vercel host.
-- **Open Graph**: Every page defines a custom `og-image` (`og-image.png`, `og-login.png`, `og-signup.png`) with a 1200x630 canvas.
-- **Favicons**: `app/icon.svg` is the source of truth, mirrored as `public/icons/icon.svg`, `public/icons/icon.png`, and `public/icons/icon.ico`. The `app/layout.jsx` icons block wires all three.
-
----
-
 ## Environment Variables
 
 | Name                  | Default                               | Purpose                                                                                                                             |
@@ -911,6 +900,17 @@ The application is deployed to Vercel. The Vercel project:
 - `experimental.optimizePackageImports: ['lucide-react', 'sonner', 'better-auth']` so tree-shaking can drop unused icon code.
 - Image optimization with AVIF and WebP first, device sizes that match common breakpoints, and a 1-year `minimumCacheTTL`.
 - An `/api/:path*` rewrite to `API_PROXY_TARGET` so a single domain can host both client and API in production.
+
+---
+
+## SEO and Discoverability
+
+- **Per-route metadata**: `landing-seo.js`, `login-seo.js`, and `signup-seo.js` are co-located next to the root layout and consumed by their respective `app/<route>/layout.jsx`.
+- **JSON-LD**: `StructuredData.jsx` is a tiny helper that injects a `<script type="application/ld+json">` block. It is used three times: landing (`WebApplication`), login (`LoginAction`), signup (`SignUpAction`).
+- **Sitemap**: `app/sitemap.js` produces a 3-entry sitemap (root, signup, login) with a weekly/monthly cadence.
+- **Robots**: `public/robots.txt` allows the entire site but disallows `/dashboard/*`, `/verify-email`, `/reset-password`, and `/s/`. The sitemap URL points at the deployed Vercel host.
+- **Open Graph**: Every page defines a custom `og-image` (`og-image.png`, `og-login.png`, `og-signup.png`) with a 1200x630 canvas.
+- **Favicons**: `app/icon.svg` is the source of truth, mirrored as `public/icons/icon.svg`, `public/icons/icon.png`, and `public/icons/icon.ico`. The `app/layout.jsx` icons block wires all three.
 
 ---
 
