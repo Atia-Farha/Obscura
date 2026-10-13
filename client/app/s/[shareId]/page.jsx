@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Download, FileText, KeyRound, ShieldAlert, ShieldCheck } from 'lucide-react';
@@ -10,18 +10,21 @@ import { decodeCEK } from '../../../lib/crypto/keys';
 import { fetchShare, fetchShareDownloadUrl } from '../../../lib/download';
 import { useDownloadShare } from '../../../lib/download/useDownloadShare';
 import { formatBytes } from '../../../lib/format';
-import { formatErrorMessage } from '../../../lib/formatError';
 import { formatRelativeTime } from '../../../lib/time';
+
+const emptySubscribe = () => () => { };
+const useIsClient = () => useSyncExternalStore(emptySubscribe, () => true, () => false);
 
 export default function SharePage() {
 	const params = useParams();
 	const shareId = params?.shareId;
+	const isClient = useIsClient();
 
 	const cekBase64 = useMemo(() => {
-		if (typeof window === 'undefined') return null;
+		if (!isClient || typeof window === 'undefined') return null;
 		const raw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
 		return raw || null;
-	}, []);
+	}, [isClient]);
 
 	const [metadataState, setMetadataState] = useState({ status: 'loading', payload: null, error: null });
 	const [downloadUrl, setDownloadUrl] = useState(null);
@@ -72,7 +75,7 @@ export default function SharePage() {
 			const cekBytes = await decodeCEK(cekBase64);
 			await download({ url: downloadUrl, cekBytes });
 		} catch (err) {
-			toast.error(formatErrorMessage(err, 'Could not start download.'));
+			toast.error(err?.message ?? 'Could not start download.');
 		}
 	};
 
@@ -84,7 +87,7 @@ export default function SharePage() {
 			setDownloadUrl(data.downloadUrl ?? null);
 			toast.success('Download link refreshed.');
 		} catch (err) {
-			toast.error(formatErrorMessage(err, 'Could not refresh download link.'));
+			toast.error(err?.message ?? 'Could not refresh download link.');
 		}
 	};
 
@@ -94,7 +97,8 @@ export default function SharePage() {
 		const url = URL.createObjectURL(result.blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = metadataState.payload?.suggestedName ?? 'shared-files.zip';
+		a.download = result?.fileName ?? metadataState.payload?.suggestedName ?? 'shared-files.zip';
+
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
@@ -105,11 +109,7 @@ export default function SharePage() {
 		return () => abort();
 	}, [abort]);
 
-	if (!cekBase64) {
-		return <MissingKeyScreen />;
-	}
-
-	if (metadataState.status === 'loading') {
+	if (!isClient || metadataState.status === 'loading') {
 		return (
 			<ScreenShell>
 				<Panel>
@@ -121,15 +121,19 @@ export default function SharePage() {
 		);
 	}
 
+	if (!cekBase64) {
+		return <MissingKeyScreen />;
+	}
+
 	if (metadataState.status === 'error') {
 		return <ShareErrorScreen error={metadataState.error} />;
 	}
 
 	const meta = metadataState.payload ?? {};
-
 	const expiresInLabel = meta.expiresAt ? formatRelativeTime(meta.expiresAt) : null;
 
 	return (
+		
 		<ScreenShell>
 			<Panel>
 				<Logo size="lg" className="mx-auto mb-5 justify-center" />
@@ -191,7 +195,7 @@ export default function SharePage() {
 
 				{downloadStatus === 'error' && (
 					<div className="mt-6 space-y-3">
-						<div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-[12px] leading-relaxed text-red-400">{formatErrorMessage(downloadError, 'Decryption failed.')}</div>
+						<div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-[12px] leading-relaxed text-red-400">{downloadError?.message ?? 'Decryption failed.'}</div>
 
 						<button type="button" onClick={handleStartDownload} className="btn-secondary w-full">
 							Try again
@@ -248,7 +252,7 @@ function MissingKeyScreen() {
 }
 
 function ShareErrorScreen({ error }) {
-	const message = formatErrorMessage(error, 'This share is unavailable.');
+	const message = error?.message ?? 'This share is unavailable.';
 	const isNotFound = error?.status === 404 || /not found/i.test(message);
 	const isGone = error?.status === 410 || /expired/i.test(message) || /revoked/i.test(message);
 

@@ -1,4 +1,3 @@
-import { Unzip, UnzipPassThrough } from 'fflate';
 import { getSodium } from '../crypto/sodium.js';
 import { MAGIC, FORMAT_VERSION, CHUNK_SIZE_LOG2, PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, SECRETSTREAM_HEADER_BYTES, OBJECT_HEADER_SIZE } from '../crypto/format.js';
 
@@ -70,45 +69,13 @@ function startDecrypt(headerBuf, cekBytes, reader, carry) {
 	const ssHeader = headerBuf.subarray(8, 8 + SECRETSTREAM_HEADER_BYTES);
 
 	getSodium().then((sodium) => {
-		const { state: ssState } = sodium.crypto_secretstream_xchacha20poly1305_init_pull(ssHeader, cekBytes);
+		const pullRes = sodium.crypto_secretstream_xchacha20poly1305_init_pull(ssHeader, cekBytes);
+		const ssState = typeof pullRes === 'object' && pullRes?.state ? pullRes.state : pullRes;
 
 		const cipherChunkSize = PLAINTEXT_CHUNK_SIZE + CRYPTO_ABYTES;
-
 		let buffer = carry.byteLength > 0 ? new Uint8Array(carry) : new Uint8Array(0);
 
-		const unzip = new Unzip((fnErr, data) => {
-			if (fnErr) {
-				self.postMessage({ type: 'error', payload: { message: `Unzip failed: ${fnErr.message}` } });
-				return;
-			}
-
-			const blobs = [];
-			for (const [name, stream] of data) {
-				if (stream instanceof UnzipPassThrough) {
-					stream.ondata = (err, chunk) => {
-						if (err) {
-							self.postMessage({ type: 'error', payload: { message: `Stream failed for ${name}: ${err.message}` } });
-							return;
-						}
-						blobs.push(new Blob([chunk], { type: 'application/octet-stream' }));
-					};
-					stream.start();
-				} else {
-					blobs.push(new Blob([stream], { type: 'application/octet-stream' }));
-				}
-			}
-
-			const blob = new Blob(blobs, { type: 'application/zip' });
-			self.postMessage({ type: 'done', payload: { blob } });
-		});
-
-		const feedPlain = (plain) => {
-			unzip.push(plain, false);
-		};
-
-		const finalize = () => {
-			unzip.push(new Uint8Array(0), true);
-		};
+		const decryptedChunks = [];
 
 		const pump = async () => {
 			try {
@@ -121,7 +88,8 @@ function startDecrypt(headerBuf, cekBytes, reader, carry) {
 							if (buffer.byteLength > 0) {
 								throw new Error(`Truncated cipher stream: ${buffer.byteLength} bytes remaining.`);
 							}
-							finalize();
+							const blob = new Blob(decryptedChunks, { type: 'application/zip' });
+							self.postMessage({ type: 'done', payload: { blob } });
 							return;
 						}
 
@@ -134,7 +102,9 @@ function startDecrypt(headerBuf, cekBytes, reader, carry) {
 					const cipher = buffer.subarray(0, cipherChunkSize);
 					const result = sodium.crypto_secretstream_xchacha20poly1305_pull(ssState, cipher, null);
 
-					feedPlain(result.message);
+					if (result.message && result.message.byteLength > 0) {
+						decryptedChunks.push(result.message);
+					}
 
 					buffer = buffer.subarray(cipherChunkSize);
 				}
@@ -144,5 +114,7 @@ function startDecrypt(headerBuf, cekBytes, reader, carry) {
 		};
 
 		pump();
+	}).catch((err) => {
+		if (!aborted) self.postMessage({ type: 'error', payload: { message: err?.message ?? String(err) } });
 	});
 }
