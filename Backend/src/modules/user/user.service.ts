@@ -3,6 +3,11 @@ import { prisma } from "../../lib/prisma";
 import { AppError, ErrorCodes } from "../../lib/errors";
 import { IUpdateProfileInput } from "./user.interface";
 import { deleteObjectFromR2 } from "../../lib/r2";
+import { config } from "../../config";
+import { Resend } from "resend";
+import crypto from "crypto";
+
+const resend = new Resend(config.resend_api_key || process.env.RESEND_API_KEY);
 
 // Get My Profile
 export async function getMyProfileService(userId: string) {
@@ -20,14 +25,21 @@ export async function getMyProfileService(userId: string) {
   });
 
   if (!user) {
-    throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "User profile not found");
+    throw new AppError(
+      404,
+      ErrorCodes.SHARE_NOT_FOUND,
+      "User profile not found",
+    );
   }
 
   return user;
 }
 
 // Update Profile Name
-export async function updateMyProfileService(userId: string, data: IUpdateProfileInput) {
+export async function updateMyProfileService(
+  userId: string,
+  data: IUpdateProfileInput,
+) {
   const updated = await prisma.user.update({
     where: { id: userId },
     data: {
@@ -44,20 +56,77 @@ export async function updateMyProfileService(userId: string, data: IUpdateProfil
   return updated;
 }
 
-// Delete My Account & Cleanup Files
-export async function deleteMyAccountService(userId: string) {
+export async function requestDeleteAccountService(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user)
+    throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "User not found");
+
+  const token = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // ১৫ মিনিট মেয়াদ
+
+  await prisma.verification.create({
+    data: {
+      identifier: `delete-account:${userId}`,
+      value: token,
+      expiresAt,
+    },
+  });
+
+  const backendBase =
+    process.env.BETTER_AUTH_URL || "https://obscura-backend-olive.vercel.app";
+  const confirmUrl = `${backendBase}/api/v1/user/delete-confirm?token=${token}&userId=${userId}`;
+
+  await resend.emails.send({
+    from: "Obscura Security <onboarding@resend.dev>",
+    to: user.email,
+    subject: "Confirm Account Deletion - Obscura",
+    html: `
+      <h2>Delete Obscura Account</h2>
+      <p>Hello ${user.name || "User"}, you requested to permanently delete your account.</p>
+      <p>If you are sure, please click the button below within 15 minutes to permanently wipe your account and all data:</p>
+      <p style="margin: 25px 0;">
+        <a href="${confirmUrl}" style="background-color: #ef4444; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Permanently Delete My Account</a>
+      </p>
+      <p style="margin-top:20px;color:#888;font-size:12px;">If you didn't request this, you can safely ignore this email. Your account remains secure.</p>
+    `,
+  });
+
+  return { message: "Confirmation link sent to your email" };
+}
+
+export async function confirmDeleteAccountService(
+  userId: string,
+  token: string,
+) {
+  const record = await prisma.verification.findFirst({
+    where: {
+      identifier: `delete-account:${userId}`,
+      value: token,
+      expiresAt: { gt: new Date() },
+    },
+  });
+
+  if (!record) {
+    throw new AppError(
+      400,
+      ErrorCodes.VALIDATION_FAILED,
+      "Invalid or expired deletion link.",
+    );
+  }
+
   const shares = await prisma.share.findMany({
     where: { userId },
     select: { objectKey: true },
   });
-
-  for (const share of shares) {
-    deleteObjectFromR2(share.objectKey).catch(() => {});
+  for (const s of shares) {
+    deleteObjectFromR2(s.objectKey).catch(() => {});
   }
 
-  await prisma.user.delete({
-    where: { id: userId },
-  });
+  await prisma.user.delete({ where: { id: userId } });
+  await prisma.verification.delete({ where: { id: record.id } });
 
-  return { message: "Account deleted successfully" };
+  return {
+    message:
+      "Your account and all associated files have been permanently deleted.",
+  };
 }

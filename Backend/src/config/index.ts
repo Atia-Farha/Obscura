@@ -22,4 +22,6 @@ export const config = {
   r2_access_key_id: process.env.R2_ACCESS_KEY_ID!,
   r2_secret_access_key: process.env.R2_SECRET_ACCESS_KEY!,
   r2_bucket: process.env.R2_BUCKET!,
+
+    resend_api_key: process.env.RESEND_API_KEY || "",
 };
