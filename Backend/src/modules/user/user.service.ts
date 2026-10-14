@@ -1,5 +1,6 @@
 // src/modules/user/user.service.ts
 import bcrypt from "bcrypt";
+import { verifyPassword } from "better-auth/crypto";
 import { prisma } from "../../lib/prisma";
 import { AppError, ErrorCodes } from "../../lib/errors";
 import { IUpdateProfileInput } from "./user.interface";
@@ -85,13 +86,26 @@ export async function requestDeleteAccountService(
         "Password is required to delete your account.",
       );
     }
-    const passwordMatches = await bcrypt.compare(password, passwordHash);
+
+    let passwordMatches = false;
+    try {
+      // 1. Better-Auth's native scrypt verification
+      passwordMatches = await verifyPassword({ hash: passwordHash, password });
+    } catch {
+      passwordMatches = false;
+    }
+
+    // 2. Fallback to bcrypt (for legacy or seeded demo accounts)
     if (!passwordMatches) {
-      throw new AppError(
-        403,
-        ErrorCodes.FORBIDDEN,
-        "Password is incorrect.",
-      );
+      try {
+        passwordMatches = await bcrypt.compare(password, passwordHash);
+      } catch {
+        passwordMatches = false;
+      }
+    }
+
+    if (!passwordMatches) {
+      throw new AppError(403, ErrorCodes.FORBIDDEN, "Password is incorrect.");
     }
   }
 
@@ -108,7 +122,8 @@ export async function requestDeleteAccountService(
   await prisma.user.delete({ where: { id: userId } });
 
   return {
-    message: "Your account and all associated files have been permanently deleted.",
+    message:
+      "Your account and all associated files have been permanently deleted.",
   };
 }
 
