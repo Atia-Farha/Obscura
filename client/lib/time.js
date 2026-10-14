@@ -40,3 +40,9 @@ export function formatRelativeTime(input) {
 	if (abs < 2_592_000_000) return rtf.format(Math.round(diffMs / 86_400_000), 'day');
 	return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
+
+export function isPast(input) {
+	const date = toDate(input);
+	if (!date) return false;
+	return date.getTime() < Date.now();
+}

@@ -8,7 +8,7 @@ import { CheckCircle2, Clock, Link2, RefreshCw, ShieldOff, XCircle } from 'lucid
 import { formatBytes } from '../../../lib/format';
 import { formatErrorMessage } from '../../../lib/formatError';
 import { revokeShare } from '../../../lib/shares';
-import { formatRelativeTime } from '../../../lib/time';
+import { formatRelativeTime, isPast } from '../../../lib/time';
 import { useTier } from '../../../lib/useTier';
 import { useSession } from '../../../lib/auth-client';
 import Spinner from '../../../components/ui/Spinner';
@@ -88,7 +88,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 				{share.expiresAt && (
 					<span className="flex items-center gap-1.5">
 						<Clock size={12} className="text-tertiary/80" />
-						Expires {formatRelativeTime(share.expiresAt)}
+						{isPast(share.expiresAt) ? 'Expired' : 'Expires'} {formatRelativeTime(share.expiresAt)}
 					</span>
 				)}
 
