@@ -43,7 +43,12 @@ export default function SignUp() {
 		});
 
 		if (error) {
-			toast.error(formatErrorMessage(error, "Couldn't create your account. Try again."));
+			const errorMsg = error?.message || (typeof error?.error === 'string' ? error.error : '') || formatErrorMessage(error, "Couldn't create your account. Try again.");
+			toast.error(errorMsg);
+
+			if (error?.status === 400 || errorMsg.toLowerCase().includes('already exists') || errorMsg.toLowerCase().includes('in use')) {
+				setError('email', { message: 'An account with this email already exists. Please log in.' });
+			}
 			return;
 		}
 
