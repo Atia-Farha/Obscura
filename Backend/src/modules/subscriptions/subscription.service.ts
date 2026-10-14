@@ -106,6 +106,7 @@ const createCheckOutSession = async (
 
 const createCustomerPortalSession = async (
   userId: string,
+  flow?: string,
 ): Promise<IPortalSessionResponse> => {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
@@ -113,15 +114,46 @@ const createCustomerPortalSession = async (
   });
 
   const customerId = user.subscription?.stripeCustomerId;
+  const subscriptionId = user.subscription?.stripeSubscriptionId;
 
   if (!customerId) {
     throw new AppError(400, "You do not have an active billing profile!");
   }
 
-  const portalSession = await stripe.billingPortal.sessions.create({
-    customer: customerId,
-    return_url: `${config.app_url}/dashboard`,
-  });
+  const defaultReturnUrl = `${config.app_url}/dashboard/settings?tab=subscription`;
+
+  let portalSession;
+  if (flow === "cancel" && subscriptionId) {
+    try {
+      portalSession = await stripe.billingPortal.sessions.create({
+        customer: customerId,
+        return_url: defaultReturnUrl,
+        flow_data: {
+          type: "subscription_cancel",
+          subscription_cancel: {
+            subscription: subscriptionId,
+          },
+          after_completion: {
+            type: "redirect",
+            redirect: {
+              return_url: `${config.app_url}/dashboard?subscription=cancelled`,
+            },
+          },
+        },
+      });
+    } catch {
+      // If subscription was already marked canceled or flow not supported, fallback to standard portal
+      portalSession = await stripe.billingPortal.sessions.create({
+        customer: customerId,
+        return_url: defaultReturnUrl,
+      });
+    }
+  } else {
+    portalSession = await stripe.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: defaultReturnUrl,
+    });
+  }
 
   return {
     url: portalSession.url,
@@ -153,6 +185,36 @@ const handleStripeWebhook = async (event: any) => {
             stripeCustomerId: customerId,
             stripeSubscriptionId: subscriptionId,
             periodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          },
+        });
+      }
+      break;
+    }
+
+    case "customer.subscription.updated": {
+      const subscription = event.data.object;
+      const customerId = subscription.customer as string;
+      const status = subscription.status;
+      const currentPeriodEnd = subscription.current_period_end
+        ? new Date(subscription.current_period_end * 1000)
+        : null;
+
+      if (status === "canceled" || status === "unpaid") {
+        await prisma.subscription.updateMany({
+          where: { stripeCustomerId: customerId },
+          data: {
+            plan: "FREE",
+            status: "canceled",
+            periodEnd: null,
+          },
+        });
+      } else if (status === "active") {
+        await prisma.subscription.updateMany({
+          where: { stripeCustomerId: customerId },
+          data: {
+            plan: "PRO",
+            status: "active",
+            periodEnd: currentPeriodEnd,
           },
         });
       }

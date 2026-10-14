@@ -8,7 +8,7 @@ import { verificationEmailTemplate } from "../templates/verificationEmail";
 import { resetPasswordEmailTemplate } from "../templates/resetPasswordEmail";
 
 // Nodemailer Gmail SMTP Transporter
-const transporter = nodemailer.createTransport({
+export const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
     user: process.env.SMTP_USER,
@@ -137,7 +137,9 @@ export const auth = betterAuth({
     async sendVerificationEmail({ user, url }: { user: any; url: string }) {
       const frontendOrigin = config.app_url || "http://localhost:3000";
       const parsedUrl = new URL(url);
-      const verificationLink = `${frontendOrigin}/verify-email${parsedUrl.search}`;
+      const token = parsedUrl.searchParams.get("token") || "";
+      const loginCallback = `${frontendOrigin}/login?verified=true&email=${encodeURIComponent(user.email)}`;
+      const verificationLink = `${frontendOrigin}/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(loginCallback)}`;
 
       console.log(`✉️ Verification link for ${user.email}: ${verificationLink}`);
       try {
