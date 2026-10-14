@@ -85,10 +85,17 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 					{share.usedCount ?? 0} / {share.maxUses == null ? '∞' : share.maxUses} uses
 				</span>
 
-				{share.expiresAt && (
+				{share.status === 'ACTIVE' && share.expiresAt && !isPast(share.expiresAt) && (
 					<span className="flex items-center gap-1.5">
 						<Clock size={12} className="text-tertiary/80" />
-						{isPast(share.expiresAt) ? 'Expired' : 'Expires'} {formatRelativeTime(share.expiresAt)}
+						Expires {formatRelativeTime(share.expiresAt)}
+					</span>
+				)}
+
+				{(share.status === 'EXPIRED' || (share.status === 'ACTIVE' && isPast(share.expiresAt))) && (
+					<span className="flex items-center gap-1.5 text-red-400">
+						<Clock size={12} className="text-red-400/80" />
+						Expired {share.expiresAt ? formatRelativeTime(share.expiresAt) : ''}
 					</span>
 				)}
 

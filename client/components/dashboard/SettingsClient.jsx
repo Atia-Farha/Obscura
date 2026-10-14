@@ -2,7 +2,7 @@
 
 import { AlertTriangle, CreditCard, LogOut, Pencil, Sparkles, Trash2, User } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -61,6 +61,14 @@ const SettingsClient = () => {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const activeTab = searchParams?.get('tab') === 'subscription' ? 'subscription' : 'general';
+
+	useEffect(() => {
+		if (searchParams?.get('emailChanged') === 'true') {
+			toast.success('Your email address has been successfully verified and updated!');
+			refetchSession?.();
+			router.replace('/dashboard/settings', { scroll: false });
+		}
+	}, [searchParams, refetchSession, router]);
 
 	const switchTab = (tab) => {
 		router.replace(`/dashboard/settings?tab=${tab}`, { scroll: false });
@@ -356,21 +364,31 @@ function NameCard({ user, refetchSession }) {
 }
 
 function EmailCard({ user }) {
-	const router = useRouter();
+	const [pendingEmail, setPendingEmail] = useState('');
 
 	const { register, errors, isSubmitting, isEditing, start, cancel, submit } = useEditableField({
 		defaultValues: { email: user?.email ?? '' },
 		resetKey: user?.email,
 		onSubmit: async (data) => {
-			const { error } = await authClient.changeEmail({ newEmail: data.email });
+			const targetEmail = data.email?.trim();
+			if (targetEmail?.toLowerCase() === user?.email?.toLowerCase()) {
+				cancel();
+				return false;
+			}
+
+			const { error } = await authClient.changeEmail({
+				newEmail: targetEmail,
+				callbackURL: '/dashboard/settings?emailChanged=true',
+			});
 
 			if (error) {
 				toast.error(formatErrorMessage(error, 'Couldn’t update your email address.'));
 				return false;
 			}
 
-			toast.success('Email address updated. Check your new inbox to verify.');
-			router.push('/verify-email');
+			setPendingEmail(targetEmail);
+			cancel();
+			toast.success('Verification link sent to your new email. Please check your inbox.');
 		},
 	});
 
@@ -409,6 +427,12 @@ function EmailCard({ user }) {
 								</button>
 							)}
 						</div>
+
+						{pendingEmail && (
+							<div className="mt-2.5 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-300">
+								Verification pending for <strong>{pendingEmail}</strong>. Please check that inbox to confirm.
+							</div>
+						)}
 
 						{errors.email ? <p className="mt-1.5 text-[12px] text-red-400">{errors.email.message}</p> : <p className="mt-2 text-[12px] leading-relaxed text-secondary">Your email address is used for account security, sign-in, and receipt notifications.</p>}
 					</div>

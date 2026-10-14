@@ -18,11 +18,14 @@ import { Card } from '../ui/Card';
 import PageLoader from '../ui/PageLoader';
 import Spinner from '../ui/Spinner';
 
-function timeUntilExpiry(expiresAt) {
+function timeUntilExpiry(expiresAt, status) {
+	if (status === 'REVOKED' || status === 'EXHAUSTED' || status === 'FAILED') {
+		return { label: '—', urgent: false };
+	}
 	if (!expiresAt) return { label: '—', urgent: false };
 	const ms = new Date(expiresAt).getTime() - Date.now();
 	if (Number.isNaN(ms)) return { label: '—', urgent: false };
-	if (ms <= 0) return { label: 'Expired', urgent: true };
+	if (ms <= 0 || status === 'EXPIRED') return { label: 'Expired', urgent: true };
 	const hrs = Math.floor(ms / 3_600_000);
 	if (hrs < 1) return { label: `${Math.max(0, Math.floor(ms / 60_000))}m left`, urgent: true };
 	if (hrs < 24) return { label: `${hrs}h left`, urgent: false };
@@ -336,7 +339,7 @@ function OverviewShareRow({ share, onRevoke, isRevoking }) {
 	const shortId = share.id?.slice(0, 8) ?? '—';
 	const fileCount = share.fileCount ?? 0;
 	const canRevoke = share.status === 'ACTIVE' || share.status === 'UPLOADING';
-	const expiry = timeUntilExpiry(share.expiresAt);
+	const expiry = timeUntilExpiry(share.expiresAt, share.status);
 
 	return (
 		<tr className="group transition-colors duration-500 hover:bg-quaternary/15">
