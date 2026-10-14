@@ -335,7 +335,7 @@ function StatusBadge({ status }) {
 function OverviewShareRow({ share, onRevoke, isRevoking }) {
 	const shortId = share.id?.slice(0, 8) ?? '—';
 	const fileCount = share.fileCount ?? 0;
-	const isActive = share.status === 'ACTIVE';
+	const canRevoke = share.status === 'ACTIVE' || share.status === 'UPLOADING';
 	const expiry = timeUntilExpiry(share.expiresAt);
 
 	return (
@@ -368,10 +368,10 @@ function OverviewShareRow({ share, onRevoke, isRevoking }) {
 
 			<td className="px-6 py-3.5">
 				<div className="flex items-center justify-end gap-1.5">
-					{isActive && (
-						<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title="Revoke this share" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/5 px-2 text-[11px] font-semibold text-red-400 transition-colors duration-500 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
+					{canRevoke && (
+						<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title={share.status === 'UPLOADING' ? 'Cancel this upload' : 'Revoke this share'} className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/5 px-2 text-[11px] font-semibold text-red-400 transition-colors duration-500 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
 							{isRevoking ? <Spinner size="sm" /> : <ShieldOff size={11} />}
-							Revoke
+							{share.status === 'UPLOADING' ? 'Cancel' : 'Revoke'}
 						</button>
 					)}
 				</div>

@@ -163,10 +163,17 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 		pipeline.start(rawFiles, cekBytes);
 	};
 
+
+
 	const abortShare = async () => {
 		abortedRef.current = true;
 		pipelineRef.current?.abort();
 		abortControllerRef.current?.abort();
+
+		if (shareIdRef.current) {
+			const { revokeShare } = await import('../../lib/shares.js');
+			revokeShare(shareIdRef.current).catch(() => { });
+		}
 
 		emit('aborted');
 	};
