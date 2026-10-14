@@ -37,10 +37,10 @@ function UpgradeBanner() {
 		setLoading(true);
 		try {
 			const result = await createCheckoutSession();
-			if (result?.url) window.location.href = result.url;
+			if (result?.url) window.open(result.url, '_blank', 'noopener,noreferrer');
 			else toast.error('Could not start checkout. Please try again.');
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not start checkout.');
+			toast.error(formatErrorMessage(err, 'Could not start checkout.'));
 		} finally {
 			setLoading(false);
 		}

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -20,6 +21,7 @@ const STRENGTH_BARS = [0, 1, 2, 3];
 
 export default function SignUp() {
 	const router = useRouter();
+	const [signUpInFlight, setSignUpInFlight] = useState(false);
 
 	const {
 		register,
@@ -33,26 +35,33 @@ export default function SignUp() {
 	const validators = getPasswordValidators();
 
 	async function onSignUp(data) {
+		if (signUpInFlight) return;
+		setSignUpInFlight(true);
+
 		const { name, email, password: pwd } = data;
 
-		const { error } = await signUp.email({
-			name,
-			email,
-			password: pwd,
-			callbackURL: '/dashboard',
-		});
+		const promise = signUp
+			.email({
+				name,
+				email,
+				password: pwd,
+				callbackURL: '/dashboard',
+			})
+			.then(({ error }) => {
+				if (error) throw error;
+			});
 
-		if (error) {
-			const errorMsg = error?.message || (typeof error?.error === 'string' ? error.error : '') || formatErrorMessage(error, "Couldn't create your account. Try again.");
-			toast.error(errorMsg);
-
-			if (error?.status === 400 || errorMsg.toLowerCase().includes('already exists') || errorMsg.toLowerCase().includes('in use')) {
-				setError('email', { message: 'An account with this email already exists. Please log in.' });
-			}
+		try {
+			await toast
+				.promise(promise, {
+					loading: 'Creating your account…',
+					error: (err) => formatErrorMessage(err, "Couldn't create your account. Try again."),
+					finally: () => setSignUpInFlight(false),
+				})
+				.unwrap();
+		} catch {
 			return;
 		}
-
-		toast.success('Account created! Please verify your email.');
 
 		router.push(`/verify-email?email=${encodeURIComponent(email)}`);
 	}
@@ -193,7 +202,7 @@ export default function SignUp() {
 										{errors.confirmPassword && <p className="mt-1.5 text-[11px] text-red-400">{errors.confirmPassword.message}</p>}
 									</div>
 
-									<button type="submit" disabled={isSubmitting} className="btn-primary mt-2 w-full">
+									<button type="submit" disabled={isSubmitting || signUpInFlight} className="btn-primary mt-2 w-full">
 										{isSubmitting ? 'Creating…' : 'Sign up'}
 									</button>
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -20,14 +20,25 @@ import { sanitizeRedirect } from '../../lib/redirect';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const LOGIN_ERROR_MESSAGES = {
+	invalid_reset_link: 'That reset link is invalid or has expired. Please request a new one.',
+	verification_failed: 'We could not verify your email. The link may have expired.',
+};
+
 function SignInForm() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 
 	const verifiedParam = searchParams.get('verified');
 	const emailParam = searchParams.get('email');
+	const errorParam = searchParams.get('error');
 
 	const [showForgotModal, setShowForgotModal] = useState(false);
+	const [signInInFlight, setSignInInFlight] = useState(false);
+	const [forgotInFlight, setForgotInFlight] = useState(false);
+
+	const lastHandledVerified = useRef(null);
+	const lastHandledError = useRef(null);
 
 	const {
 		register,
@@ -37,10 +48,18 @@ function SignInForm() {
 	} = useForm({ defaultValues: { email: emailParam || '', password: '' } });
 
 	useEffect(() => {
-		if (verifiedParam === 'true') {
-			toast.success('Email verified successfully! Please log in to continue.');
+		if (verifiedParam === 'true' && lastHandledVerified.current !== verifiedParam) {
+			lastHandledVerified.current = verifiedParam;
+			toast.success('Email verified! Please log in to continue.');
 		}
 	}, [verifiedParam]);
+
+	useEffect(() => {
+		if (errorParam && LOGIN_ERROR_MESSAGES[errorParam] && lastHandledError.current !== errorParam) {
+			lastHandledError.current = errorParam;
+			toast.error(LOGIN_ERROR_MESSAGES[errorParam]);
+		}
+	}, [errorParam]);
 
 	useEffect(() => {
 		if (emailParam) {
@@ -55,42 +74,57 @@ function SignInForm() {
 		formState: { errors: forgotErrors, isSubmitting: isForgotSubmitting },
 	} = useForm({ defaultValues: { forgotEmail: '' } });
 
-	const [forgotSent, setForgotSent] = useState(false);
-
 	function closeForgotModal() {
 		setShowForgotModal(false);
-		setForgotSent(false);
 		resetForgot({ forgotEmail: '' });
 	}
 
 	async function onSignIn(data) {
-		const { error } = await signIn.email({
-			email: data.email,
-			password: data.password,
+		if (signInInFlight) return;
+		setSignInInFlight(true);
+
+		const promise = signIn.email({ email: data.email, password: data.password }).then(({ error }) => {
+			if (error) throw error;
 		});
 
-		if (error) {
-			toast.error(formatErrorMessage(error, 'Incorrect email or password.'));
+		try {
+			await toast
+				.promise(promise, {
+					loading: 'Signing in…',
+					error: (err) => formatErrorMessage(err, 'Incorrect email or password.'),
+					finally: () => setSignInInFlight(false),
+				})
+				.unwrap();
+		} catch {
 			return;
 		}
 
-		const redirectTo = sanitizeRedirect(searchParams.get('redirectTo'));
-
-		router.replace(redirectTo);
+		router.replace(sanitizeRedirect(searchParams.get('redirectTo')));
 	}
 
 	async function onForgotSubmit(data) {
-		const { error } = await authClient.requestPasswordReset({
-			email: data.forgotEmail,
-			redirectTo: '/reset-password',
+		if (forgotInFlight) return;
+		setForgotInFlight(true);
+
+		const promise = authClient
+			.requestPasswordReset({
+				email: data.forgotEmail,
+				redirectTo: '/reset-password',
+			})
+			.then(({ error }) => {
+				if (error) throw error;
+			});
+
+		await toast.promise(promise, {
+			loading: 'Sending reset link…',
+			success: 'If an account exists for that email, a reset link is on its way.',
+			error: (err) => formatErrorMessage(err, 'Something went wrong. Try again.'),
+			finally: () => {
+				setForgotInFlight(false);
+				setShowForgotModal(false);
+				resetForgot({ forgotEmail: '' });
+			},
 		});
-
-		if (error) {
-			toast.error(formatErrorMessage(error, 'Something went wrong. Try again.'));
-			return;
-		}
-
-		setForgotSent(true);
 	}
 
 	return (
@@ -162,7 +196,7 @@ function SignInForm() {
 								{errors.password && <p className="mt-1.5 text-[11px] text-red-400">{errors.password.message}</p>}
 							</div>
 
-							<button type="submit" disabled={isSubmitting} className="btn-primary mt-2 w-full">
+							<button type="submit" disabled={isSubmitting || signInInFlight} className="btn-primary mt-2 w-full">
 								{isSubmitting ? 'Signing in…' : 'Sign in'}
 							</button>
 
@@ -178,38 +212,34 @@ function SignInForm() {
 			</div>
 
 			<Modal open={showForgotModal} onClose={closeForgotModal} title="Forgot password?" description="Enter your email and we'll send you a reset link.">
-				{forgotSent ? (
-					<p className="text-[12px] text-secondary sm:text-[13px]">If an account exists for that email, a reset link is on its way.</p>
-				) : (
-					<form onSubmit={handleForgotSubmit(onForgotSubmit)} noValidate>
-						<div>
-							<label htmlFor="forgotEmail" className={labelClass}>
-								Email
-							</label>
+				<form onSubmit={handleForgotSubmit(onForgotSubmit)} noValidate>
+					<div>
+						<label htmlFor="forgotEmail" className={labelClass}>
+							Email
+						</label>
 
-							<input
-								id="forgotEmail"
-								type="email"
-								placeholder="name@example.com"
-								autoComplete="email"
-								className={fieldClass(!!forgotErrors.forgotEmail)}
-								{...registerForgot('forgotEmail', {
-									required: 'Email is required.',
-									pattern: {
-										value: EMAIL_PATTERN,
-										message: 'Enter a valid email address.',
-									},
-								})}
-							/>
+						<input
+							id="forgotEmail"
+							type="email"
+							placeholder="name@example.com"
+							autoComplete="email"
+							className={fieldClass(!!forgotErrors.forgotEmail)}
+							{...registerForgot('forgotEmail', {
+								required: 'Email is required.',
+								pattern: {
+									value: EMAIL_PATTERN,
+									message: 'Enter a valid email address.',
+								},
+							})}
+						/>
 
-							{forgotErrors.forgotEmail && <p className="mt-1.5 text-[11px] text-red-400">{forgotErrors.forgotEmail.message}</p>}
-						</div>
+						{forgotErrors.forgotEmail && <p className="mt-1.5 text-[11px] text-red-400">{forgotErrors.forgotEmail.message}</p>}
+					</div>
 
-						<button type="submit" disabled={isForgotSubmitting} className="btn-primary mt-4 w-full">
-							{isForgotSubmitting ? 'Sending…' : 'Send reset link'}
-						</button>
-					</form>
-				)}
+					<button type="submit" disabled={isForgotSubmitting || forgotInFlight} className="btn-primary mt-4 w-full">
+						{isForgotSubmitting ? 'Sending…' : 'Send reset link'}
+					</button>
+				</form>
 			</Modal>
 		</>
 	);

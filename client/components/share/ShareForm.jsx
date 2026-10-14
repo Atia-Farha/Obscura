@@ -90,10 +90,10 @@ export default function ShareForm() {
 				setShareUrl(rest.shareUrl);
 				setEncryptedSummary({ objectSize: rest.objectSize });
 				setPhase('ready');
-				toast.success('Share link created!');
+				toast.success('Share link created.');
 				break;
 			case 'error':
-				toast.error(formatErrorMessage(rest.message, 'Failed to create share link.'));
+				toast.error(formatErrorMessage(rest, 'Failed to create share link.'));
 				setPhase('error');
 				break;
 			case 'aborted':
@@ -218,7 +218,7 @@ export default function ShareForm() {
 
 	const handleAddFiles = (newFiles) => {
 		if (phase !== 'idle') {
-			toast.error("Files can't be changed while a share is in progress.");
+			toast.error('Files can’t be changed while a share is in progress.');
 			return;
 		}
 		setFiles((prev) => [...prev, ...newFiles]);
@@ -226,7 +226,7 @@ export default function ShareForm() {
 
 	const handleRemoveFile = (id) => {
 		if (phase !== 'idle') {
-			toast.error("Files can't be changed while a share is in progress.");
+			toast.error('Files can’t be changed while a share is in progress.');
 			return;
 		}
 		setFiles((prev) => prev.filter((f) => f.id !== id));
@@ -273,7 +273,7 @@ export default function ShareForm() {
 			await navigator.clipboard.writeText(shareUrl);
 			setCopied(true);
 			securedRef.current = true;
-			toast.success('Link copied to clipboard!');
+			toast.success('Link copied to clipboard.');
 			setTimeout(() => setCopied(false), 2500);
 		} catch {
 			toast.error('Could not copy. Please copy the link manually.');
@@ -511,17 +511,15 @@ export default function ShareForm() {
 						</button>
 					</div>
 
-					{uploadProgress.totalParts > 0 && (
-						<div className="space-y-1.5">
-							<div className="flex items-center justify-between text-[11px]">
-								<span className="text-secondary">Uploading</span>
-								<span className="font-semibold text-primary">{Math.round((uploadProgress.uploadedParts / uploadProgress.totalParts) * 100)}%</span>
-							</div>
-							<div className="h-1.5 w-full overflow-hidden rounded-full bg-quaternary/60">
-								<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: uploadProgress.totalParts > 0 ? `${Math.max(2, Math.round((uploadProgress.uploadedParts / uploadProgress.totalParts) * 100))}%` : '0%' }} />
-							</div>
+					<div className="space-y-1.5">
+						<div className="flex items-center justify-between text-[11px]">
+							<span className="text-secondary">Uploading</span>
+							<span className="font-semibold text-primary">{uploadProgress.totalParts > 0 ? Math.round((uploadProgress.uploadedParts / uploadProgress.totalParts) * 100) : 0}%</span>
 						</div>
-					)}
+						<div className="h-1.5 w-full overflow-hidden rounded-full bg-quaternary/60">
+							<div className="h-full rounded-full bg-gradient-to-r from-tertiary to-tertiary/70 transition-all duration-500" style={{ width: uploadProgress.totalParts > 0 ? `${Math.max(2, Math.round((uploadProgress.uploadedParts / uploadProgress.totalParts) * 100))}%` : '2%' }} />
+						</div>
+					</div>
 				</Card>
 			)}
 

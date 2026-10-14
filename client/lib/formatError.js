@@ -34,7 +34,7 @@ export function formatErrorMessage(err, fallback = 'Something went wrong. Please
 		return 'You are not logged in. Please log in to access this resource.';
 	}
 	if (upper === 'FORBIDDEN' || err?.status === 403 || upper.includes("DON'T HAVE PERMISSION")) {
-		return "You don't have permission to perform this action.";
+		return "Email isn't verified yet. Please check your inbox for the link to verify.";
 	}
 	if (upper === 'USER_ALREADY_EXISTS' || upper.includes('ALREADY EXISTS') || upper.includes('EMAIL ALREADY IN USE')) {
 		return 'An account with this email address already exists.';

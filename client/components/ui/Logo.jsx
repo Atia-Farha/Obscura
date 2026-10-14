@@ -1,17 +1,17 @@
 import Image from 'next/image';
 
-export default function Logo({ className = '', size = 'md', showText = true }) {
+export default function Logo({ className = '', size = 'lg', showText = true }) {
 	const sizes = {
 		sm: { box: 'h-6 w-6', img: 24 },
 		md: { box: 'h-7 w-7', img: 28 },
 		lg: { box: 'h-10 w-10', img: 40 },
 		xl: { box: 'h-16 w-16', img: 64 },
 	};
-	const s = sizes[size] ?? sizes.md;
+	const s = sizes[size] ?? sizes.lg;
 
 	return (
 		<div className={`flex items-center gap-0.5 ${className}`}>
-			<div className={`relative ${s.box} shrink-0 overflow-hidden rounded-lg`}>
+			<div className={`relative ${s.box} shrink-0 overflow-hidden rounded-md`}>
 				<Image src="/icons/icon.svg" alt="Obscura" width={s.img} height={s.img} className="h-full w-full object-contain" priority />
 			</div>
 			{showText && (
