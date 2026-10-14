@@ -1,27 +1,26 @@
 'use client';
 
+import { ArrowLeft, ExternalLink, Mail } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-import AuthShell, { AuthShellHeading } from '../../components/layouts/AuthShell';
+import AuthShell from '../../components/layouts/AuthShell';
 import FullPageLoader from '../../components/ui/FullPageLoader';
 import { authClient, useSession } from '../../lib/auth-client';
 import { formatErrorMessage } from '../../lib/formatError';
-import { performSignOut } from '../../lib/signOut';
 
 function VerifyEmailInner() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const { data: session, isPending, refetch } = useSession();
+	const { data: session, isPending } = useSession();
 
 	const tokenParam = searchParams.get('token');
 	const emailParam = searchParams.get('email');
 	const displayEmail = emailParam || session?.user?.email;
 
-	const [isChecking, setIsChecking] = useState(false);
 	const [isResending, setIsResending] = useState(false);
-	const [isSigningOut, setIsSigningOut] = useState(false);
 
 	useEffect(() => {
 		if (!tokenParam) return;
@@ -42,71 +41,35 @@ function VerifyEmailInner() {
 		}
 	}, [tokenParam, displayEmail, isPending, session, router]);
 
-	async function handleCheckVerification() {
-		if (isChecking) return;
-		setIsChecking(true);
-		const promise = refetch().then(({ data: refreshed }) => {
-			if (refreshed?.user?.emailVerified) {
-				router.replace('/dashboard');
-				return;
-			}
-			throw new Error('NOT_VERIFIED');
-		});
-
-		await toast.promise(promise, {
-			loading: 'Checking…',
-			error: (err) => {
-				if (err?.message === 'NOT_VERIFIED') {
-					return 'Email is not verified yet.';
-				}
-				return formatErrorMessage(err, 'Could not check verification status.');
-			},
-			finally: () => setIsChecking(false),
-		});
-	}
-
 	async function handleResend() {
 		if (isResending) return;
 		if (!displayEmail) {
-			toast.error('No email address to resend to.');
+			toast.error('No email address found to resend verification.');
 			return;
 		}
 		setIsResending(true);
 
-		const promise = authClient.sendVerificationEmail({ email: displayEmail, callbackURL: '/login?verified=true' }).then(({ error }) => {
+		try {
+			const { error } = await authClient.sendVerificationEmail({
+				email: displayEmail,
+				callbackURL: '/login?verified=true',
+			});
 			if (error) throw error;
-		});
-
-		await toast.promise(promise, {
-			loading: 'Sending…',
-			success: 'Verification email sent.',
-			error: (err) => formatErrorMessage(err, 'Could not resend verification email.'),
-			finally: () => setIsResending(false),
-		});
-	}
-
-	async function handleLogout() {
-		if (isSigningOut) return;
-		setIsSigningOut(true);
-		const promise = performSignOut().then(({ error }) => {
-			if (error) throw error;
-		});
-
-		await toast.promise(promise, {
-			loading: 'Signing out…',
-			success: () => {
-				router.replace('/login');
-				return 'Signed out.';
-			},
-			error: (err) => formatErrorMessage(err, 'Could not sign out.'),
-			finally: () => setIsSigningOut(false),
-		});
+			toast.success('Verification link resent. Please check your inbox.');
+		} catch (err) {
+			toast.error(formatErrorMessage(err, 'Could not resend verification email.'));
+		} finally {
+			setIsResending(false);
+		}
 	}
 
 	if (tokenParam) {
 		return (
 			<AuthShell>
-				<AuthShellHeading title="Verifying your email" description="One moment." />
+				<div className="flex flex-col items-center justify-center space-y-3">
+					<div className="h-6 w-6 animate-spin rounded-full border-2 border-tertiary border-t-transparent" />
+					<p className="text-[14px] text-secondary">Verifying your email…</p>
+				</div>
 			</AuthShell>
 		);
 	}
@@ -115,35 +78,68 @@ function VerifyEmailInner() {
 		return <FullPageLoader />;
 	}
 
-	if (session?.user?.emailVerified) {
-		return null;
-	}
-
 	const isGmail = displayEmail?.toLowerCase().endsWith('@gmail.com');
+	const isOutlook = displayEmail?.toLowerCase().endsWith('@outlook.com') || displayEmail?.toLowerCase().endsWith('@hotmail.com');
+	const inboxUrl = isGmail ? 'https://mail.google.com' : isOutlook ? 'https://outlook.live.com' : null;
+	const inboxLabel = isGmail ? 'Open Gmail' : isOutlook ? 'Open Outlook' : 'Open Email App';
 
 	return (
 		<AuthShell>
-			<AuthShellHeading title="Verify your email" description={`We sent a verification link to ${displayEmail}. The link expires in 1 hour.`} />
+			{/* Sleek Envelope Icon with ambient glow */}
+			<div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-tertiary/20 bg-tertiary/[0.08] text-tertiary shadow-[0_0_25px_rgba(20,184,166,0.15)]">
+				<Mail size={24} strokeWidth={2.2} />
+			</div>
 
-			<div className="mt-6 space-y-2">
-				<button type="button" onClick={handleCheckVerification} disabled={isChecking} className="btn-primary w-full">
-					I&apos;ve verified my email
-				</button>
+			<h1 className="text-[22px] font-semibold tracking-tight text-primary font-bricolage">Check your inbox</h1>
 
-				<button type="button" onClick={handleResend} disabled={isResending} className="btn-secondary w-full">
-					Resend verification email
-				</button>
+			<p className="mt-2 text-[13px] leading-relaxed text-secondary">
+				We sent a verification link to <br />
+				<span className="font-medium text-primary">{displayEmail || 'your email'}</span>.
+			</p>
 
-				{isGmail && (
-					<a href="https://mail.google.com" target="_blank" rel="noreferrer" className="btn-secondary w-full">
-						Open Gmail
+			<div className="mt-7 space-y-3">
+				{inboxUrl ? (
+					<a
+						href={inboxUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="btn-primary flex w-full items-center justify-center gap-2"
+					>
+						{inboxLabel}
+						<ExternalLink size={14} />
+					</a>
+				) : (
+					<a
+						href="mailto:"
+						className="btn-primary flex w-full items-center justify-center gap-2"
+					>
+						Open Email App
+						<ExternalLink size={14} />
 					</a>
 				)}
 			</div>
 
-			<button type="button" onClick={handleLogout} disabled={isSigningOut} className="mt-6 text-[12px] text-secondary hover:text-primary disabled:opacity-50">
-				Log out
-			</button>
+			<p className="mt-6 text-[12.5px] text-secondary">
+				Didn’t receive the email?{' '}
+				<button
+					type="button"
+					onClick={handleResend}
+					disabled={isResending}
+					className="font-medium text-tertiary hover:underline disabled:opacity-50"
+				>
+					{isResending ? 'Sending…' : 'Click to resend'}
+				</button>
+			</p>
+
+			<div className="mt-6 border-t border-quaternary/40 pt-4">
+				<Link
+					href="/login"
+					className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-secondary hover:text-primary transition-colors"
+				>
+					<ArrowLeft size={13} />
+					Back to log in
+				</Link>
+			</div>
 		</AuthShell>
 	);
 }

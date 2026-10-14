@@ -15,7 +15,7 @@ import { performSignOut } from '../../lib/signOut';
 import { useEditableField } from '../../lib/useEditableField';
 import { updateMe, deleteMe } from '../../lib/user';
 import { useTier } from '../../lib/useTier';
-import { createCheckoutSession, createPortalSession } from '../../lib/subscriptions';
+import { createCheckoutSession, createPortalSession, toggleAutoRenewal } from '../../lib/subscriptions';
 import { Card, CardHeader } from '../ui/Card';
 import PageLoader from '../ui/PageLoader';
 import PasswordInput from '../ui/PasswordInput';
@@ -110,10 +110,10 @@ const SettingsClient = () => {
 };
 
 function SubscriptionTab() {
-	const { tier, isPro, maxShareSize, maxExpiryHours, maxActiveShares, expiresAt } = useTier();
+	const { tier, isPro, maxShareSize, maxExpiryHours, maxActiveShares, expiresAt, cancelAtPeriodEnd, refetch } = useTier();
 	const [checkoutLoading, setCheckoutLoading] = useState(false);
 	const [portalLoading, setPortalLoading] = useState(false);
-	const [cancelLoading, setCancelLoading] = useState(false);
+	const [toggleLoading, setToggleLoading] = useState(false);
 
 	const handleUpgrade = async () => {
 		setCheckoutLoading(true);
@@ -147,19 +147,20 @@ function SubscriptionTab() {
 		}
 	};
 
-	const handleCancelSubscription = async () => {
-		setCancelLoading(true);
+	const handleToggleRenewal = async (cancel) => {
+		setToggleLoading(true);
 		try {
-			const result = await createPortalSession('cancel');
-			if (result?.url) {
-				window.open(result.url, '_blank', 'noopener,noreferrer');
+			await toggleAutoRenewal(cancel);
+			await refetch();
+			if (cancel) {
+				toast.success('Auto-renewal turned off. Your Pro plan will remain active until the end of the billing period.');
 			} else {
-				toast.error('Could not open cancellation portal. Please try again.');
+				toast.success('Auto-renewal resumed. Your Pro subscription will automatically renew.');
 			}
 		} catch (err) {
-			toast.error(formatErrorMessage(err, 'Could not open cancellation portal. Please try again.'));
+			toast.error(formatErrorMessage(err, 'Failed to update auto-renewal. Please try again.'));
 		} finally {
-			setCancelLoading(false);
+			setToggleLoading(false);
 		}
 	};
 
@@ -182,9 +183,15 @@ function SubscriptionTab() {
 						</div>
 						<p className="text-[12.5px] text-secondary">
 							{isPro && periodEndDate && (
-								<>
-									Renews on <span className="font-medium text-primary">{periodEndDate}</span>.
-								</>
+								cancelAtPeriodEnd ? (
+									<span className="font-medium text-amber-400">
+										Expires on {periodEndDate} (Auto-renewal is off)
+									</span>
+								) : (
+									<>
+										Renews on <span className="font-medium text-primary">{periodEndDate}</span>.
+									</>
+								)
 							)}
 							{!isPro && 'Free forever. Upgrade anytime for higher limits.'}
 						</p>
@@ -193,14 +200,31 @@ function SubscriptionTab() {
 					<div className="flex shrink-0 flex-wrap items-center gap-2">
 						{isPro ? (
 							<>
-								<button type="button" onClick={handleManageBilling} disabled={portalLoading || cancelLoading} className="btn-secondary flex items-center gap-2">
+								<button type="button" onClick={handleManageBilling} disabled={portalLoading || toggleLoading} className="btn-secondary flex items-center gap-2">
 									{portalLoading ? <Spinner size="sm" /> : <CreditCard size={14} />}
 									{portalLoading ? 'Opening…' : 'Manage Billing'}
 								</button>
-								<button type="button" onClick={handleCancelSubscription} disabled={portalLoading || cancelLoading} className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-[12.5px] font-medium text-red-400 transition-all duration-500 hover:bg-red-500/20 active:scale-[0.98] disabled:opacity-50 flex items-center gap-1.5">
-									{cancelLoading ? <Spinner size="sm" /> : null}
-									{cancelLoading ? 'Redirecting…' : 'Cancel Subscription'}
-								</button>
+								{cancelAtPeriodEnd ? (
+									<button
+										type="button"
+										onClick={() => handleToggleRenewal(false)}
+										disabled={portalLoading || toggleLoading}
+										className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-[12.5px] font-medium text-emerald-400 transition-all duration-500 hover:bg-emerald-500/20 active:scale-[0.98] disabled:opacity-50"
+									>
+										{toggleLoading ? <Spinner size="sm" /> : null}
+										{toggleLoading ? 'Resuming…' : 'Resume Renewal'}
+									</button>
+								) : (
+									<button
+										type="button"
+										onClick={() => handleToggleRenewal(true)}
+										disabled={portalLoading || toggleLoading}
+										className="flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-[12.5px] font-medium text-red-400 transition-all duration-500 hover:bg-red-500/20 active:scale-[0.98] disabled:opacity-50"
+									>
+										{toggleLoading ? <Spinner size="sm" /> : null}
+										{toggleLoading ? 'Updating…' : 'Turn Off Renewal'}
+									</button>
+								)}
 							</>
 						) : (
 							<button type="button" onClick={handleUpgrade} disabled={checkoutLoading} className="btn-primary flex items-center gap-2">

@@ -31,6 +31,7 @@ export function useTier() {
 		tier: safe.tier,
 		isPro: safe.tier === 'PRO',
 		expiresAt: safe.expiresAt,
+		cancelAtPeriodEnd: Boolean(safe.cancelAtPeriodEnd),
 		maxShareSize: limits.maxShareSize,
 		maxExpiryHours: limits.maxExpiryHours,
 		maxActiveShares: limits.maxActiveShares,
