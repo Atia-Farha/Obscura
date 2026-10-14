@@ -7,7 +7,7 @@ import nodemailer from "nodemailer";
 import { verificationEmailTemplate } from "../templates/verificationEmail";
 import { resetPasswordEmailTemplate } from "../templates/resetPasswordEmail";
 
-// Nodemailer Transporter
+// Nodemailer Gmail SMTP Transporter
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
@@ -33,7 +33,53 @@ export const auth = betterAuth({
     provider: "postgresql",
   }),
 
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          const existing = await prisma.user.findUnique({
+            where: { email: user.email.toLowerCase() },
+          });
+          if (existing) {
+            throw new Error("An account with this email already exists.");
+          }
+        },
+      },
+    },
+  },
+
   user: {
+    changeEmail: {
+      enabled: true,
+      async sendVerificationEmail({
+        user,
+        newEmail,
+        url,
+      }: {
+        user: any;
+        newEmail: string;
+        url: string;
+      }) {
+        const frontendOrigin = config.app_url || "http://localhost:3000";
+        const parsedUrl = new URL(url);
+        const verificationLink = `${frontendOrigin}/verify-email${parsedUrl.search}`;
+
+        console.log(
+          `✉️ Email change verification link for ${newEmail}: ${verificationLink}`,
+        );
+        try {
+          await transporter.sendMail({
+            from: `"Obscura Security" <${process.env.SMTP_USER}>`,
+            to: newEmail,
+            subject: "Verify your new Obscura Email Address",
+            html: verificationEmailTemplate(user.name, verificationLink),
+          });
+          console.log(`✉️ Change email verification sent to ${newEmail}`);
+        } catch (err) {
+          console.error("Failed to send change email verification:", err);
+        }
+      },
+    },
     additionalFields: {
       role: {
         type: "string",
@@ -62,19 +108,25 @@ export const auth = betterAuth({
       url: string;
       token: string;
     }) {
-      console.log(`🔑 Reset password link for ${user.email}: ${url}`);
+      const frontendOrigin = config.app_url || "http://localhost:3000";
+      const parsedUrl = new URL(url);
+      const resetLink = `${frontendOrigin}/reset-password${parsedUrl.search}`;
+
+      console.log(`🔑 Reset password link for ${user.email}: ${resetLink}`);
       try {
         await transporter.sendMail({
           from: `"Obscura Security" <${process.env.SMTP_USER}>`,
           to: user.email,
           subject: "Reset your Obscura Password",
-          html: resetPasswordEmailTemplate(user.name, url),
+          html: resetPasswordEmailTemplate(user.name, resetLink),
         });
+        console.log(`🔑 Reset password email sent to ${user.email}`);
       } catch (err) {
         console.error("Failed to send reset password email:", err);
       }
     },
   },
+
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
@@ -83,14 +135,19 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     async sendVerificationEmail({ user, url }: { user: any; url: string }) {
-      console.log(` Verification link for ${user.email}: ${url}`);
+      const frontendOrigin = config.app_url || "http://localhost:3000";
+      const parsedUrl = new URL(url);
+      const verificationLink = `${frontendOrigin}/verify-email${parsedUrl.search}`;
+
+      console.log(`✉️ Verification link for ${user.email}: ${verificationLink}`);
       try {
         await transporter.sendMail({
           from: `"Obscura Security" <${process.env.SMTP_USER}>`,
           to: user.email,
           subject: "Verify your Obscura Email Address",
-          html: verificationEmailTemplate(user.name, url),
+          html: verificationEmailTemplate(user.name, verificationLink),
         });
+        console.log(`✉️ Verification email sent successfully to ${user.email}`);
       } catch (err) {
         console.error("Failed to send verification email:", err);
       }
