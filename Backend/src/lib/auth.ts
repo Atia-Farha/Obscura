@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware, APIError } from "better-auth/api";
 import { bearer } from "better-auth/plugins";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "../lib/prisma";
@@ -46,6 +47,25 @@ export const auth = betterAuth({
         },
       },
     },
+  },
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/change-email") {
+        const body = ctx.body as any;
+        const newEmail = body?.newEmail?.trim()?.toLowerCase();
+        if (newEmail) {
+          const existing = await prisma.user.findUnique({
+            where: { email: newEmail },
+          });
+          if (existing) {
+            throw new APIError("BAD_REQUEST", {
+              message: "An account with this email address already exists.",
+            });
+          }
+        }
+      }
+    }),
   },
 
   user: {
