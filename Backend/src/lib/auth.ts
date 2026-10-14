@@ -71,38 +71,6 @@ export const auth = betterAuth({
   user: {
     changeEmail: {
       enabled: true,
-      async sendChangeEmailConfirmation({
-        user,
-        newEmail,
-        url,
-        token,
-      }: {
-        user: any;
-        newEmail: string;
-        url: string;
-        token: string;
-      }) {
-        const frontendOrigin = config.app_url || "http://localhost:3000";
-        const parsedUrl = new URL(url);
-        const tokenVal = token || parsedUrl.searchParams.get("token") || "";
-        const loginCallback = `${frontendOrigin}/dashboard?emailChanged=true`;
-        const verificationLink = `${frontendOrigin}/api/auth/verify-email?token=${tokenVal}&callbackURL=${encodeURIComponent(loginCallback)}`;
-
-        console.log(
-          `✉️ Email change verification link for ${newEmail}: ${verificationLink}`,
-        );
-        try {
-          await transporter.sendMail({
-            from: `"Obscura Security" <${process.env.SMTP_USER}>`,
-            to: newEmail,
-            subject: "Verify your new Obscura Email Address",
-            html: verificationEmailTemplate(user.name, verificationLink),
-          });
-          console.log(`✉️ Change email verification sent to ${newEmail}`);
-        } catch (err) {
-          console.error("Failed to send change email verification:", err);
-        }
-      },
     },
     additionalFields: {
       role: {
@@ -176,8 +144,16 @@ export const auth = betterAuth({
       const frontendOrigin = config.app_url || "http://localhost:3000";
       const parsedUrl = new URL(url);
       const token = parsedUrl.searchParams.get("token") || "";
-      const loginCallback = `${frontendOrigin}/login?verified=true&email=${encodeURIComponent(user.email)}`;
-      const verificationLink = `${frontendOrigin}/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(loginCallback)}`;
+      const rawCallback = parsedUrl.searchParams.get("callbackURL") || "";
+
+      let finalCallback = `${frontendOrigin}/login?verified=true&email=${encodeURIComponent(user.email)}`;
+      if (rawCallback) {
+        finalCallback = rawCallback.startsWith("http")
+          ? rawCallback
+          : `${frontendOrigin}${rawCallback.startsWith("/") ? "" : "/"}${rawCallback}`;
+      }
+
+      const verificationLink = `${frontendOrigin}/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(finalCallback)}`;
 
       console.log(`✉️ Verification link for ${user.email}: ${verificationLink}`);
       try {
