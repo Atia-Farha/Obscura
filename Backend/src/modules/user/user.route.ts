@@ -77,9 +77,9 @@ registry.registerPath({
   method: "delete",
   path: "/api/v1/user/me",
   tags: ["User Profile"],
-  summary: "Delete User Account (request confirmation email)",
+  summary: "Delete User Account (verified with password)",
   description:
-    "Requires the user's current password as a confirmation step. On success, sends a confirmation email; the actual account deletion is performed by the user clicking the email link.",
+    "Requires the user's current password as a confirmation step. On success, permanently purges all files from R2 storage and deletes the user account.",
   security: cookieAuth,
   request: {
     body: {

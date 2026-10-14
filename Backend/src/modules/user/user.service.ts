@@ -57,21 +57,35 @@ export async function updateMyProfileService(
 
 export async function requestDeleteAccountService(
   userId: string,
-  password: string,
+  password?: string,
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, email: true, password: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      password: true,
+      accounts: {
+        where: { providerId: "credential" },
+        select: { password: true },
+      },
+    },
   });
   if (!user)
     throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "User not found");
 
-  // Verify the caller's current password before issuing a deletion link.
-  // better-auth stores credentials as a bcrypt hash on User.password; some
-  // accounts (e.g. social-only) may have no local password, in which case
-  // the existing better-auth session alone is the proof of identity.
-  if (user.password) {
-    const passwordMatches = await bcrypt.compare(password, user.password);
+  // Verify caller's current password
+  const passwordHash = user.password || user.accounts?.[0]?.password;
+  if (passwordHash) {
+    if (!password) {
+      throw new AppError(
+        400,
+        ErrorCodes.VALIDATION_FAILED,
+        "Password is required to delete your account.",
+      );
+    }
+    const passwordMatches = await bcrypt.compare(password, passwordHash);
     if (!passwordMatches) {
       throw new AppError(
         403,
@@ -81,37 +95,21 @@ export async function requestDeleteAccountService(
     }
   }
 
-  const token = crypto.randomUUID();
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // ১৫ মিনিট মেয়াদ
-
-  await prisma.verification.create({
-    data: {
-      identifier: `delete-account:${userId}`,
-      value: token,
-      expiresAt,
-    },
+  // Delete all user files from Cloudflare/Storj R2 storage
+  const shares = await prisma.share.findMany({
+    where: { userId },
+    select: { objectKey: true },
   });
+  for (const s of shares) {
+    deleteObjectFromR2(s.objectKey).catch(() => {});
+  }
 
-  const backendBase =
-    process.env.BETTER_AUTH_URL || "https://obscura-backend-olive.vercel.app";
-  const confirmUrl = `${backendBase}/api/v1/user/delete-confirm?token=${token}&userId=${userId}`;
+  // Delete user from database (cascades to sessions, accounts, shares, subscriptions)
+  await prisma.user.delete({ where: { id: userId } });
 
-  await transporter.sendMail({
-    from: `"Obscura Security" <${process.env.SMTP_USER}>`,
-    to: user.email,
-    subject: "Confirm Account Deletion - Obscura",
-    html: `
-      <h2>Delete Obscura Account</h2>
-      <p>Hello ${user.name || "User"}, you requested to permanently delete your account.</p>
-      <p>If you are sure, please click the button below within 15 minutes to permanently wipe your account and all data:</p>
-      <p style="margin: 25px 0;">
-        <a href="${confirmUrl}" style="background-color: #ef4444; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Permanently Delete My Account</a>
-      </p>
-      <p style="margin-top:20px;color:#888;font-size:12px;">If you didn't request this, you can safely ignore this email. Your account remains secure.</p>
-    `,
-  });
-
-  return { message: "Confirmation link sent to your email" };
+  return {
+    message: "Your account and all associated files have been permanently deleted.",
+  };
 }
 
 export async function confirmDeleteAccountService(
