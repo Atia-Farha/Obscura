@@ -9,6 +9,7 @@ import Container from './Container';
 import { useSession } from '../../lib/auth-client';
 import { useTier } from '../../lib/useTier';
 import { createCheckoutSession } from '../../lib/subscriptions';
+import { formatErrorMessage } from '../../lib/formatError';
 import Spinner from '../ui/Spinner';
 
 const plans = [
@@ -71,12 +72,12 @@ function PlanCta({ plan, isLoggedIn, currentTier, isLoading }) {
 		try {
 			const result = await createCheckoutSession();
 			if (result?.url) {
-				window.location.href = result.url;
+				window.open(result.url, '_blank', 'noopener,noreferrer');
 			} else {
 				toast.error('Could not start checkout. Please try again.');
 			}
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not start checkout. Please try again.');
+			toast.error(formatErrorMessage(err, 'Could not start checkout. Please try again.'));
 		} finally {
 			setLoading(false);
 		}

@@ -53,7 +53,7 @@ export default function FileDropzone({ files = [], onAdd, onRemove, maxBytes, di
 		if (rejectedLocal.length > 0) {
 			const first = rejectedLocal[0];
 			const extra = rejectedLocal.length > 1 ? ` (+${rejectedLocal.length - 1} more)` : '';
-			toast.error(`${first.name} — ${first.reason}${extra}`);
+			toast.error(`${first.name} - ${first.reason}${extra}`);
 		}
 	};
 

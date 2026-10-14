@@ -103,6 +103,7 @@ export const auth = betterAuth({
     async sendResetPassword({
       user,
       url,
+      token,
     }: {
       user: any;
       url: string;
@@ -110,7 +111,20 @@ export const auth = betterAuth({
     }) {
       const frontendOrigin = config.app_url || "http://localhost:3000";
       const parsedUrl = new URL(url);
-      const resetLink = `${frontendOrigin}/reset-password${parsedUrl.search}`;
+      // Better Auth gives us the token directly as the `token` arg, and also
+      // embeds it in `url` at the path: <baseURL>/reset-password/<token>?callbackURL=...
+      // Prefer the explicit token; fall back to the path for safety.
+      const tokenFromPath =
+        parsedUrl.pathname.match(/\/reset-password\/(.+)$/)?.[1] ?? "";
+      const resetToken = token || tokenFromPath;
+      const callbackSearch = parsedUrl.search || "";
+      const resetLink = `${frontendOrigin}/reset-password/${resetToken}${callbackSearch}`;
+
+      console.log(
+        `🔑 [sendResetPassword v2 - token-fix] raw url from Better Auth: ${url}\n` +
+          `   token arg: ${token}\n` +
+          `   final link emailed: ${resetLink}`,
+      );
 
       console.log(`🔑 Reset password link for ${user.email}: ${resetLink}`);
       try {

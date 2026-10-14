@@ -2,6 +2,7 @@ import { Bricolage_Grotesque, Instrument_Sans } from 'next/font/google';
 import { Toaster } from 'sonner';
 
 import { SWRProvider } from '../components/providers/SWRProvider';
+import { SERVER_APP_URL } from '../lib/env';
 import './globals.css';
 
 const bricolage = Bricolage_Grotesque({
@@ -16,6 +17,7 @@ const instrument = Instrument_Sans({
 });
 
 export const metadata = {
+	metadataBase: new URL(SERVER_APP_URL),
 	title: {
 		default: 'Obscura | Zero-Knowledge Encrypted Temporary File Sharing',
 		template: '%s',

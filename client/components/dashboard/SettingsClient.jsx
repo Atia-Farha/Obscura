@@ -112,12 +112,12 @@ function SubscriptionTab() {
 		try {
 			const result = await createCheckoutSession();
 			if (result?.url) {
-				window.location.href = result.url;
+				window.open(result.url, '_blank', 'noopener,noreferrer');
 			} else {
 				toast.error('Could not start checkout. Please try again.');
 			}
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not start checkout. Please try again.');
+			toast.error(formatErrorMessage(err, 'Could not start checkout. Please try again.'));
 		} finally {
 			setCheckoutLoading(false);
 		}
@@ -128,12 +128,12 @@ function SubscriptionTab() {
 		try {
 			const result = await createPortalSession();
 			if (result?.url) {
-				window.location.href = result.url;
+				window.open(result.url, '_blank', 'noopener,noreferrer');
 			} else {
 				toast.error('Could not open billing portal. Please try again.');
 			}
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not open billing portal. Please try again.');
+			toast.error(formatErrorMessage(err, 'Could not open billing portal. Please try again.'));
 		} finally {
 			setPortalLoading(false);
 		}
@@ -144,12 +144,12 @@ function SubscriptionTab() {
 		try {
 			const result = await createPortalSession('cancel');
 			if (result?.url) {
-				window.location.href = result.url;
+				window.open(result.url, '_blank', 'noopener,noreferrer');
 			} else {
 				toast.error('Could not open cancellation portal. Please try again.');
 			}
 		} catch (err) {
-			toast.error(err?.message ?? 'Could not open cancellation portal. Please try again.');
+			toast.error(formatErrorMessage(err, 'Could not open cancellation portal. Please try again.'));
 		} finally {
 			setCancelLoading(false);
 		}
@@ -274,16 +274,6 @@ function SubscriptionTab() {
 					);
 				})}
 			</div>
-
-			{isPro && (
-				<p className="px-1 text-[12px] text-secondary/80">
-					Need to cancel or change your payment method?{' '}
-					<button type="button" onClick={handleManageBilling} className="font-medium text-tertiary underline-offset-4 hover:underline">
-						Open the billing portal
-					</button>
-					.
-				</p>
-			)}
 		</div>
 	);
 }
@@ -296,7 +286,7 @@ function NameCard({ user, refetchSession }) {
 			try {
 				await updateMe({ name: data.fullName });
 			} catch (err) {
-				toast.error(formatErrorMessage(err, "Couldn't update your name."));
+				toast.error(formatErrorMessage(err, 'Couldn’t update your name.'));
 				return false;
 			}
 
@@ -375,7 +365,7 @@ function EmailCard({ user }) {
 			const { error } = await authClient.changeEmail({ newEmail: data.email });
 
 			if (error) {
-				toast.error(formatErrorMessage(error, "Couldn't update your email address."));
+				toast.error(formatErrorMessage(error, 'Couldn’t update your email address.'));
 				return false;
 			}
 
@@ -461,7 +451,7 @@ function PasswordCard() {
 
 	const onUpdate = async (data) => {
 		if (data.newPassword !== data.confirmPassword) {
-			toast.error("New passwords don't match.");
+			toast.error('New passwords don’t match.');
 			return;
 		}
 
@@ -472,11 +462,11 @@ function PasswordCard() {
 		});
 
 		if (error) {
-			toast.error(formatErrorMessage(error, "Couldn't change your password."));
+			toast.error(formatErrorMessage(error, 'Couldn’t change your password.'));
 			return;
 		}
 
-		toast.success('Password updated successfully.');
+		toast.success('Password updated.');
 
 		resetField('currentPassword');
 		resetField('newPassword');
@@ -591,7 +581,7 @@ function SessionCard() {
 		const { error } = await performSignOut();
 
 		if (error) {
-			toast.error(error.message ?? "Couldn't sign out.");
+			toast.error(formatErrorMessage(error, 'Couldn’t sign out.'));
 			return;
 		}
 
@@ -644,13 +634,13 @@ function DeleteCard() {
 		try {
 			await deleteMe({ password: data.deletePassword });
 		} catch (err) {
-			toast.error(formatErrorMessage(err, "Couldn't delete your account."));
+			toast.error(formatErrorMessage(err, 'Couldn’t delete your account.'));
 			return;
 		}
 
 		await performSignOut();
 
-		toast.success('Account deleted successfully.');
+		toast.success('Account deleted.');
 		router.replace('/login');
 	};
 

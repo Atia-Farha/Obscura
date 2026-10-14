@@ -20,15 +20,10 @@ export default function PaymentSuccessBanner() {
 		handled.current = true;
 
 		if (payment === 'success') {
-			// Give webhook a moment to process then refetch
 			const t = setTimeout(() => refetch?.(), 1500);
 
-			toast.success('🎉 Welcome to Pro! Your subscription is now active.', {
-				duration: 6000,
-				description: 'You now have access to 2 GB uploads, 7-day expiry, and 25 active shares.',
-			});
+			toast.success('Welcome to Pro. Your subscription is now active.');
 
-			// Remove the query param so a refresh doesn't re-trigger
 			const params = new URLSearchParams(searchParams.toString());
 			params.delete('payment');
 			params.delete('session_id');
@@ -41,10 +36,7 @@ export default function PaymentSuccessBanner() {
 		if (subscription === 'cancelled') {
 			const t = setTimeout(() => refetch?.(), 1500);
 
-			toast.info('Subscription cancellation confirmed.', {
-				duration: 6000,
-				description: 'Your Pro features will remain active until the end of your current billing period.',
-			});
+			toast.info('Subscription cancellation confirmed. Your Pro features will remain active until the end of your current billing period.');
 
 			const params = new URLSearchParams(searchParams.toString());
 			params.delete('subscription');
