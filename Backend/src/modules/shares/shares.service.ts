@@ -104,13 +104,18 @@ export async function completeShareService(
   await completeMultipartUpload(share.objectKey, share.uploadId, data.parts);
   await verifyObjectExists(share.objectKey);
 
+  const now = new Date();
+  const durationMs = Math.max(0, share.expiresAt.getTime() - share.createdAt.getTime());
+  const freshExpiresAt = new Date(now.getTime() + durationMs);
+
   const updated = await prisma.share.update({
     where: { id: shareId },
     data: {
       status: "ACTIVE",
       uploadId: null,
       objectSize: BigInt(data.objectSize),
-      activatedAt: new Date(),
+      activatedAt: now,
+      expiresAt: freshExpiresAt,
     },
   });
 
