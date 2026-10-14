@@ -16,6 +16,7 @@ import { shareRouter } from "./modules/shares/shares.route";
 import { userRouter } from "./modules/user/user.route";
 import { accessRouter } from "./modules/access/access.route";
 import { subscriptionRouter } from "./modules/subscriptions/subscription.route";
+import { prisma } from "./lib/prisma";
 import { config } from "./config";
 
 
@@ -74,6 +75,28 @@ app.use(express.json());
 setupSwagger(app as any);
 
 app.use(cookieParser());
+
+app.post("/api/auth/sign-up/email", async (req: Request, res: Response, next: NextFunction) => {
+	try {
+		const email = req.body?.email?.toString().trim().toLowerCase();
+		if (email) {
+			const existingUser = await prisma.user.findUnique({
+				where: { email },
+				select: { id: true },
+			});
+			if (existingUser) {
+				return res.status(400).json({
+					status: 400,
+					message: "An account with this email already exists. Please log in instead.",
+					error: "USER_ALREADY_EXISTS",
+				});
+			}
+		}
+		next();
+	} catch (err) {
+		next(err);
+	}
+});
 
 app.use("/api/auth", (req: Request, res: Response, next: NextFunction) => {
 	toNodeHandler(auth)(req, res).catch(next);
