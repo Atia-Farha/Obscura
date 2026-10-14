@@ -8,29 +8,48 @@ import {
   getPresignedPartUrl,
   completeMultipartUpload,
   verifyObjectExists,
+  abortMultipartUpload,
   deleteObjectFromR2,
 } from "../../lib/r2";
 import { ICreateShareInput, ICompleteShareInput } from "./shares.interface";
 
-const nanoid = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 22);
+const nanoid = customAlphabet(
+  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+  22,
+);
 
-export async function createShareService(userId: string, data: ICreateShareInput) {
+export async function createShareService(
+  userId: string,
+  data: ICreateShareInput,
+) {
   const sub = await prisma.subscription.findUnique({ where: { userId } });
   const plan = sub?.plan || "FREE";
   const limits = (TIER_LIMITS[plan] || TIER_LIMITS.FREE)!;
 
   if (data.expectedSize > limits.maxShareSize) {
-    throw new AppError(400, ErrorCodes.TIER_SIZE_EXCEEDED, `Share size exceeds your ${plan} tier limit`);
+    throw new AppError(
+      400,
+      ErrorCodes.TIER_SIZE_EXCEEDED,
+      `Share size exceeds your ${plan} tier limit`,
+    );
   }
   if (data.expiryHours > limits.maxExpiryHours) {
-    throw new AppError(400, ErrorCodes.TIER_EXPIRY_EXCEEDED, `Expiry exceeds your ${plan} tier limit`);
+    throw new AppError(
+      400,
+      ErrorCodes.TIER_EXPIRY_EXCEEDED,
+      `Expiry exceeds your ${plan} tier limit`,
+    );
   }
 
   const activeCount = await prisma.share.count({
     where: { userId, status: { in: ["ACTIVE", "UPLOADING"] } },
   });
   if (activeCount >= limits.maxActiveShares) {
-    throw new AppError(400, ErrorCodes.TIER_ACTIVE_SHARES_EXCEEDED, `Active share limit reached ${limits.maxActiveShares} for your ${plan} tier`);
+    throw new AppError(
+      400,
+      ErrorCodes.TIER_ACTIVE_SHARES_EXCEEDED,
+      `Active share limit reached ${limits.maxActiveShares} for your ${plan} tier`,
+    );
   }
 
   const shareId = nanoid();
@@ -66,10 +85,20 @@ export async function createShareService(userId: string, data: ICreateShareInput
   return { shareId: share.id, uploadId, partSize, partUrls, expiresAt };
 }
 
-export async function completeShareService(userId: string, shareId: string, data: ICompleteShareInput) {
-  const share = await prisma.share.findFirst({ where: { id: shareId, userId } });
+export async function completeShareService(
+  userId: string,
+  shareId: string,
+  data: ICompleteShareInput,
+) {
+  const share = await prisma.share.findFirst({
+    where: { id: shareId, userId },
+  });
   if (!share || !share.uploadId) {
-    throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "Share not found or upload already finalized");
+    throw new AppError(
+      404,
+      ErrorCodes.SHARE_NOT_FOUND,
+      "Share not found or upload already finalized",
+    );
   }
 
   await completeMultipartUpload(share.objectKey, share.uploadId, data.parts);
@@ -93,6 +122,19 @@ export async function getUserSharesService(userId: string) {
     where: { userId },
     orderBy: { createdAt: "desc" },
   });
+
+  // Lazy sweep: expired active shares cleanup
+  const now = new Date();
+  for (const s of shares) {
+    if (s.status === "ACTIVE" && s.expiresAt <= now) {
+      prisma.share
+        .update({ where: { id: s.id }, data: { status: "EXPIRED" } })
+        .catch(() => {});
+      deleteObjectFromR2(s.objectKey).catch(() => {});
+      s.status = "EXPIRED";
+    }
+  }
+
   return shares.map((s) => ({
     id: s.id,
     status: s.status,
@@ -108,14 +150,21 @@ export async function getUserSharesService(userId: string) {
 }
 
 export async function revokeShareService(userId: string, shareId: string) {
-  const share = await prisma.share.findFirst({ where: { id: shareId, userId } });
+  const share = await prisma.share.findFirst({
+    where: { id: shareId, userId },
+  });
   if (!share) {
     throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "Share not found");
   }
 
+  // If share was still in UPLOADING state with an active multipart upload, abort it in storage
+  if (share.uploadId) {
+    abortMultipartUpload(share.objectKey, share.uploadId).catch(() => {});
+  }
+
   const updated = await prisma.share.update({
     where: { id: shareId },
-    data: { status: "REVOKED", revokedAt: new Date() },
+    data: { status: "REVOKED", uploadId: null, revokedAt: new Date() },
   });
 
   deleteObjectFromR2(share.objectKey).catch(() => {});

@@ -1,7 +1,7 @@
 // src/modules/access/access.service.ts
 import { prisma } from "../../lib/prisma";
 import { AppError, ErrorCodes } from "../../lib/errors";
-import { getPresignedDownloadUrl } from "../../lib/r2";
+import { getPresignedDownloadUrl, deleteObjectFromR2 } from "../../lib/r2";
 import jwt from "jsonwebtoken";
 
 export async function getShareMetadataService(shareId: string) {
@@ -25,6 +25,10 @@ export async function getShareMetadataService(shareId: string) {
     );
   }
   if (share.expiresAt <= new Date() || share.status === "EXPIRED") {
+    if (share.status === "ACTIVE") {
+      prisma.share.update({ where: { id: share.id }, data: { status: "EXPIRED" } }).catch(() => {});
+      deleteObjectFromR2(share.objectKey).catch(() => {});
+    }
     throw new AppError(
       410,
       ErrorCodes.SHARE_EXPIRED,
@@ -80,6 +84,10 @@ export async function consumeShareAccessService(shareId: string) {
       );
     }
     if (share.expiresAt <= new Date() || share.status === "EXPIRED") {
+      if (share.status === "ACTIVE") {
+        prisma.share.update({ where: { id: share.id }, data: { status: "EXPIRED" } }).catch(() => {});
+        deleteObjectFromR2(share.objectKey).catch(() => {});
+      }
       throw new AppError(
         410,
         ErrorCodes.SHARE_EXPIRED,
@@ -116,6 +124,10 @@ export async function consumeShareAccessService(shareId: string) {
     prisma.share
       .update({ where: { id: shareId }, data: { status: "EXHAUSTED" } })
       .catch(() => {});
+    // Schedule object deletion after 15 minutes to allow current download to finish
+    setTimeout(() => {
+      deleteObjectFromR2(share.objectKey).catch(() => {});
+    }, 15 * 60 * 1000);
   }
   return {
     status: "ACTIVE",
