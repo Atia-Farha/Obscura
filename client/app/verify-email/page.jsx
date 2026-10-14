@@ -22,7 +22,13 @@ function VerifyEmailInner() {
 
 	const tokenParam = searchParams.get('token');
 	const callbackParam = sanitizeRedirect(searchParams.get('callbackURL'));
+	const emailParam = searchParams.get('email');
+	const displayEmail = emailParam || session?.user?.email;
 
+	const [isVerifying, setIsVerifying] = useState(Boolean(tokenParam));
+	const [verificationError, setVerificationError] = useState(null);
+
+	// Token verification effect (triggers when user clicks email link)
 	useEffect(() => {
 		if (!tokenParam || tokenProcessedRef.current) return;
 
@@ -30,25 +36,68 @@ function VerifyEmailInner() {
 		let cancelled = false;
 
 		(async () => {
+			setIsVerifying(true);
+			setVerificationError(null);
+
 			try {
-				const { error } = await authClient.verifyEmail({
-					token: tokenParam,
-					callbackURL: callbackParam,
-				});
+				let verified = false;
+
+				// 1. Try Better-Auth client verifyEmail with query param
+				try {
+					const res = await authClient.verifyEmail({
+						query: {
+							token: tokenParam,
+							callbackURL: callbackParam || '/login',
+						},
+					});
+					if (!res?.error) {
+						verified = true;
+					}
+				} catch (clientErr) {
+					// Fall through to direct fetch fallback
+				}
+
+				// 2. Fallback to direct GET endpoint if client helper failed
+				if (!verified) {
+					const response = await fetch(
+						`/api/auth/verify-email?token=${encodeURIComponent(tokenParam)}&callbackURL=${encodeURIComponent(callbackParam || '/login')}`,
+						{ credentials: 'include' }
+					);
+
+					if (response.ok || response.status === 302 || response.redirected) {
+						verified = true;
+					} else {
+						const errData = await response.json().catch(() => ({}));
+						throw new Error(errData.message || 'Verification link is invalid or has expired.');
+					}
+				}
 
 				if (cancelled) return;
 
-				if (error) {
-					toast.error(formatErrorMessage(error, 'Verification link is invalid or has expired.'));
-					return;
-				}
+				toast.success('Email verified successfully! Please log in to continue.');
 
-				await refetch();
-				toast.success('Email verified successfully!');
-				const targetUrl = callbackParam === '/verify-email' ? '/dashboard' : callbackParam;
-				router.replace(targetUrl);
+				// Check if user already has an active session
+				const { data: refreshed } = await refetch();
+				if (refreshed?.user?.emailVerified) {
+					const destination =
+						callbackParam && callbackParam !== '/verify-email' && callbackParam !== '/'
+							? callbackParam
+							: '/dashboard';
+					router.replace(destination);
+				} else {
+					// Redirect to login page as expected
+					router.replace('/login');
+				}
 			} catch (err) {
-				if (!cancelled) toast.error(formatErrorMessage(err, 'Could not verify your email.'));
+				if (!cancelled) {
+					const errorMsg = formatErrorMessage(err, 'Verification link is invalid or has expired.');
+					setVerificationError(errorMsg);
+					toast.error(errorMsg);
+				}
+			} finally {
+				if (!cancelled) {
+					setIsVerifying(false);
+				}
 			}
 		})();
 
@@ -57,13 +106,21 @@ function VerifyEmailInner() {
 		};
 	}, [tokenParam, callbackParam, refetch, router]);
 
+	// Auto-redirect if already verified and session exists
 	useEffect(() => {
-		if (isPending || !session) return;
+		if (isPending || !session || tokenParam) return;
 
 		if (session.user?.emailVerified) {
 			router.replace('/dashboard');
 		}
-	}, [isPending, session, router]);
+	}, [isPending, session, tokenParam, router]);
+
+	// If accessed without token, email, or session, redirect to login
+	useEffect(() => {
+		if (!tokenParam && !displayEmail && !isPending && !session) {
+			router.replace('/login');
+		}
+	}, [tokenParam, displayEmail, isPending, session, router]);
 
 	const handleCheckVerification = async () => {
 		setIsChecking(true);
@@ -84,9 +141,6 @@ function VerifyEmailInner() {
 			setIsChecking(false);
 		}
 	};
-
-	const emailParam = searchParams.get('email');
-	const displayEmail = emailParam || session?.user?.email;
 
 	const handleResend = async () => {
 		if (!displayEmail) {
@@ -127,6 +181,55 @@ function VerifyEmailInner() {
 		router.replace('/login');
 	};
 
+	// 1. Verifying state (shown when user clicks email link with ?token=...)
+	if (tokenParam && isVerifying) {
+		return (
+			<div className="flex min-h-screen items-center justify-center bg-background px-4">
+				<div className="w-full max-w-md">
+					<div className="mb-8 flex justify-center">
+						<Logo size="lg" />
+					</div>
+					<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
+						<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-tertiary/40 bg-tertiary/10 text-tertiary">
+							<span className="text-xl">⏳</span>
+						</div>
+						<h1 className="font-bricolage text-2xl font-semibold text-primary">Verifying your email…</h1>
+						<p className="mt-3 text-sm leading-6 text-secondary">
+							Please wait a moment while we verify your account.
+						</p>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
+	// 2. Verification error state (if token expired or already used)
+	if (tokenParam && verificationError) {
+		return (
+			<div className="flex min-h-screen items-center justify-center bg-background px-4">
+				<div className="w-full max-w-md">
+					<div className="mb-8 flex justify-center">
+						<Logo size="lg" />
+					</div>
+					<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
+						<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-red-500/40 bg-red-500/10 text-red-500">
+							<span className="text-xl">⚠️</span>
+						</div>
+						<h1 className="font-bricolage text-2xl font-semibold text-primary">Verification Failed</h1>
+						<p className="mt-3 text-sm leading-6 text-secondary">{verificationError}</p>
+						<Link
+							href="/login"
+							className="btn-primary mt-6 flex w-full items-center justify-center"
+						>
+							Go to Login
+						</Link>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
+	// 3. Pending initial session check
 	if (!displayEmail && (isPending || !session)) {
 		return <FullPageLoader />;
 	}
@@ -137,6 +240,7 @@ function VerifyEmailInner() {
 
 	const isGmail = displayEmail?.toLowerCase().endsWith('@gmail.com');
 
+	// 4. Standard "Check your email" waiting screen (shown right after Signup)
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-background px-4">
 			<div className="w-full max-w-md">
