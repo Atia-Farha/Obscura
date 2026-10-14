@@ -51,18 +51,22 @@ export const auth = betterAuth({
   user: {
     changeEmail: {
       enabled: true,
-      async sendVerificationEmail({
+      async sendChangeEmailConfirmation({
         user,
         newEmail,
         url,
+        token,
       }: {
         user: any;
         newEmail: string;
         url: string;
+        token: string;
       }) {
         const frontendOrigin = config.app_url || "http://localhost:3000";
         const parsedUrl = new URL(url);
-        const verificationLink = `${frontendOrigin}/verify-email${parsedUrl.search}`;
+        const tokenVal = token || parsedUrl.searchParams.get("token") || "";
+        const loginCallback = `${frontendOrigin}/dashboard?emailChanged=true`;
+        const verificationLink = `${frontendOrigin}/api/auth/verify-email?token=${tokenVal}&callbackURL=${encodeURIComponent(loginCallback)}`;
 
         console.log(
           `✉️ Email change verification link for ${newEmail}: ${verificationLink}`,
