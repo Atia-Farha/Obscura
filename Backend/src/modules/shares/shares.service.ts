@@ -7,6 +7,7 @@ import {
   createMultipartUpload,
   getPresignedPartUrl,
   completeMultipartUpload,
+  abortMultipartUpload,
   verifyObjectExists,
   deleteObjectFromR2,
 } from "../../lib/r2";
@@ -93,6 +94,17 @@ export async function getUserSharesService(userId: string) {
     where: { userId },
     orderBy: { createdAt: "desc" },
   });
+
+  // Lazy sweep: expired active shares cleanup
+  const now = new Date();
+  for (const s of shares) {
+    if (s.status === "ACTIVE" && s.expiresAt <= now) {
+      prisma.share.update({ where: { id: s.id }, data: { status: "EXPIRED" } }).catch(() => {});
+      deleteObjectFromR2(s.objectKey).catch(() => {});
+      s.status = "EXPIRED";
+    }
+  }
+
   return shares.map((s) => ({
     ...s,
     objectSize: Number(s.objectSize),
@@ -105,9 +117,14 @@ export async function revokeShareService(userId: string, shareId: string) {
     throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "Share not found");
   }
 
+  // If share was still in UPLOADING state with an active multipart upload, abort it in storage
+  if (share.uploadId) {
+    abortMultipartUpload(share.objectKey, share.uploadId).catch(() => {});
+  }
+
   const updated = await prisma.share.update({
     where: { id: shareId },
-    data: { status: "REVOKED", revokedAt: new Date() },
+    data: { status: "REVOKED", uploadId: null, revokedAt: new Date() },
   });
 
   deleteObjectFromR2(share.objectKey).catch(() => {});

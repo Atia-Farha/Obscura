@@ -1,7 +1,7 @@
 // src/modules/access/access.service.ts
 import { prisma } from "../../lib/prisma";
 import { AppError, ErrorCodes } from "../../lib/errors";
-import { getPresignedDownloadUrl } from "../../lib/r2";
+import { getPresignedDownloadUrl, deleteObjectFromR2 } from "../../lib/r2";
 import jwt from "jsonwebtoken";
 
 export async function consumeShareAccessService(shareId: string) {
@@ -25,6 +25,10 @@ export async function consumeShareAccessService(shareId: string) {
       throw new AppError(410, ErrorCodes.SHARE_REVOKED, "The sender disabled this link.");
     }
     if (share.expiresAt <= new Date() || share.status === "EXPIRED") {
+      if (share.status === "ACTIVE") {
+        prisma.share.update({ where: { id: share.id }, data: { status: "EXPIRED" } }).catch(() => {});
+        deleteObjectFromR2(share.objectKey).catch(() => {});
+      }
       throw new AppError(410, ErrorCodes.SHARE_EXPIRED, `This link expired on ${share.expiresAt.toISOString()}.`);
     }
     if (share.maxUses !== null && share.usedCount >= share.maxUses) {
@@ -52,6 +56,10 @@ export async function consumeShareAccessService(shareId: string) {
 
   if (share.maxUses !== null && share.usedCount >= share.maxUses) {
     prisma.share.update({ where: { id: shareId }, data: { status: "EXHAUSTED" } }).catch(() => {});
+    // Schedule object deletion after 15 minutes to allow current download to finish
+    setTimeout(() => {
+      deleteObjectFromR2(share.objectKey).catch(() => {});
+    }, 15 * 60 * 1000);
   }
 
   return {
