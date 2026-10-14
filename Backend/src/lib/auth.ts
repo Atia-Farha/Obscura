@@ -8,7 +8,7 @@ import { verificationEmailTemplate } from "../templates/verificationEmail";
 import { resetPasswordEmailTemplate } from "../templates/resetPasswordEmail";
 
 // Nodemailer Gmail SMTP Transporter
-const transporter = nodemailer.createTransport({
+export const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
     user: process.env.SMTP_USER,

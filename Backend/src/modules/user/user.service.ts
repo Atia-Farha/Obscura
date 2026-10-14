@@ -4,10 +4,8 @@ import { AppError, ErrorCodes } from "../../lib/errors";
 import { IUpdateProfileInput } from "./user.interface";
 import { deleteObjectFromR2 } from "../../lib/r2";
 import { config } from "../../config";
-import { Resend } from "resend";
+import { transporter } from "../../lib/auth";
 import crypto from "crypto";
-
-const resend = new Resend(config.resend_api_key || process.env.RESEND_API_KEY);
 
 // Get My Profile
 export async function getMyProfileService(userId: string) {
@@ -76,8 +74,8 @@ export async function requestDeleteAccountService(userId: string) {
     process.env.BETTER_AUTH_URL || "https://obscura-backend-olive.vercel.app";
   const confirmUrl = `${backendBase}/api/v1/user/delete-confirm?token=${token}&userId=${userId}`;
 
-  await resend.emails.send({
-    from: "Obscura Security <onboarding@resend.dev>",
+  await transporter.sendMail({
+    from: `"Obscura Security" <${process.env.SMTP_USER}>`,
     to: user.email,
     subject: "Confirm Account Deletion - Obscura",
     html: `
