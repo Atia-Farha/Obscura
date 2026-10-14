@@ -42,6 +42,21 @@ const createPortalSession = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const toggleAutoRenewal = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user!.userId;
+  const cancel = req.body?.cancel !== undefined ? Boolean(req.body.cancel) : true;
+  const result = await subscriptionService.toggleAutoRenewal(userId, cancel);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: cancel
+      ? "Auto-renewal turned off. Your Pro plan will remain active until the end of the billing period."
+      : "Auto-renewal resumed successfully.",
+    data: result,
+  });
+});
+
 const handleWebhook = catchAsync(async (req: Request, res: Response) => {
   const sig = req.headers["stripe-signature"] as string;
 
@@ -65,5 +80,6 @@ export const subscriptionController = {
   getMyTier,
   createCheckoutSession,
   createPortalSession,
+  toggleAutoRenewal,
   handleWebhook,
 };

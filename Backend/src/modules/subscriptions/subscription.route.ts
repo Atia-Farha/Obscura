@@ -77,5 +77,30 @@ registry.registerPath({
 });
 router.post("/portal", auth(), subscriptionController.createPortalSession);
 
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/subscriptions/cancel",
+  tags: ["Subscriptions"],
+  summary: "Toggle Pro subscription auto-renewal",
+  security: cookieAuth,
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            cancel: z.boolean().optional().default(true),
+          }) as any,
+        },
+      },
+    },
+  },
+  responses: {
+    200: { description: "Auto-renewal status updated successfully" },
+    400: { description: "Bad request", content: { "application/json": { schema: ErrorResponseSchema } } },
+    401: { description: "Unauthorized", content: { "application/json": { schema: ErrorResponseSchema } } },
+  },
+});
+router.post("/cancel", auth(), subscriptionController.toggleAutoRenewal);
+
 export const subscriptionRouter = router;
 export const subscriptionOpenAPIRegistry = registry;

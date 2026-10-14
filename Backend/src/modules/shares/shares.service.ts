@@ -23,7 +23,11 @@ export async function createShareService(
   data: ICreateShareInput,
 ) {
   const sub = await prisma.subscription.findUnique({ where: { userId } });
-  const plan = sub?.plan || "FREE";
+  const isPro =
+    sub?.plan === "PRO" &&
+    (sub?.status === "active" || sub?.status === "canceling") &&
+    (!sub?.periodEnd || sub?.periodEnd > new Date());
+  const plan = isPro ? "PRO" : "FREE";
   const limits = (TIER_LIMITS[plan] || TIER_LIMITS.FREE)!;
 
   if (data.expectedSize > limits.maxShareSize) {

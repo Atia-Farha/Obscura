@@ -5,6 +5,7 @@ import {
   ICheckoutSessionResponse,
   IPortalSessionResponse,
   ITierInfoResponse,
+  IToggleRenewalResponse,
 } from "./subscription.interface";
 import { AppError } from "../../utils/AppError";
 import { stripe } from "../../lib/stripe";
@@ -18,7 +19,7 @@ const getTierLimits = async (userId: string): Promise<ITierInfoResponse> => {
   const sub = user.subscription;
   const isPro =
     sub?.plan === "PRO" &&
-    sub?.status === "active" &&
+    (sub?.status === "active" || sub?.status === "canceling") &&
     (!sub?.periodEnd || sub?.periodEnd > new Date());
   const activeTier = isPro ? "PRO" : "FREE";
   const limits = TIER_LIMITS[activeTier]!;
@@ -26,6 +27,7 @@ const getTierLimits = async (userId: string): Promise<ITierInfoResponse> => {
   return {
     tier: activeTier,
     expiresAt: sub?.periodEnd || null,
+    cancelAtPeriodEnd: sub?.status === "canceling",
     limits: {
       maxShareSize: limits.maxShareSize,
       maxActiveShares: limits.maxActiveShares,
@@ -46,7 +48,7 @@ const createCheckOutSession = async (
     const sub = user.subscription;
     if (
       sub?.plan === "PRO" &&
-      sub?.status === "active" &&
+      (sub?.status === "active" || sub?.status === "canceling") &&
       (!sub?.periodEnd || sub?.periodEnd > new Date())
     ) {
       throw new AppError(400, "You already have an active PRO subscription!");
@@ -160,6 +162,47 @@ const createCustomerPortalSession = async (
   };
 };
 
+const toggleAutoRenewal = async (
+  userId: string,
+  cancel: boolean = true,
+): Promise<IToggleRenewalResponse> => {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    include: { subscription: true },
+  });
+
+  const sub = user.subscription;
+  if (!sub || !sub.stripeSubscriptionId) {
+    throw new AppError(400, "No active subscription found to modify.");
+  }
+
+  const stripeSub = await stripe.subscriptions.update(
+    sub.stripeSubscriptionId,
+    {
+      cancel_at_period_end: cancel,
+    },
+  );
+
+  const newStatus = cancel ? "canceling" : "active";
+  const periodEnd = stripeSub.current_period_end
+    ? new Date(stripeSub.current_period_end * 1000)
+    : sub.periodEnd;
+
+  await prisma.subscription.update({
+    where: { id: sub.id },
+    data: {
+      status: newStatus,
+      periodEnd: periodEnd,
+    },
+  });
+
+  return {
+    cancelAtPeriodEnd: cancel,
+    status: newStatus,
+    periodEnd: periodEnd,
+  };
+};
+
 const handleStripeWebhook = async (event: any) => {
   switch (event.type) {
     case "checkout.session.completed": {
@@ -195,6 +238,7 @@ const handleStripeWebhook = async (event: any) => {
       const subscription = event.data.object;
       const customerId = subscription.customer as string;
       const status = subscription.status;
+      const cancelAtPeriodEnd = subscription.cancel_at_period_end;
       const currentPeriodEnd = subscription.current_period_end
         ? new Date(subscription.current_period_end * 1000)
         : null;
@@ -213,7 +257,7 @@ const handleStripeWebhook = async (event: any) => {
           where: { stripeCustomerId: customerId },
           data: {
             plan: "PRO",
-            status: "active",
+            status: cancelAtPeriodEnd ? "canceling" : "active",
             periodEnd: currentPeriodEnd,
           },
         });
@@ -243,5 +287,6 @@ export const subscriptionService = {
   getTierLimits,
   createCheckOutSession,
   createCustomerPortalSession,
+  toggleAutoRenewal,
   handleStripeWebhook,
 };
