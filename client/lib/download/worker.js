@@ -221,9 +221,51 @@ function emitZipEntries(plaintext, fileCount, fallbackName) {
 	}
 }
 
+function sniffExtension(bytes) {
+	if (!bytes || bytes.byteLength < 4) return null;
+	// PDF: %PDF-
+	if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return 'pdf';
+	// PNG: \x89PNG\r\n\x1a\n
+	if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'png';
+	// JPEG: FF D8 FF
+	if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'jpg';
+	// GIF: GIF8
+	if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return 'gif';
+	// WEBP: RIFF....WEBP
+	if (bytes.byteLength >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+	    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'webp';
+	// ZIP / Office XML: PK\x03\x04
+	if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 0x03 && bytes[3] === 0x04) return 'zip';
+	// 7z: 37 7A BC AF 27 1C
+	if (bytes.byteLength >= 6 && bytes[0] === 0x37 && bytes[1] === 0x7A && bytes[2] === 0xBC && bytes[3] === 0xAF && bytes[4] === 0x27 && bytes[5] === 0x1C) return '7z';
+	// MP4: offset 4 'ftyp'
+	if (bytes.byteLength >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) return 'mp4';
+	// MP3: ID3
+	if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) return 'mp3';
+	// WebM / MKV: 1A 45 DF A3
+	if (bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3) return 'webm';
+	// WAV: RIFF....WAVE
+	if (bytes.byteLength >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+	    bytes[8] === 0x57 && bytes[9] === 0x41 && bytes[10] === 0x56 && bytes[11] === 0x45) return 'wav';
+	// JSON or text
+	if (bytes[0] === 0x7B || bytes[0] === 0x5B) {
+		try {
+			const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, Math.min(bytes.byteLength, 512)));
+			if (text.trim().startsWith('{') || text.trim().startsWith('[')) return 'json';
+		} catch {}
+	}
+	return null;
+}
+
 function emitRawFile(plaintext, fallbackName) {
 	if (aborted) return;
-	const name = fallbackName || 'file';
+	let name = fallbackName || 'file';
+	if (!name.includes('.')) {
+		const ext = sniffExtension(plaintext);
+		if (ext) {
+			name = `${name}.${ext}`;
+		}
+	}
 	postMessage({ type: 'file', payload: { name, size: plaintext.byteLength } });
 	postMessage({ type: 'fileBytes', payload: { name, bytes: plaintext } }, [plaintext.buffer]);
 }

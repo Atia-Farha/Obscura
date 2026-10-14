@@ -105,6 +105,7 @@ function SubscriptionTab() {
 	const { tier, isPro, maxShareSize, maxExpiryHours, maxActiveShares, expiresAt } = useTier();
 	const [checkoutLoading, setCheckoutLoading] = useState(false);
 	const [portalLoading, setPortalLoading] = useState(false);
+	const [cancelLoading, setCancelLoading] = useState(false);
 
 	const handleUpgrade = async () => {
 		setCheckoutLoading(true);
@@ -138,6 +139,22 @@ function SubscriptionTab() {
 		}
 	};
 
+	const handleCancelSubscription = async () => {
+		setCancelLoading(true);
+		try {
+			const result = await createPortalSession('cancel');
+			if (result?.url) {
+				window.location.href = result.url;
+			} else {
+				toast.error('Could not open cancellation portal. Please try again.');
+			}
+		} catch (err) {
+			toast.error(err?.message ?? 'Could not open cancellation portal. Please try again.');
+		} finally {
+			setCancelLoading(false);
+		}
+	};
+
 	const currentPlan = PLAN_TABLE.find((p) => p.id === tier) ?? PLAN_TABLE[0];
 	const periodEndDate = expiresAt ? new Date(expiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : null;
 
@@ -165,12 +182,18 @@ function SubscriptionTab() {
 						</p>
 					</div>
 
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex shrink-0 flex-wrap items-center gap-2">
 						{isPro ? (
-							<button type="button" onClick={handleManageBilling} disabled={portalLoading} className="btn-secondary flex items-center gap-2">
-								{portalLoading ? <Spinner size="sm" /> : <CreditCard size={14} />}
-								{portalLoading ? 'Opening…' : 'Manage Billing'}
-							</button>
+							<>
+								<button type="button" onClick={handleManageBilling} disabled={portalLoading || cancelLoading} className="btn-secondary flex items-center gap-2">
+									{portalLoading ? <Spinner size="sm" /> : <CreditCard size={14} />}
+									{portalLoading ? 'Opening…' : 'Manage Billing'}
+								</button>
+								<button type="button" onClick={handleCancelSubscription} disabled={portalLoading || cancelLoading} className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-[12.5px] font-medium text-red-400 transition-all duration-500 hover:bg-red-500/20 active:scale-[0.98] disabled:opacity-50 flex items-center gap-1.5">
+									{cancelLoading ? <Spinner size="sm" /> : null}
+									{cancelLoading ? 'Redirecting…' : 'Cancel Subscription'}
+								</button>
+							</>
 						) : (
 							<button type="button" onClick={handleUpgrade} disabled={checkoutLoading} className="btn-primary flex items-center gap-2">
 								{checkoutLoading ? <Spinner size="sm" /> : <Sparkles size={14} />}

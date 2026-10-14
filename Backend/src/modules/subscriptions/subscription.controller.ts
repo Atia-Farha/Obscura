@@ -31,7 +31,8 @@ const createCheckoutSession = catchAsync(async (req: Request, res: Response) => 
 
 const createPortalSession = catchAsync(async (req: Request, res: Response) => {
   const userId = req.user!.userId;
-  const result = await subscriptionService.createCustomerPortalSession(userId);
+  const flow = (req.body?.flow || req.query?.flow) as string | undefined;
+  const result = await subscriptionService.createCustomerPortalSession(userId, flow);
 
   sendResponse(res, {
     statusCode: 200,

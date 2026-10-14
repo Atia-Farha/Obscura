@@ -10,7 +10,7 @@ export async function createCheckoutSession() {
 	return data;
 }
 
-export async function createPortalSession() {
-	const { data } = await api.post('/api/v1/subscriptions/portal');
+export async function createPortalSession(flow) {
+	const { data } = await api.post('/api/v1/subscriptions/portal', { flow });
 	return data;
 }

@@ -14,7 +14,8 @@ export default function PaymentSuccessBanner() {
 	useEffect(() => {
 		if (handled.current) return;
 		const payment = searchParams?.get('payment');
-		if (!payment) return;
+		const subscription = searchParams?.get('subscription');
+		if (!payment && !subscription) return;
 
 		handled.current = true;
 
@@ -31,6 +32,22 @@ export default function PaymentSuccessBanner() {
 			const params = new URLSearchParams(searchParams.toString());
 			params.delete('payment');
 			params.delete('session_id');
+			const newSearch = params.toString();
+			router.replace(`/dashboard${newSearch ? `?${newSearch}` : ''}`, { scroll: false });
+
+			return () => clearTimeout(t);
+		}
+
+		if (subscription === 'cancelled') {
+			const t = setTimeout(() => refetch?.(), 1500);
+
+			toast.info('Subscription cancellation confirmed.', {
+				duration: 6000,
+				description: 'Your Pro features will remain active until the end of your current billing period.',
+			});
+
+			const params = new URLSearchParams(searchParams.toString());
+			params.delete('subscription');
 			const newSearch = params.toString();
 			router.replace(`/dashboard${newSearch ? `?${newSearch}` : ''}`, { scroll: false });
 

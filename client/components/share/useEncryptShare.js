@@ -58,7 +58,7 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 		emit('encrypting', { bytesProcessed: 0, totalBytes, totalParts: 0 });
 
 		const pipeline = createPipeline({
-			wrap: files.length > 1,
+			wrap: true,
 
 			onProgress(bytesProcessed, total) {
 				scheduleProgressFlush({ bytesProcessed, totalBytes: total });
