@@ -47,9 +47,9 @@ export default function SignUp() {
 			return;
 		}
 
-		toast.success('Verification email sent. Please check your inbox to confirm.');
+		toast.success('Account created! Please verify your email.');
 
-		router.push('/login');
+		router.push(`/verify-email?email=${encodeURIComponent(email)}`);
 	}
 
 	return (

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -84,12 +85,20 @@ function VerifyEmailInner() {
 		}
 	};
 
+	const emailParam = searchParams.get('email');
+	const displayEmail = emailParam || session?.user?.email;
+
 	const handleResend = async () => {
+		if (!displayEmail) {
+			toast.error('No email address provided to resend.');
+			return;
+		}
+
 		setIsResending(true);
 
 		try {
 			const { error } = await authClient.sendVerificationEmail({
-				email: session?.user?.email,
+				email: displayEmail,
 				callbackURL: '/dashboard',
 			});
 
@@ -98,7 +107,7 @@ function VerifyEmailInner() {
 				return;
 			}
 
-			toast.success('Verification email sent. Check your inbox.');
+			toast.success('Verification email sent! Please check your inbox.');
 		} catch (err) {
 			toast.error(formatErrorMessage(err, 'Could not resend verification email.'));
 		} finally {
@@ -118,13 +127,15 @@ function VerifyEmailInner() {
 		router.replace('/login');
 	};
 
-	if (isPending || !session) {
+	if (!displayEmail && (isPending || !session)) {
 		return <FullPageLoader />;
 	}
 
-	if (session.user.emailVerified) {
+	if (session?.user?.emailVerified) {
 		return null;
 	}
+
+	const isGmail = displayEmail?.toLowerCase().endsWith('@gmail.com');
 
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -134,25 +145,65 @@ function VerifyEmailInner() {
 				</div>
 
 				<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
-					<h1 className="text-2xl font-semibold text-primary">Verify your email</h1>
+					<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-tertiary/40 bg-tertiary/10 text-tertiary">
+						<span className="text-xl">✉️</span>
+					</div>
+
+					<h1 className="font-bricolage text-2xl font-semibold text-primary">Verify your email</h1>
 
 					<p className="mt-3 text-sm leading-6 text-secondary">We&apos;ve sent a verification link to</p>
 
-					<p className="mt-1 break-all text-sm font-medium text-primary">{session.user.email}</p>
+					<p className="mt-1 break-all text-sm font-semibold text-primary">{displayEmail}</p>
 
-					<p className="mt-4 text-sm leading-6 text-secondary">Please verify your email address before accessing your dashboard and other features.</p>
+					<div className="mt-5 rounded-xl border border-quaternary/50 bg-quaternary/20 p-3.5 text-left text-[12px] leading-relaxed text-secondary">
+						<p className="font-medium text-primary">💡 Can&apos;t find the email?</p>
+						<p className="mt-1 text-secondary/80">
+							It may take 1–2 minutes to arrive. Please check your <strong>Spam or Junk</strong> folder as well.
+						</p>
+					</div>
 
-					<button type="button" onClick={handleCheckVerification} disabled={isChecking} className="btn-primary mt-6 w-full">
+					{isGmail && (
+						<a
+							href="https://mail.google.com"
+							target="_blank"
+							rel="noreferrer"
+							className="btn-primary mt-6 flex w-full items-center justify-center gap-2"
+						>
+							Open Gmail
+						</a>
+					)}
+
+					<button
+						type="button"
+						onClick={handleCheckVerification}
+						disabled={isChecking}
+						className={`${isGmail ? 'btn-secondary' : 'btn-primary'} mt-3 w-full`}
+					>
 						{isChecking ? 'Checking…' : "I've verified my email"}
 					</button>
 
-					<button type="button" onClick={handleResend} disabled={isResending} className="btn-secondary mt-3 w-full">
+					<button
+						type="button"
+						onClick={handleResend}
+						disabled={isResending}
+						className="btn-secondary mt-3 w-full"
+					>
 						{isResending ? 'Sending…' : 'Resend verification email'}
 					</button>
 
-					<button type="button" onClick={handleLogout} className="mt-3 w-full text-[11px] uppercase tracking-[0.18em] text-secondary transition-colors duration-500 hover:text-tertiary">
-						Log out
-					</button>
+					<div className="mt-5 flex items-center justify-center gap-4 text-[12px] text-secondary">
+						<Link href="/login" className="transition-colors hover:text-primary">
+							Back to Login
+						</Link>
+						{session && (
+							<>
+								<span>·</span>
+								<button type="button" onClick={handleLogout} className="transition-colors hover:text-red-400">
+									Log out
+								</button>
+							</>
+						)}
+					</div>
 				</div>
 			</div>
 		</div>
