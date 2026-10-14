@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -24,13 +24,29 @@ function SignInForm() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 
+	const verifiedParam = searchParams.get('verified');
+	const emailParam = searchParams.get('email');
+
 	const [showForgotModal, setShowForgotModal] = useState(false);
 
 	const {
 		register,
 		handleSubmit,
+		setValue,
 		formState: { errors, isSubmitting },
-	} = useForm({ defaultValues: { email: '', password: '' } });
+	} = useForm({ defaultValues: { email: emailParam || '', password: '' } });
+
+	useEffect(() => {
+		if (verifiedParam === 'true') {
+			toast.success('Email verified successfully! Please log in to continue.');
+		}
+	}, [verifiedParam]);
+
+	useEffect(() => {
+		if (emailParam) {
+			setValue('email', emailParam);
+		}
+	}, [emailParam, setValue]);
 
 	const {
 		register: registerForgot,
