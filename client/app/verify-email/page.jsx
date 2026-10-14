@@ -119,9 +119,7 @@ function VerifyEmailInner() {
 							<span className="text-xl">⏳</span>
 						</div>
 						<h1 className="font-bricolage text-2xl font-semibold text-primary">Verifying your email…</h1>
-						<p className="mt-3 text-sm leading-6 text-secondary">
-							Confirming your account and redirecting you to login…
-						</p>
+						<p className="mt-3 text-sm leading-6 text-secondary">Confirming your account and redirecting you to login…</p>
 					</div>
 				</div>
 			</div>
@@ -166,31 +164,16 @@ function VerifyEmailInner() {
 					</div>
 
 					{isGmail && (
-						<a
-							href="https://mail.google.com"
-							target="_blank"
-							rel="noreferrer"
-							className="btn-primary mt-6 flex w-full items-center justify-center gap-2"
-						>
+						<a href="https://mail.google.com" target="_blank" rel="noreferrer" className="btn-primary mt-6 flex w-full items-center justify-center gap-2">
 							Open Gmail
 						</a>
 					)}
 
-					<button
-						type="button"
-						onClick={handleCheckVerification}
-						disabled={isChecking}
-						className={`${isGmail ? 'btn-secondary' : 'btn-primary'} mt-3 w-full`}
-					>
+					<button type="button" onClick={handleCheckVerification} disabled={isChecking} className={`${isGmail ? 'btn-secondary' : 'btn-primary'} mt-3 w-full`}>
 						{isChecking ? 'Checking…' : "I've verified my email"}
 					</button>
 
-					<button
-						type="button"
-						onClick={handleResend}
-						disabled={isResending}
-						className="btn-secondary mt-3 w-full"
-					>
+					<button type="button" onClick={handleResend} disabled={isResending} className="btn-secondary mt-3 w-full">
 						{isResending ? 'Sending…' : 'Resend verification email'}
 					</button>
 

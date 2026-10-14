@@ -94,9 +94,12 @@ export default function SignUp() {
 											type="text"
 											placeholder="Your name"
 											autoComplete="name"
+											maxLength={100}
 											className={fieldClass(errors.name)}
 											{...register('name', {
 												required: 'Name is required.',
+												minLength: { value: 2, message: 'Name must be at least 2 characters.' },
+												maxLength: { value: 100, message: 'Name must be 100 characters or fewer.' },
 											})}
 										/>
 

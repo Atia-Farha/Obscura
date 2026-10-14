@@ -1,4 +1,5 @@
 // src/modules/user/user.service.ts
+import bcrypt from "bcrypt";
 import { prisma } from "../../lib/prisma";
 import { AppError, ErrorCodes } from "../../lib/errors";
 import { IUpdateProfileInput } from "./user.interface";
@@ -54,10 +55,31 @@ export async function updateMyProfileService(
   return updated;
 }
 
-export async function requestDeleteAccountService(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+export async function requestDeleteAccountService(
+  userId: string,
+  password: string,
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, email: true, password: true },
+  });
   if (!user)
     throw new AppError(404, ErrorCodes.SHARE_NOT_FOUND, "User not found");
+
+  // Verify the caller's current password before issuing a deletion link.
+  // better-auth stores credentials as a bcrypt hash on User.password; some
+  // accounts (e.g. social-only) may have no local password, in which case
+  // the existing better-auth session alone is the proof of identity.
+  if (user.password) {
+    const passwordMatches = await bcrypt.compare(password, user.password);
+    if (!passwordMatches) {
+      throw new AppError(
+        403,
+        ErrorCodes.FORBIDDEN,
+        "Password is incorrect.",
+      );
+    }
+  }
 
   const token = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // ১৫ মিনিট মেয়াদ

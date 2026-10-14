@@ -113,10 +113,15 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 					}
 
 					let etag = null;
+					let partFailed = false;
 					for (let attempt = 0; attempt < 3; attempt++) {
 						try {
 							const response = await putBlob(url, blob, { signal: abortControllerRef.current?.signal });
-							etag = response.headers?.['etag'] ?? response.headers?.['ETag'] ?? null;
+							const rawEtag = response.headers?.['etag'] ?? response.headers?.['ETag'] ?? null;
+							etag = typeof rawEtag === 'string' && rawEtag.length > 0 ? rawEtag : null;
+							if (!etag) {
+								throw new Error(`Upload returned no ETag for part ${partNumber}.`);
+							}
 							break;
 						} catch (err) {
 							if (err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') return;
@@ -124,13 +129,16 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 								if (!abortedRef.current) {
 									emit('error', { message: `Upload failed on part ${partNumber}: ${err.message}` });
 								}
-								return;
+								partFailed = true;
+								break;
 							}
 							await new Promise((r) => setTimeout(r, 1000 * 3 ** attempt));
 						}
 					}
 
-					etags.push({ PartNumber: partNumber, ETag: etag ?? '' });
+					if (partFailed) return;
+
+					etags.push({ PartNumber: partNumber, ETag: etag });
 					emit('progress', { uploadedParts: i + 1, totalParts: partCount });
 				}
 
@@ -163,8 +171,6 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 		pipeline.start(rawFiles, cekBytes);
 	};
 
-
-
 	const abortShare = async () => {
 		abortedRef.current = true;
 		pipelineRef.current?.abort();
@@ -172,7 +178,7 @@ export function useEncryptShare({ getValues, useMode, files, onStatus }) {
 
 		if (shareIdRef.current) {
 			const { revokeShare } = await import('../../lib/shares.js');
-			revokeShare(shareIdRef.current).catch(() => { });
+			revokeShare(shareIdRef.current).catch(() => {});
 		}
 
 		emit('aborted');

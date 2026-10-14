@@ -5,7 +5,7 @@ export async function updateMe({ name }) {
 	return payload;
 }
 
-export async function deleteMe() {
-	const { data: payload } = await api.delete('/api/v1/user/me');
+export async function deleteMe({ password }) {
+	const { data: payload } = await api.delete('/api/v1/user/me', { data: { password } });
 	return payload;
 }

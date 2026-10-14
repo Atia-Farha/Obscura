@@ -38,7 +38,8 @@ export const updateMyProfileController = catchAsync(
 export const requestDeleteAccountController = catchAsync(
   async (req: Request, res: Response) => {
     const userId = req.user!.userId;
-    const result = await requestDeleteAccountService(userId);
+    const { password } = req.body as { password: string };
+    const result = await requestDeleteAccountService(userId, password);
     sendResponse(res, {
       statusCode: 200,
       success: true,

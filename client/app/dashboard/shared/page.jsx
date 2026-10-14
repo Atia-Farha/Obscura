@@ -74,7 +74,7 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 				{canRevoke && (
 					<button type="button" onClick={() => onRevoke(share.id)} disabled={isRevoking} title={share.status === 'UPLOADING' ? 'Cancel this upload' : 'Revoke this link'} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/[0.08] px-3 text-[11.5px] font-medium text-red-400 transition-all duration-500 hover:border-red-500/40 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-50">
 						{isRevoking ? <Spinner size="sm" /> : <ShieldOff size={12} />}
-						{isRevoking ? (share.status === 'UPLOADING' ? 'Cancelling…' : 'Revoking…') : (share.status === 'UPLOADING' ? 'Cancel' : 'Revoke')}
+						{isRevoking ? (share.status === 'UPLOADING' ? 'Cancelling…' : 'Revoking…') : share.status === 'UPLOADING' ? 'Cancel' : 'Revoke'}
 					</button>
 				)}
 			</div>

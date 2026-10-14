@@ -323,6 +323,7 @@ function NameCard({ user, refetchSession }) {
 								id="fullName"
 								type="text"
 								placeholder="Your full name"
+								maxLength={100}
 								disabled={!isEditing}
 								className={fieldClass(errors.fullName) + (isEditing ? '' : ' rounded-r-none border-r-0 cursor-not-allowed opacity-70')}
 								{...register('fullName', {
@@ -330,6 +331,10 @@ function NameCard({ user, refetchSession }) {
 									minLength: {
 										value: 2,
 										message: 'Name must be at least 2 characters.',
+									},
+									maxLength: {
+										value: 100,
+										message: 'Name must be 100 characters or fewer.',
 									},
 								})}
 							/>
@@ -637,7 +642,7 @@ function DeleteCard() {
 		}
 
 		try {
-			await deleteMe();
+			await deleteMe({ password: data.deletePassword });
 		} catch (err) {
 			toast.error(formatErrorMessage(err, "Couldn't delete your account."));
 			return;
