@@ -182,17 +182,15 @@ function SubscriptionTab() {
 							</span>
 						</div>
 						<p className="text-[12.5px] text-secondary">
-							{isPro && periodEndDate && (
-								cancelAtPeriodEnd ? (
-									<span className="font-medium text-amber-400">
-										Expires on {periodEndDate} (Auto-renewal is off)
-									</span>
+							{isPro &&
+								periodEndDate &&
+								(cancelAtPeriodEnd ? (
+									<span className="font-medium text-amber-400">Expires on {periodEndDate} (Auto-renewal is off)</span>
 								) : (
 									<>
 										Renews on <span className="font-medium text-primary">{periodEndDate}</span>.
 									</>
-								)
-							)}
+								))}
 							{!isPro && 'Free forever. Upgrade anytime for higher limits.'}
 						</p>
 					</div>
@@ -205,22 +203,12 @@ function SubscriptionTab() {
 									{portalLoading ? 'Opening…' : 'Manage Billing'}
 								</button>
 								{cancelAtPeriodEnd ? (
-									<button
-										type="button"
-										onClick={() => handleToggleRenewal(false)}
-										disabled={portalLoading || toggleLoading}
-										className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-[12.5px] font-medium text-emerald-400 transition-all duration-500 hover:bg-emerald-500/20 active:scale-[0.98] disabled:opacity-50"
-									>
+									<button type="button" onClick={() => handleToggleRenewal(false)} disabled={portalLoading || toggleLoading} className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-[12.5px] font-medium text-emerald-400 transition-all duration-500 hover:bg-emerald-500/20 active:scale-[0.98] disabled:opacity-50">
 										{toggleLoading ? <Spinner size="sm" /> : null}
 										{toggleLoading ? 'Resuming…' : 'Resume Renewal'}
 									</button>
 								) : (
-									<button
-										type="button"
-										onClick={() => handleToggleRenewal(true)}
-										disabled={portalLoading || toggleLoading}
-										className="flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-[12.5px] font-medium text-red-400 transition-all duration-500 hover:bg-red-500/20 active:scale-[0.98] disabled:opacity-50"
-									>
+									<button type="button" onClick={() => handleToggleRenewal(true)} disabled={portalLoading || toggleLoading} className="flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-[12.5px] font-medium text-red-400 transition-all duration-500 hover:bg-red-500/20 active:scale-[0.98] disabled:opacity-50">
 										{toggleLoading ? <Spinner size="sm" /> : null}
 										{toggleLoading ? 'Updating…' : 'Turn Off Renewal'}
 									</button>

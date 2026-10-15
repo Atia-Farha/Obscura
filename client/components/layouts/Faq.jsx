@@ -43,7 +43,7 @@ const faqs = [
 	},
 	{
 		question: 'Can I cancel or get a refund on a paid plan?',
-		answer: 'Paid plans are billed monthly and can be cancelled at any time from your account settings. You keep access to paid features until the end of the current billing period. Refunds are handled case by case, so contact support if you have any issues.',
+		answer: 'Paid plans are billed monthly and can be cancelled at any time from your account settings. You keep access to paid features until the end of the current billing period. Refunds are not available after payment is processed.',
 	},
 ];
 

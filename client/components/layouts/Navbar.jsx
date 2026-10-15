@@ -6,10 +6,13 @@ import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Container from './Container';
 import Logo from '../ui/Logo';
+import { useSession } from '../../lib/auth-client';
 
 const Navbar = ({ onMenuClick }) => {
 	const pathname = usePathname();
 	const isHome = pathname === '/';
+	const { data: session, isPending: sessionPending } = useSession();
+	const isAuthed = Boolean(session?.user);
 
 	const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 	const [activeSection, setActiveSection] = useState('');
@@ -132,18 +135,26 @@ const Navbar = ({ onMenuClick }) => {
 							</div>
 
 							<div className="flex items-center gap-2">
-								<Link
-									href="/login"
-									className="hidden h-9 items-center justify-center rounded-lg border border-quaternary/80 bg-quaternary/20 px-4 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-tertiary/10 hover:text-tertiary active:scale-[0.98] md:inline-flex"
-									style={{
-										background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
-										boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04)',
-									}}>
-									Sign in
-								</Link>
-								<Link href="/signup" className="hidden h-9 items-center justify-center rounded-lg bg-tertiary px-4 text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)] active:scale-[0.98] md:inline-flex">
-									Sign up
-								</Link>
+								{!sessionPending && isAuthed ? (
+									<Link href="/dashboard" className="hidden h-9 items-center justify-center rounded-lg bg-tertiary px-4 text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)] active:scale-[0.98] md:inline-flex">
+										Go to dashboard
+									</Link>
+								) : (
+									<>
+										<Link
+											href="/login"
+											className="hidden h-9 items-center justify-center rounded-lg border border-quaternary/80 bg-quaternary/20 px-4 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-tertiary/10 hover:text-tertiary active:scale-[0.98] md:inline-flex"
+											style={{
+												background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 35%, rgba(29,27,44,0.55) 100%)',
+												boxShadow: '0 1px 0 0 rgba(255,255,255,0.10) inset, 0 0 0 1px rgba(255,255,255,0.04)',
+											}}>
+											Sign in
+										</Link>
+										<Link href="/signup" className="hidden h-9 items-center justify-center rounded-lg bg-tertiary px-4 text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)] active:scale-[0.98] md:inline-flex">
+											Sign up
+										</Link>
+									</>
+								)}
 
 								<button type="button" onClick={handleMenuClick} aria-label="Toggle menu" className="flex h-9 w-9 items-center justify-center rounded-lg text-secondary transition-all duration-500 hover:bg-white/[0.07] hover:text-primary md:hidden">
 									{isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
@@ -168,12 +179,20 @@ const Navbar = ({ onMenuClick }) => {
 								))}
 
 								<div className="mt-1 flex flex-col gap-2 border-t border-quaternary/30 p-2">
-									<Link href="/login" onClick={closeMobileMenu} className="flex h-10 w-full items-center justify-center rounded-lg border border-quaternary/80 bg-quaternary/20 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-tertiary/10 hover:text-tertiary">
-										Sign in
-									</Link>
-									<Link href="/signup" onClick={closeMobileMenu} className="flex h-10 w-full items-center justify-center rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)]">
-										Sign up
-									</Link>
+									{!sessionPending && isAuthed ? (
+										<Link href="/dashboard" onClick={closeMobileMenu} className="flex h-10 w-full items-center justify-center rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)]">
+											Go to dashboard
+										</Link>
+									) : (
+										<>
+											<Link href="/login" onClick={closeMobileMenu} className="flex h-10 w-full items-center justify-center rounded-lg border border-quaternary/80 bg-quaternary/20 text-[13px] font-semibold text-primary transition-all duration-500 hover:border-tertiary/40 hover:bg-tertiary/10 hover:text-tertiary">
+												Sign in
+											</Link>
+											<Link href="/signup" onClick={closeMobileMenu} className="flex h-10 w-full items-center justify-center rounded-lg bg-tertiary text-[13px] font-semibold text-background shadow-[0_0_18px_rgba(242,174,112,0.25)] transition-all duration-500 hover:bg-tertiary/90 hover:shadow-[0_0_24px_rgba(242,174,112,0.4)]">
+												Sign up
+											</Link>
+										</>
+									)}
 								</div>
 							</div>
 						</div>

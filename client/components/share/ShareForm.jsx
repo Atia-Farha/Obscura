@@ -65,6 +65,8 @@ export default function ShareForm() {
 	const totalBytes = useMemo(() => files.reduce((sum, f) => sum + (f.size || 0), 0), [files]);
 	const overLimit = totalBytes > MAX_TOTAL_BYTES;
 	const totalMinutes = Number(hoursVal) * 60 + Number(minutesVal);
+	const durationIsZero = totalMinutes === 0;
+	const durationOverMax = totalMinutes > MAX_DURATION_MIN;
 	const durationValid = totalMinutes > 0 && totalMinutes <= MAX_DURATION_MIN;
 	const usesValid = useMode !== 'limited' || (Number.isFinite(Number(usesVal)) && Number(usesVal) >= 1);
 	const canSubmit = files.length > 0 && !overLimit && durationValid && usesValid && Object.keys(errors).length === 0 && phase === 'idle';
@@ -415,27 +417,34 @@ export default function ShareForm() {
 					<div className="grid grid-cols-2 gap-3">
 						<div>
 							<div className="relative">
-								<input id="hours-input" type="number" min={0} max={maxExpiryHours} disabled={isBusy} className={`${fieldClass(errors.hours)} pr-9`} {...register('hours', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: maxExpiryHours, message: `Maximum ${maxExpiryHours} hours on your ${tier} plan.` }, valueAsNumber: true })} onChange={handleHoursChange} onBlur={handleHoursBlur} />
-								<span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-secondary">h</span>
+								<input id="hours-input" type="number" min={0} max={maxExpiryHours} disabled={isBusy} aria-invalid={durationIsZero || durationOverMax || !!errors.hours} className={`${fieldClass(durationIsZero || durationOverMax || errors.hours)} pr-9`} {...register('hours', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: maxExpiryHours, message: `Maximum ${maxExpiryHours} hours on your ${tier} plan.` }, valueAsNumber: true })} onChange={handleHoursChange} onBlur={handleHoursBlur} />
+								<span className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium ${durationIsZero || durationOverMax ? 'text-red-400' : 'text-secondary'}`}>h</span>
 							</div>
 							{errors.hours && <p className="mt-1.5 text-[11px] text-red-400">{errors.hours.message}</p>}
 						</div>
 
 						<div>
 							<div className="relative">
-								<input id="minutes-input" type="number" min={0} max={59} disabled={isBusy} className={`${fieldClass(errors.minutes)} pr-9`} {...register('minutes', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: 59, message: 'Maximum 59.' }, valueAsNumber: true })} onChange={handleMinutesChange} onBlur={handleMinutesBlur} />
-								<span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-secondary">m</span>
+								<input id="minutes-input" type="number" min={0} max={59} disabled={isBusy} aria-invalid={durationIsZero || durationOverMax || !!errors.minutes} className={`${fieldClass(durationIsZero || durationOverMax || errors.minutes)} pr-9`} {...register('minutes', { required: 'Required.', min: { value: 0, message: 'Minimum 0.' }, max: { value: 59, message: 'Maximum 59.' }, valueAsNumber: true })} onChange={handleMinutesChange} onBlur={handleMinutesBlur} />
+								<span className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-medium ${durationIsZero || durationOverMax ? 'text-red-400' : 'text-secondary'}`}>m</span>
 							</div>
 							{errors.minutes && <p className="mt-1.5 text-[11px] text-red-400">{errors.minutes.message}</p>}
 						</div>
 					</div>
 
-					<div className="mt-1 flex items-center gap-2 text-[12px] text-secondary">
-						<Clock size={12} className="text-tertiary" strokeWidth={2} />
-						<span>
-							Link expires in <span className="font-semibold text-primary">{formatDuration(Number(hoursVal), Number(minutesVal))}</span>
-						</span>
-					</div>
+					{durationIsZero ? (
+						<p role="alert" className="mt-1 flex items-center gap-2 text-[12px] text-red-400">
+							<AlertTriangle size={12} className="shrink-0" strokeWidth={2} />
+							<span>Set an expiration time greater than 0.</span>
+						</p>
+					) : (
+						<div className="mt-1 flex items-center gap-2 text-[12px] text-secondary">
+							<Clock size={12} className="text-tertiary" strokeWidth={2} />
+							<span>
+								Link expires in <span className="font-semibold text-primary">{formatDuration(Number(hoursVal), Number(minutesVal))}</span>
+							</span>
+						</div>
+					)}
 				</div>
 			</Card>
 

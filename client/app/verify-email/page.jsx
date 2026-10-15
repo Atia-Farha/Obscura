@@ -101,20 +101,12 @@ function VerifyEmailInner() {
 
 			<div className="mt-7 space-y-3">
 				{inboxUrl ? (
-					<a
-						href={inboxUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="btn-primary flex w-full items-center justify-center gap-2"
-					>
+					<a href={inboxUrl} target="_blank" rel="noopener noreferrer" className="btn-primary flex w-full items-center justify-center gap-2">
 						{inboxLabel}
 						<ExternalLink size={14} />
 					</a>
 				) : (
-					<a
-						href="mailto:"
-						className="btn-primary flex w-full items-center justify-center gap-2"
-					>
+					<a href="mailto:" className="btn-primary flex w-full items-center justify-center gap-2">
 						Open Email App
 						<ExternalLink size={14} />
 					</a>
@@ -123,21 +115,13 @@ function VerifyEmailInner() {
 
 			<p className="mt-6 text-[12.5px] text-secondary">
 				Didn’t receive the email?{' '}
-				<button
-					type="button"
-					onClick={handleResend}
-					disabled={isResending}
-					className="font-medium text-tertiary hover:underline disabled:opacity-50"
-				>
+				<button type="button" onClick={handleResend} disabled={isResending} className="font-medium text-tertiary hover:underline disabled:opacity-50">
 					{isResending ? 'Sending…' : 'Click to resend'}
 				</button>
 			</p>
 
 			<div className="mt-6 border-t border-quaternary/40 pt-4">
-				<Link
-					href="/login"
-					className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-secondary hover:text-primary transition-colors"
-				>
+				<Link href="/login" className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-secondary hover:text-primary transition-colors">
 					<ArrowLeft size={13} />
 					Back to log in
 				</Link>

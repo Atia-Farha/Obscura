@@ -28,12 +28,7 @@ export function formatErrorMessage(err, fallback = 'Something went wrong. Please
 	const normalized = rawMessage.trim();
 	const upper = normalized.toUpperCase();
 
-	if (
-		upper === 'INVALID_EMAIL_OR_PASSWORD' ||
-		upper === 'INVALID_CREDENTIALS' ||
-		upper.includes('CREDENTIAL') ||
-		(upper.includes('EMAIL') && upper.includes('PASSWORD'))
-	) {
+	if (upper === 'INVALID_EMAIL_OR_PASSWORD' || upper === 'INVALID_CREDENTIALS' || upper.includes('CREDENTIAL') || (upper.includes('EMAIL') && upper.includes('PASSWORD'))) {
 		return 'Incorrect email address or password.';
 	}
 

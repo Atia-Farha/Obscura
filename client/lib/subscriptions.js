@@ -19,4 +19,3 @@ export async function toggleAutoRenewal(cancel = true) {
 	const { data } = await api.post('/api/v1/subscriptions/cancel', { cancel });
 	return data;
 }
-
