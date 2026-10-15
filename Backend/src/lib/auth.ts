@@ -29,10 +29,16 @@ export const auth = betterAuth({
   ].filter(Boolean),
   advanced: {
     disableCSRFCheck: true,
+    defaultCookieAttributes: {
+      sameSite: "none",
+      secure: true,
+    },
   },
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+
+  // for checking the duplicate email
 
   databaseHooks: {
     user: {
@@ -49,6 +55,7 @@ export const auth = betterAuth({
     },
   },
 
+  // change email hook security check
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/change-email") {
@@ -81,14 +88,6 @@ export const auth = betterAuth({
     },
   },
 
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-      enabled: Boolean(process.env.GOOGLE_CLIENT_ID),
-    },
-  },
-
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
@@ -103,9 +102,6 @@ export const auth = betterAuth({
     }) {
       const frontendOrigin = config.app_url || "http://localhost:3000";
       const parsedUrl = new URL(url);
-      // Better Auth gives us the token directly as the `token` arg, and also
-      // embeds it in `url` at the path: <baseURL>/reset-password/<token>?callbackURL=...
-      // Prefer the explicit token; fall back to the path for safety.
       const tokenFromPath =
         parsedUrl.pathname.match(/\/reset-password\/(.+)$/)?.[1] ?? "";
       const resetToken = token || tokenFromPath;
@@ -113,12 +109,12 @@ export const auth = betterAuth({
       const resetLink = `${frontendOrigin}/reset-password/${resetToken}${callbackSearch}`;
 
       console.log(
-        `🔑 [sendResetPassword v2 - token-fix] raw url from Better Auth: ${url}\n` +
+        ` [sendResetPassword v2 - token-fix] raw url from Better Auth: ${url}\n` +
           `   token arg: ${token}\n` +
           `   final link emailed: ${resetLink}`,
       );
 
-      console.log(`🔑 Reset password link for ${user.email}: ${resetLink}`);
+      console.log(` Reset password link for ${user.email}: ${resetLink}`);
       try {
         await transporter.sendMail({
           from: `"Obscura Security" <${process.env.SMTP_USER}>`,
@@ -126,7 +122,7 @@ export const auth = betterAuth({
           subject: "Reset your Obscura Password",
           html: resetPasswordEmailTemplate(user.name, resetLink),
         });
-        console.log(`🔑 Reset password email sent to ${user.email}`);
+        console.log(` Reset password email sent to ${user.email}`);
       } catch (err) {
         console.error("Failed to send reset password email:", err);
       }
@@ -134,7 +130,7 @@ export const auth = betterAuth({
   },
 
   session: {
-    expiresIn: 60 * 60 * 24 * 7,
+    expiresIn: 60 * 60 * 12,
     updateAge: 60 * 60 * 24,
   },
 
@@ -147,6 +143,7 @@ export const auth = betterAuth({
       const rawCallback = parsedUrl.searchParams.get("callbackURL") || "";
 
       let finalCallback = `${frontendOrigin}/login?verified=true&email=${encodeURIComponent(user.email)}`;
+
       if (rawCallback) {
         finalCallback = rawCallback.startsWith("http")
           ? rawCallback
@@ -155,7 +152,8 @@ export const auth = betterAuth({
 
       const verificationLink = `${frontendOrigin}/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(finalCallback)}`;
 
-      console.log(`✉️ Verification link for ${user.email}: ${verificationLink}`);
+      console.log(`Verification link for ${user.email}: ${verificationLink}`);
+
       try {
         await transporter.sendMail({
           from: `"Obscura Security" <${process.env.SMTP_USER}>`,
@@ -163,7 +161,7 @@ export const auth = betterAuth({
           subject: "Verify your Obscura Email Address",
           html: verificationEmailTemplate(user.name, verificationLink),
         });
-        console.log(`✉️ Verification email sent successfully to ${user.email}`);
+        console.log(` Verification email sent successfully to ${user.email}`);
       } catch (err) {
         console.error("Failed to send verification email:", err);
       }

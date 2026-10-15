@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Obscura REST API Specification</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --accent: #f59e0b;
+      --get: #0284c7;
+      --post: #16a34a;
+      --patch: #d97706;
+      --delete: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+      padding: 32px 16px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+      border: 1px solid #e2e8f0;
+    }
+    .header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+    }
+    .sub {
+      color: #64748b;
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    .btn-print {
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.2);
+    }
+    .btn-print:hover { background: #1e293b; }
+    .meta-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 32px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .meta-item { font-size: 13px; }
+    .meta-item strong { color: #475569; display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .meta-item span { color: #0f172a; font-weight: 600; }
+    h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #1e293b;
+      margin: 32px 0 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 24px;
+      font-size: 12.5px;
+    }
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #0f172a;
+      color: #fff;
+      font-weight: 600;
+      font-size: 12px;
+      letter-spacing: 0.2px;
+    }
+    tr:nth-child(even) td { background: #f8fafc; }
+    tr:hover td { background: #f1f5f9; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 11px;
+      font-family: monospace;
+    }
+    .badge-get { background: #e0f2fe; color: #0369a1; }
+    .badge-post { background: #dcfce7; color: #15803d; }
+    .badge-patch { background: #fef3c7; color: #b45309; }
+    .badge-delete { background: #fee2e2; color: #b91c1c; }
+    .endpoint { font-family: monospace; font-size: 12px; font-weight: 600; color: #0f172a; }
+    .code { font-family: monospace; font-size: 11px; background: #f1f5f9; padding: 2px 4px; border-radius: 4px; color: #334155; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { border: none; box-shadow: none; padding: 0; width: 100%; max-width: 100%; }
+      .btn-print { display: none; }
+      th { background: #1e293b !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      tr:nth-child(even) td { background: #f8fafc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-actions">
+      <div>
+        <h1>OBSCURA REST API SPECIFICATION</h1>
+        <div class="sub">Official Submission Document — Zero-Knowledge Encrypted Ephemeral Sharing System</div>
+      </div>
+      <button class="btn-print" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    </div>
+
+    <div class="meta-box">
+      <div class="meta-item">
+        <strong>Architecture</strong>
+        <span>Zero-Knowledge Encrypted File Sharing</span>
+      </div>
+      <div class="meta-item">
+        <strong>Production Backend URL</strong>
+        <span>https://obscura-backend-olive.vercel.app</span>
+      </div>
+      <div class="meta-item">
+        <strong>Frontend Web App</strong>
+        <span>https://obscura-share.vercel.app</span>
+      </div>
+      <div class="meta-item">
+        <strong>Interactive Swagger Docs</strong>
+        <span>https://obscura-backend-olive.vercel.app/docs</span>
+      </div>
+    </div>
+
+    <h2>1. Authentication & Session Management APIs (/api/auth)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Description</th>
+          <th>Auth</th>
+          <th>Request Payload / Params</th>
+          <th>Success</th>
+          <th>Errors</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/sign-up/email</td>
+          <td>Registers account & sends verification email</td>
+          <td>Public</td>
+          <td><code>{"name", "email", "password"}</code></td>
+          <td>200 OK</td>
+          <td>400</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/sign-in/email</td>
+          <td>Authenticates user & issues session cookie</td>
+          <td>Public</td>
+          <td><code>{"email", "password"}</code></td>
+          <td>200 OK</td>
+          <td>400, 401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/sign-out</td>
+          <td>Revokes session & clears cookie</td>
+          <td>Session</td>
+          <td>None</td>
+          <td>200 OK</td>
+          <td>401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="endpoint">/api/auth/get-session</td>
+          <td>Retrieves active session and profile identity</td>
+          <td>Session</td>
+          <td>None</td>
+          <td>200 OK</td>
+          <td>200 (null)</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="endpoint">/api/auth/verify-email</td>
+          <td>Validates token and redirects to login/dashboard</td>
+          <td>Public</td>
+          <td><code>token, callbackURL</code> (Query)</td>
+          <td>302 Found</td>
+          <td>400</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/send-verification-email</td>
+          <td>Resends verification email token</td>
+          <td>Public</td>
+          <td><code>{"email", "callbackURL"}</code></td>
+          <td>200 OK</td>
+          <td>400</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/forget-password</td>
+          <td>Generates password reset email link</td>
+          <td>Public</td>
+          <td><code>{"email", "redirectTo"}</code></td>
+          <td>200 OK</td>
+          <td>400</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/reset-password</td>
+          <td>Resets password using token from email</td>
+          <td>Public</td>
+          <td><code>{"token", "newPassword"}</code></td>
+          <td>200 OK</td>
+          <td>400</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/change-password</td>
+          <td>Updates password for authenticated user</td>
+          <td>Session</td>
+          <td><code>{"currentPassword", "newPassword"}</code></td>
+          <td>200 OK</td>
+          <td>400</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/auth/change-email</td>
+          <td>Initiates email update with verification token</td>
+          <td>Session</td>
+          <td><code>{"newEmail", "callbackURL"}</code></td>
+          <td>200 OK</td>
+          <td>400</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. User Profile APIs (/api/v1/user)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Description</th>
+          <th>Auth</th>
+          <th>Request Payload / Params</th>
+          <th>Success</th>
+          <th>Errors</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="endpoint">/api/v1/user/me</td>
+          <td>Fetches user profile, role, creation date</td>
+          <td>Session</td>
+          <td>None</td>
+          <td>200 OK</td>
+          <td>401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-patch">PATCH</span></td>
+          <td class="endpoint">/api/v1/user/me</td>
+          <td>Updates user profile display name</td>
+          <td>Session</td>
+          <td><code>{"name": "string"}</code></td>
+          <td>200 OK</td>
+          <td>400, 401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-delete">DELETE</span></td>
+          <td class="endpoint">/api/v1/user/me</td>
+          <td>Permanently wipes account and all user shares</td>
+          <td>Session</td>
+          <td><code>{"password": "string"}</code></td>
+          <td>200 OK</td>
+          <td>400, 401</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Encrypted Shares Lifecycle APIs (/api/v1/shares)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Description</th>
+          <th>Auth</th>
+          <th>Request Payload / Params</th>
+          <th>Success</th>
+          <th>Errors</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/shares</td>
+          <td>Initiates share session & returns presigned S3/Storj upload URLs</td>
+          <td>Session</td>
+          <td><code>{"fileCount", "expectedSize", "expiryHours", "maxUses"}</code></td>
+          <td>201 Created</td>
+          <td>400, 401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/shares/{id}/complete</td>
+          <td>Finalizes S3 multipart upload with fresh expiry calculation</td>
+          <td>Session</td>
+          <td><code>{"objectSize", "parts": [{"partNumber", "eTag"}]}</code></td>
+          <td>200 OK</td>
+          <td>400, 401, 404</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="endpoint">/api/v1/shares</td>
+          <td>Lists user shares with live status, views & download counters</td>
+          <td>Session</td>
+          <td>None</td>
+          <td>200 OK</td>
+          <td>401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/shares/{id}/revoke</td>
+          <td>Instant kill-switch: marks revoked & immediately deletes S3 storage</td>
+          <td>Session</td>
+          <td>Path: <code>id</code></td>
+          <td>200 OK</td>
+          <td>401, 404</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Public Recipient Access & Decryption APIs (/api/v1/public)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Description</th>
+          <th>Auth</th>
+          <th>Request Payload / Params</th>
+          <th>Success</th>
+          <th>Errors</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="endpoint">/api/v1/public/shares/{id}</td>
+          <td>Inspects file count, size, expiry without consuming use count</td>
+          <td>Public</td>
+          <td>Path: <code>id</code></td>
+          <td>200 OK</td>
+          <td>404, 410</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/public/shares/{id}/download</td>
+          <td>Consumes 1 use credit & returns presigned download URL</td>
+          <td>Public</td>
+          <td>Path: <code>id</code></td>
+          <td>200 OK</td>
+          <td>404, 410</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/public/shares/{id}/download-url</td>
+          <td>Resumes download with grantToken without duplicate use deduction</td>
+          <td>Public</td>
+          <td><code>{"grantToken": "string"}</code></td>
+          <td>200 OK</td>
+          <td>400, 410</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>5. Subscription & Stripe Billing APIs (/api/v1/subscriptions)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Description</th>
+          <th>Auth</th>
+          <th>Request Payload / Params</th>
+          <th>Success</th>
+          <th>Errors</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="endpoint">/api/v1/subscriptions/tier</td>
+          <td>Returns active tier limits, expiry & cancelAtPeriodEnd status</td>
+          <td>Session</td>
+          <td>None</td>
+          <td>200 OK</td>
+          <td>401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/subscriptions/checkout</td>
+          <td>Creates Stripe Checkout Session URL for Pro upgrade ($12/mo)</td>
+          <td>Session</td>
+          <td>None</td>
+          <td>201 Created</td>
+          <td>400, 401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/subscriptions/portal</td>
+          <td>Creates Stripe Customer Portal URL for card & invoice management</td>
+          <td>Session</td>
+          <td><code>{"flow": "cancel"}</code> (optional)</td>
+          <td>200 OK</td>
+          <td>400, 401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/subscriptions/cancel</td>
+          <td>In-app toggle: cancel_at_period_end true or false without portal redirect</td>
+          <td>Session</td>
+          <td><code>{"cancel": boolean}</code></td>
+          <td>200 OK</td>
+          <td>400, 401</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="endpoint">/api/v1/subscriptions/webhook</td>
+          <td>Stripe webhook receiver (session completed, updated, deleted)</td>
+          <td>Stripe Sig</td>
+          <td>Raw Stripe Event JSON</td>
+          <td>200 OK</td>
+          <td>400</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>6. Tier Resource Constraints Matrix</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Parameter / Resource</th>
+          <th>Free Tier (FREE)</th>
+          <th>Pro Tier (PRO)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Monthly Price</strong></td>
+          <td>$0 USD (Forever)</td>
+          <td>$12 USD / month</td>
+        </tr>
+        <tr>
+          <td><strong>Max Share Payload Size</strong></td>
+          <td>250 MB</td>
+          <td>10 GB</td>
+        </tr>
+        <tr>
+          <td><strong>Max Expiration Duration</strong></td>
+          <td>12 Hours</td>
+          <td>7 Days (168 Hours)</td>
+        </tr>
+        <tr>
+          <td><strong>Concurrent Active Shares</strong></td>
+          <td>3 Shares</td>
+          <td>50 Shares</td>
+        </tr>
+        <tr>
+          <td><strong>Client-Side Encryption</strong></td>
+          <td>XChaCha20-Poly1305 (256-bit)</td>
+          <td>XChaCha20-Poly1305 (256-bit)</td>
+        </tr>
+        <tr>
+          <td><strong>Storage Engine</strong></td>
+          <td>Storj Decentralized S3 Storage</td>
+          <td>Storj Decentralized S3 Storage</td>
+        </tr>
+        <tr>
+          <td><strong>Instant Storage Purge</strong></td>
+          <td>On Expiry, Exhaustion, or Revocation</td>
+          <td>On Expiry, Exhaustion, or Revocation</td>
+        </tr>
+        <tr>
+          <td><strong>Auto-Renewal In-App Toggle</strong></td>
+          <td>N/A</td>
+          <td>1-Click In-App Toggle (Turn Off / Resume)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

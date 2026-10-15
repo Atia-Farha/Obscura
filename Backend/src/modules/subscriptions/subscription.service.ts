@@ -176,7 +176,7 @@ const toggleAutoRenewal = async (
     throw new AppError(400, "No active subscription found to modify.");
   }
 
-  const stripeSub = await stripe.subscriptions.update(
+  const stripeSub: any = await stripe.subscriptions.update(
     sub.stripeSubscriptionId,
     {
       cancel_at_period_end: cancel,
@@ -184,7 +184,7 @@ const toggleAutoRenewal = async (
   );
 
   const newStatus = cancel ? "canceling" : "active";
-  const periodEnd = stripeSub.current_period_end
+  const periodEnd = stripeSub?.current_period_end
     ? new Date(stripeSub.current_period_end * 1000)
     : sub.periodEnd;
 
