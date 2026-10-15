@@ -24,7 +24,8 @@ function VerifyEmailInner() {
 
 	useEffect(() => {
 		if (!tokenParam) return;
-		const targetUrl = `/api/auth/verify-email?token=${encodeURIComponent(tokenParam)}&callbackURL=${encodeURIComponent('/login?verified=true')}`;
+		const callbackURL = `${window.location.origin}/login?verified=true`;
+		const targetUrl = `/api/auth/verify-email?token=${encodeURIComponent(tokenParam)}&callbackURL=${encodeURIComponent(callbackURL)}`;
 		window.location.replace(targetUrl);
 	}, [tokenParam]);
 
@@ -50,9 +51,10 @@ function VerifyEmailInner() {
 		setIsResending(true);
 
 		try {
+			const callbackURL = `${window.location.origin}/login?verified=true`;
 			const { error } = await authClient.sendVerificationEmail({
 				email: displayEmail,
-				callbackURL: '/login?verified=true',
+				callbackURL,
 			});
 			if (error) throw error;
 			toast.success('Verification link resent. Please check your inbox.');
