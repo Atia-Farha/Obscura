@@ -107,8 +107,7 @@ export const auth = betterAuth({
       const tokenFromPath =
         parsedUrl.pathname.match(/\/reset-password\/(.+)$/)?.[1] ?? "";
       const resetToken = token || tokenFromPath;
-      const callbackSearch = parsedUrl.search || "";
-      const resetLink = `${frontendOrigin}/reset-password/${resetToken}${callbackSearch}`;
+      const resetLink = `${frontendOrigin}/reset-password/${resetToken}`;
 
       console.log(
         ` [sendResetPassword v2 - token-fix] raw url from Better Auth: ${url}\n` +
