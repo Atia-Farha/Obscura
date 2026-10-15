@@ -45,13 +45,15 @@ export default function ShareForm() {
 	const [showResetConfirm, setShowResetConfirm] = useState(false);
 	const securedRef = useRef(false);
 
-	const { register, control, getValues, setValue, handleSubmit, formState } = useForm({
-		defaultValues: {
-			useMode: 'unlimited',
-			uses: 1,
-			hours: 0,
-			minutes: 10,
-		},
+	const DEFAULT_FORM_VALUES = {
+		useMode: 'unlimited',
+		uses: 1,
+		hours: 0,
+		minutes: 10,
+	};
+
+	const { register, control, getValues, setValue, reset, handleSubmit, formState } = useForm({
+		defaultValues: { ...DEFAULT_FORM_VALUES },
 		mode: 'onChange',
 	});
 
@@ -218,6 +220,15 @@ export default function ShareForm() {
 		setUploadProgress({ uploadedParts: 0, totalParts: 0 });
 	};
 
+	const resetFormToDefaults = () => {
+		reset(DEFAULT_FORM_VALUES, { keepDefaultValues: true });
+	};
+
+	const clearAllFiles = () => {
+		setFiles([]);
+		resetToIdle();
+	};
+
 	const handleAddFiles = (newFiles) => {
 		if (phase !== 'idle') {
 			toast.error('Files can’t be changed while a share is in progress.');
@@ -259,12 +270,14 @@ export default function ShareForm() {
 		}
 		resetToIdle();
 		setFiles([]);
+		resetFormToDefaults();
 	};
 
 	const confirmReset = () => {
 		setShowResetConfirm(false);
 		resetToIdle();
 		setFiles([]);
+		resetFormToDefaults();
 	};
 
 	const usesSummary = useMode === 'unlimited' ? 'Unlimited' : `${usesVal} use${Number(usesVal) === 1 ? '' : 's'}`;
@@ -343,13 +356,7 @@ export default function ShareForm() {
 						action={
 							files.length > 0 &&
 							!isBusy && (
-								<button
-									type="button"
-									onClick={() => {
-										setFiles([]);
-										resetToIdle();
-									}}
-									className="flex shrink-0 items-center gap-1.5 rounded-lg border border-quaternary/80 bg-quaternary/20 px-2.5 py-1.5 text-[11px] font-semibold text-primary transition-colors duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary">
+								<button type="button" onClick={clearAllFiles} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-quaternary/80 bg-quaternary/20 px-2.5 py-1.5 text-[11px] font-semibold text-primary transition-colors duration-500 hover:border-tertiary/40 hover:bg-quaternary/40 hover:text-tertiary">
 									<X size={11} strokeWidth={2.25} />
 									Clear all
 								</button>

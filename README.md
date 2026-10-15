@@ -1,8 +1,6 @@
 # Obscura
-<<<<<<< Updated upstream
-=======
 
-Zero-Knowledge-Oriented Encrypted File Sharing via Secure Temporary Links.
+> Zero-Knowledge-Oriented Encrypted File Sharing via Secure Temporary Links.
 
 Obscura lets a sender upload one or more files that are encrypted in the browser before they leave the device, share a single link that carries the decryption key in its URL fragment, and let a recipient open that link and decrypt the payload locally without ever creating an account. The backend only ever stores opaque ciphertext and metadata; the encryption key is generated client-side, never transmitted to the server, and lives only in the part of the URL that browsers refuse to send.
 
@@ -13,24 +11,55 @@ This repository is a two-package workspace:
 
 ## Table of Contents
 
-1. [Product Overview](#1-product-overview)
-2. [Repository Layout](#2-repository-layout)
-3. [Architecture at a Glance](#3-architecture-at-a-glance)
-4. [Tech Stack](#4-tech-stack)
-5. [Zero-Knowledge Guarantee](#5-zero-knowledge-guarantee)
-6. [Backend — Express REST API](#6-backend--express-rest-api)
-7. [Client — Next.js Application](#7-client--nextjs-application)
-8. [Shared API Contract](#8-shared-api-contract)
-9. [Data Model](#9-data-model)
-10. [Subscription Tiers](#10-subscription-tiers)
-11. [Environment Variables](#11-environment-variables)
-12. [Local Development](#12-local-development)
-13. [Build and Deployment](#13-build-and-deployment)
-14. [Project Scripts](#14-project-scripts)
-15. [Documentation, Tooling, and Postman](#15-documentation-tooling-and-postman)
-16. [Operational Notes](#16-operational-notes)
-17. [Security and Trust Boundaries](#17-security-and-trust-boundaries)
-18. [License](#18-license)
+- [Obscura](#obscura)
+	- [Table of Contents](#table-of-contents)
+	- [1. Product Overview](#1-product-overview)
+	- [2. Repository Layout](#2-repository-layout)
+	- [3. Architecture at a Glance](#3-architecture-at-a-glance)
+	- [4. Tech Stack](#4-tech-stack)
+		- [Client (`client/`)](#client-client)
+		- [Backend (`Backend/`)](#backend-backend)
+	- [5. Zero-Knowledge Guarantee](#5-zero-knowledge-guarantee)
+	- [6. Backend — Express REST API](#6-backend--express-rest-api)
+		- [Bootstrap (`Backend/src/server.ts`)](#bootstrap-backendsrcserverts)
+		- [Middleware chain (`Backend/src/app.ts`)](#middleware-chain-backendsrcappts)
+		- [Modules](#modules)
+		- [Library modules](#library-modules)
+		- [Validation](#validation)
+		- [Error model](#error-model)
+	- [7. Client — Next.js Application](#7-client--nextjs-application)
+		- [Routes (`client/app/`)](#routes-clientapp)
+		- [Edge middleware (`client/proxy.js`)](#edge-middleware-clientproxyjs)
+		- [Components (`client/components/`)](#components-clientcomponents)
+		- [Pure utilities (`client/lib/`)](#pure-utilities-clientlib)
+		- [Design system (`client/app/globals.css`)](#design-system-clientappglobalscss)
+		- [Performance and bundle hygiene](#performance-and-bundle-hygiene)
+	- [8. Shared API Contract](#8-shared-api-contract)
+		- [Authentication (`/api/auth/*`)](#authentication-apiauth)
+		- [User profile (`/api/v1/user/*`)](#user-profile-apiv1user)
+		- [Shares (`/api/v1/shares/*`)](#shares-apiv1shares)
+		- [Public access (`/api/v1/public/*`)](#public-access-apiv1public)
+		- [Subscriptions (`/api/v1/subscriptions/*`)](#subscriptions-apiv1subscriptions)
+		- [Operational](#operational)
+	- [9. Data Model](#9-data-model)
+	- [10. Subscription Tiers](#10-subscription-tiers)
+	- [11. Environment Variables](#11-environment-variables)
+		- [Client (`client/.env.example`)](#client-clientenvexample)
+		- [Backend (`Backend/.env.example`)](#backend-backendenvexample)
+	- [12. Local Development](#12-local-development)
+		- [Prerequisites](#prerequisites)
+		- [Backend](#backend)
+		- [Client](#client)
+	- [13. Build and Deployment](#13-build-and-deployment)
+		- [Backend](#backend-1)
+		- [Client](#client-1)
+	- [14. Project Scripts](#14-project-scripts)
+		- [`client/package.json`](#clientpackagejson)
+		- [`Backend/package.json`](#backendpackagejson)
+	- [15. Documentation, Tooling, and Postman](#15-documentation-tooling-and-postman)
+	- [16. Operational Notes](#16-operational-notes)
+	- [17. Security and Trust Boundaries](#17-security-and-trust-boundaries)
+	- [18. License](#18-license)
 
 ## 1. Product Overview
 
@@ -483,4 +512,3 @@ If the client and the API share an origin (production), set `API_PROXY_TARGET` t
 ## 18. License
 
 All rights reserved.
->>>>>>> Stashed changes
