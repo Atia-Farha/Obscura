@@ -32,6 +32,7 @@ function SignInForm() {
 	const verifiedParam = searchParams.get('verified');
 	const emailParam = searchParams.get('email');
 	const errorParam = searchParams.get('error');
+	const resetParam = searchParams.get('reset');
 
 	const [showForgotModal, setShowForgotModal] = useState(false);
 	const [signInInFlight, setSignInInFlight] = useState(false);
@@ -39,6 +40,7 @@ function SignInForm() {
 
 	const lastHandledVerified = useRef(null);
 	const lastHandledError = useRef(null);
+	const lastHandledReset = useRef(null);
 
 	const {
 		register,
@@ -46,6 +48,13 @@ function SignInForm() {
 		setValue,
 		formState: { errors, isSubmitting },
 	} = useForm({ defaultValues: { email: emailParam || '', password: '' } });
+
+	useEffect(() => {
+		if (resetParam === 'success' && lastHandledReset.current !== resetParam) {
+			lastHandledReset.current = resetParam;
+			toast.success('Password updated successfully! Please log in.');
+		}
+	}, [resetParam]);
 
 	useEffect(() => {
 		if (verifiedParam === 'true' && lastHandledVerified.current !== verifiedParam) {

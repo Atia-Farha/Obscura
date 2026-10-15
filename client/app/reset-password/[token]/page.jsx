@@ -41,21 +41,32 @@ function ResetPasswordForm() {
 		if (inFlight) return;
 		setInFlight(true);
 
-		if (!token) {
+		const cleanToken = (token || '').trim();
+		if (!cleanToken) {
 			toast.error('This reset link is invalid or has expired.');
 			router.replace('/login?error=invalid_reset_link');
+			setInFlight(false);
 			return;
 		}
 
-		const promise = resetPassword({ newPassword: data.newPassword, token }).then(({ error }) => {
+		const promise = resetPassword({
+			newPassword: data.newPassword,
+			token: cleanToken,
+		}).then(({ data: resData, error }) => {
 			if (error) throw error;
+			return resData;
 		});
 
-		await toast.promise(promise, {
-			loading: 'Resetting password…',
-			error: (err) => formatErrorMessage(err, 'This reset link has expired. Request a new one.'),
-			finally: () => setInFlight(false),
-		});
+		try {
+			await toast.promise(promise, {
+				loading: 'Resetting password…',
+				success: 'Password reset successfully! Redirecting to login…',
+				error: (err) => formatErrorMessage(err, 'This reset link has expired or is invalid. Request a new one.'),
+			});
+			router.replace('/login?reset=success');
+		} catch {
+			setInFlight(false);
+		}
 	}
 
 	if (!token) {
