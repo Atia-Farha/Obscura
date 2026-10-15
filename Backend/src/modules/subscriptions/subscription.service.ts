@@ -78,6 +78,8 @@ const createCheckOutSession = async (
       });
     }
 
+    const appBaseUrl = (config.app_url || "http://localhost:3000").trim().replace(/\/+$/, "");
+
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
@@ -88,8 +90,8 @@ const createCheckOutSession = async (
           quantity: 1,
         },
       ],
-      success_url: `${config.app_url}/dashboard?payment=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${config.app_url}/pricing?payment=cancelled`,
+      success_url: `${appBaseUrl}/dashboard?payment=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appBaseUrl}/dashboard/settings?tab=subscription`,
       metadata: {
         userId: user.id,
       },
@@ -122,7 +124,8 @@ const createCustomerPortalSession = async (
     throw new AppError(400, "You do not have an active billing profile!");
   }
 
-  const defaultReturnUrl = `${config.app_url}/dashboard/settings?tab=subscription`;
+  const appBaseUrl = (config.app_url || "http://localhost:3000").trim().replace(/\/+$/, "");
+  const defaultReturnUrl = `${appBaseUrl}/dashboard/settings?tab=subscription`;
 
   let portalSession;
   if (flow === "cancel" && subscriptionId) {
