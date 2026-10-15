@@ -53,6 +53,31 @@ export const registerCleanupJobs = async () => {
       }
     }
 
+    // 3. ACTIVE shares whose use counter has already hit the cap
+    //    (defensive: the consume path sets EXHAUSTED atomically, but if anything raced
+    //    we still want the row to surface the correct status to the owner.)
+    const exhaustedShares = await prisma.share.findMany({
+      where: {
+        status: "ACTIVE",
+        maxUses: { not: null },
+      },
+    });
+    let exhaustedFlipped = 0;
+    for (const share of exhaustedShares) {
+      if (share.usedCount >= (share.maxUses as number)) {
+        try {
+          await prisma.share.update({
+            where: { id: share.id },
+            data: { status: "EXHAUSTED", exhaustedAt: share.exhaustedAt ?? new Date() },
+          });
+          exhaustedFlipped++;
+        } catch (err) {
+          console.error(`Failed to flip exhausted share ${share.id}:`, err);
+        }
+      }
+    }
+
     console.log(`Total ${expiredShares.length} expired shares cleaned up successfully.`);
+    if (exhaustedFlipped > 0) console.log(`Flipped ${exhaustedFlipped} ACTIVE share(s) to EXHAUSTED.`);
   });
 };

@@ -99,6 +99,17 @@ function ShareCard({ share, onRevoke, isRevoking }) {
 					</span>
 				)}
 
+				{share.status === 'EXHAUSTED' &&
+					(() => {
+						const exhaustedAt = share.exhaustedAt ?? (share.expiresAt && isPast(share.expiresAt) ? share.expiresAt : (share.activatedAt ?? share.createdAt));
+						return (
+							<span className="flex items-center gap-1.5 text-amber-400">
+								<Clock size={12} className="text-amber-400/80" />
+								Exhausted {exhaustedAt ? formatRelativeTime(exhaustedAt) : ''}
+							</span>
+						);
+					})()}
+
 				{(share.activatedAt || share.createdAt) && <span className="text-secondary/70">{share.activatedAt ? `Activated ${formatRelativeTime(share.activatedAt)}` : `Created ${formatRelativeTime(share.createdAt)}`}</span>}
 
 				{share.status === 'REVOKED' && share.revokedAt && <span className="text-red-400/80">Revoked {formatRelativeTime(share.revokedAt)}</span>}

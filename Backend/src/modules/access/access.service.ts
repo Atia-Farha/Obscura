@@ -21,7 +21,7 @@ export async function getShareMetadataService(shareId: string) {
     throw new AppError(
       410,
       ErrorCodes.SHARE_REVOKED,
-      "The sender disabled this link.",
+      "The sender revoked this link.",
     );
   }
   if (share.expiresAt <= new Date() || share.status === "EXPIRED") {
@@ -56,12 +56,22 @@ export async function getShareMetadataService(shareId: string) {
 export async function consumeShareAccessService(shareId: string) {
   const result: any[] = await prisma.$queryRaw`
     UPDATE "Share"
-    SET "usedCount" = "usedCount" + 1
+    SET "usedCount" = "usedCount" + 1,
+        "status"     = CASE
+                         WHEN "maxUses" IS NOT NULL AND "usedCount" + 1 >= "maxUses"
+                           THEN 'EXHAUSTED'::"ShareStatus"
+                         ELSE "status"
+                       END,
+        "exhaustedAt" = CASE
+                          WHEN "maxUses" IS NOT NULL AND "usedCount" + 1 >= "maxUses" AND "exhaustedAt" IS NULL
+                            THEN NOW()
+                          ELSE "exhaustedAt"
+                        END
     WHERE "id" = ${shareId}
       AND "status" = 'ACTIVE'
       AND "expiresAt" > NOW()
       AND ("maxUses" IS NULL OR "usedCount" < "maxUses")
-    RETURNING "id", "usedCount", "maxUses", "objectKey", "expiresAt", "fileCount", "objectSize";
+    RETURNING "id", "usedCount", "maxUses", "objectKey", "expiresAt", "fileCount", "objectSize", "status";
   `;
   if (result.length === 0) {
     const share = await prisma.share.findUnique({ where: { id: shareId } });
@@ -80,7 +90,7 @@ export async function consumeShareAccessService(shareId: string) {
       throw new AppError(
         410,
         ErrorCodes.SHARE_REVOKED,
-        "The sender disabled this link.",
+        "The sender revoked this link.",
       );
     }
     if (share.expiresAt <= new Date() || share.status === "EXPIRED") {
@@ -121,10 +131,8 @@ export async function consumeShareAccessService(shareId: string) {
     { expiresIn: "30m" },
   );
   if (share.maxUses !== null && share.usedCount >= share.maxUses) {
-    prisma.share
-      .update({ where: { id: shareId }, data: { status: "EXHAUSTED" } })
-      .catch(() => {});
-    // Schedule object deletion after 15 minutes to allow current download to finish
+    // Status and exhaustedAt were already set atomically in the UPDATE above.
+    // Schedule object deletion after 15 minutes to allow current download to finish.
     setTimeout(() => {
       deleteObjectFromR2(share.objectKey).catch(() => {});
     }, 15 * 60 * 1000);

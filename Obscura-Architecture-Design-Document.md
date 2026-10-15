@@ -1260,7 +1260,7 @@ flowchart TB
 |---|---|---|
 | Share not found / deleted | "This link is no longer available." | — |
 | Expired | "This link expired on {date}." | "Ask the sender for a new link" |
-| Revoked | "The sender disabled this link." | Same |
+| Revoked | "The sender revoked this link." | Same |
 | Usage exhausted | "This link has reached its download limit." | Same |
 | Missing fragment | "This link is incomplete — copy the full link including everything after the #." | — |
 | Integrity failure | "This file failed its security check and was not saved." | "Try again" (fresh URL via grantToken) |

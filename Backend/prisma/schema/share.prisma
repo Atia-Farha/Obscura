@@ -12,6 +12,7 @@ model Share {
     expiresAt   DateTime
     createdAt   DateTime      @default(now())
     activatedAt DateTime?
+    exhaustedAt DateTime?
     revokedAt   DateTime?
     cleanedAt   DateTime?
     accessLogs  ShareAccess[]

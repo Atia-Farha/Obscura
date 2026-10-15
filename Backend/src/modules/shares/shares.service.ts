@@ -141,6 +141,15 @@ export async function getUserSharesService(userId: string) {
         .catch(() => {});
       deleteObjectFromR2(s.objectKey).catch(() => {});
       s.status = "EXPIRED";
+    } else if (s.status === "ACTIVE" && s.maxUses !== null && s.usedCount >= s.maxUses) {
+      prisma.share
+        .update({
+          where: { id: s.id },
+          data: { status: "EXHAUSTED", exhaustedAt: s.exhaustedAt ?? new Date() },
+        })
+        .catch(() => {});
+      s.status = "EXHAUSTED";
+      if (!s.exhaustedAt) s.exhaustedAt = new Date();
     }
   }
 
@@ -154,6 +163,7 @@ export async function getUserSharesService(userId: string) {
     expiresAt: s.expiresAt,
     createdAt: s.createdAt,
     activatedAt: s.activatedAt,
+    exhaustedAt: s.exhaustedAt,
     revokedAt: s.revokedAt,
   }));
 }
