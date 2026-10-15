@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-const API_PROXY_TARGET = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
+const API_PROXY_TARGET = process.env.API_PROXY_TARGET || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 const nextConfig = {
 	poweredByHeader: false,

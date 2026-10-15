@@ -12,7 +12,7 @@ function unwrap(payload) {
 
 function createInstance({ withCredentials, humanizeMessages = false }) {
 	const instance = axios.create({
-		baseURL: API_BASE_URL,
+		baseURL: typeof window !== 'undefined' ? '' : API_BASE_URL, 
 		withCredentials,
 		headers: {
 			'Content-Type': 'application/json',
