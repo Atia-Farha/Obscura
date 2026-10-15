@@ -25,7 +25,9 @@ export const auth = betterAuth({
     "http://localhost:4000",
     "http://localhost:5173",
     "https://obscura-share.vercel.app",
+    "https://client-sandy-zeta-89.vercel.app",
     config.app_url,
+    config.app_url ? config.app_url.replace(/\/+$/, "") : "",
   ].filter(Boolean),
   advanced: {
     disableCSRFCheck: true,
@@ -100,7 +102,7 @@ export const auth = betterAuth({
       url: string;
       token: string;
     }) {
-      const frontendOrigin = config.app_url || "http://localhost:3000";
+      const frontendOrigin = (config.app_url || "https://client-sandy-zeta-89.vercel.app").trim().replace(/\/+$/, "");
       const parsedUrl = new URL(url);
       const tokenFromPath =
         parsedUrl.pathname.match(/\/reset-password\/(.+)$/)?.[1] ?? "";
@@ -137,7 +139,7 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     async sendVerificationEmail({ user, url }: { user: any; url: string }) {
-      const frontendOrigin = config.app_url || "http://localhost:3000";
+      const frontendOrigin = (config.app_url || "https://client-sandy-zeta-89.vercel.app").trim().replace(/\/+$/, "");
       const parsedUrl = new URL(url);
       const token = parsedUrl.searchParams.get("token") || "";
       const rawCallback = parsedUrl.searchParams.get("callbackURL") || "";
