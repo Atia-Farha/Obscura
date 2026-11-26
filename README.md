@@ -249,7 +249,7 @@ All error responses share the shape `{ success, statusCode, name, message }`. In
 | `/dashboard/settings` | Authed, `AuthGuard` | Tabbed (general, subscription) via `?tab=`. |
 | `/s/[shareId]` | Public | Recipient decryption. Reads the `#<CEK>` fragment, fetches metadata, consumes a use, streams and decrypts in a Web Worker. |
 
-Per-route SEO files (`landing-seo.js`, `login-seo.js`, `signup-seo.js`) export a `metadata` object and a `structuredData` object. The `StructuredData.jsx` helper injects JSON-LD via `dangerouslySetInnerHTML`. `sitemap.js` returns three entries (root, signup, login) with the production host. `robots.txt` (in `public/`) allows the entire site but disallows `/dashboard/*`, `/verify-email`, `/reset-password`, and `/s/`.
+Per-route SEO files (`landing-seo.js`, `login-seo.js`, `signup-seo.js`) export a `metadata` object and a `structuredData` object. The `StructuredData.jsx` helper injects JSON-LD as escaped script children (no `dangerouslySetInnerHTML`). `sitemap.js` returns three entries (root, signup, login) with the production host. `robots.txt` (in `public/`) allows the entire site but disallows `/dashboard/*`, `/verify-email`, `/reset-password`, and `/s/`.
 
 ### Edge middleware (`client/proxy.js`)
 

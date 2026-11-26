@@ -723,7 +723,7 @@ This section is the single source of truth for the "why" behind the codebase. It
 ### SEO, metadata, and discoverability
 
 - **Per-route `*-seo.js` files are co-located with the root layout.** Each export pair (`metadata` + `structuredData`) is a single object so the route's `layout.jsx` only needs to import both and inject the JSON-LD via `<StructuredData />`. Files: `app/landing-seo.js`, `app/login-seo.js`, `app/signup-seo.js`, plus the `layout.jsx` files that consume them.
-- **JSON-LD as a tiny helper, not a library.** `StructuredData` is a 4-line component that wraps `dangerouslySetInnerHTML` with the correct `type="application/ld+json"` attribute. File: `app/StructuredData.jsx`.
+- **JSON-LD as a tiny helper, not a library.** `StructuredData` is a 4-line component that renders a `type="application/ld+json"` script with the payload as escaped children (avoiding `dangerouslySetInnerHTML` and the XSS risk it carries). File: `app/StructuredData.jsx`.
 - **Sitemap is server-rendered and static.** `app/sitemap.js` returns three entries with hardcoded change frequencies and priorities, anchored at the canonical production host.
 - **Open Graph images are pre-encoded in three formats.** `og-image.png`, `og-login.png`, and `og-signup.png` are the canonical 1200x630 PNGs; the `.webp` variants exist for browsers that prefer them. The `next/image` pipeline emits AVIF/WebP automatically from the PNG source. Files: `public/images/`, plus the `*-seo.js` files.
 - **Favicons resolve from the same source.** `app/icon.svg` is the canonical brand mark; the `app/layout.jsx` `icons` block wires `icon.svg`, `favicon.ico`, and `apple: /icons/icon.png` so every browser context picks the right one. Files: `app/layout.jsx`, `public/icons/`.
