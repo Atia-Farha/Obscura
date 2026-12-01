@@ -24,8 +24,20 @@ const getEndpoint = () => {
   return undefined;
 };
 
+const getRegion = () => {
+  if (process.env.R2_REGION) {
+    return process.env.R2_REGION;
+  }
+  const endpoint = process.env.R2_ENDPOINT || "";
+  const match = endpoint.match(/s3\.([a-z0-9-]+)\.backblazeb2\.com/i);
+  if (match) {
+    return match[1];
+  }
+  return "auto";
+};
+
 export const r2Client = new S3Client({
-  region: "auto",
+  region: getRegion(),
   endpoint: getEndpoint(),
   forcePathStyle: true,
   credentials: {
