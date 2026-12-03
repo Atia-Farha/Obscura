@@ -25,7 +25,7 @@ const Footer = () => {
 								<Logo size="lg" />
 							</Link>
 
-							<p className="mt-4 max-w-sm text-[13px] leading-6 text-secondary sm:text-[14px]">A zero-knowledge-oriented encrypted file sharing platform. Built for people who care about their data.</p>
+							<p className="mt-4 max-w-sm text-[13px] leading-6 text-secondary sm:text-[14px]">A zero-knowledge oriented encrypted file sharing platform. Built for people who care about their data privacy.</p>
 						</div>
 
 						<div>

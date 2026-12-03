@@ -36,12 +36,13 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 		if (isAborted()) throw new Error('Aborted');
 	};
 
-	function flushPart(data, isFinal) {
+	async function flushPart(data, isFinal) {
 		totalCiphertextBytes += data.byteLength;
-		onPart?.(partNumber++, new Blob([data]), isFinal);
+		const partBytes = new Uint8Array(data);
+		await onPart?.(partNumber++, partBytes, isFinal);
 	}
 
-	function feedCiphertext(data) {
+	async function feedCiphertext(data) {
 		let offset = 0;
 		while (offset < data.byteLength) {
 			const space = PART_SIZE - partFill;
@@ -51,13 +52,13 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 			offset += take;
 
 			if (partFill === PART_SIZE) {
-				flushPart(partBuf.subarray(0, PART_SIZE), false);
+				await flushPart(partBuf.subarray(0, PART_SIZE), false);
 				partFill = 0;
 			}
 		}
 	}
 
-	function encryptChunk(plain, isFinal) {
+	async function encryptChunk(plain, isFinal) {
 		throwIfAborted();
 		const tag = isFinal ? TAG_FINAL : TAG_MSG;
 		const cipher = sodium.crypto_secretstream_xchacha20poly1305_push(ssState, plain, null, tag);
@@ -67,14 +68,14 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 		}
 
 		if (!headerWritten) {
-			feedCiphertext(objectHeader);
+			await feedCiphertext(objectHeader);
 			headerWritten = 1;
 		}
 
-		feedCiphertext(cipher);
+		await feedCiphertext(cipher);
 	}
 
-	function feedPlaintext(bytes) {
+	async function feedPlaintext(bytes) {
 		let offset = 0;
 		while (offset < bytes.byteLength) {
 			const space = PLAINTEXT_CHUNK_SIZE - plainFill;
@@ -84,15 +85,11 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 			offset += take;
 
 			if (plainFill === PLAINTEXT_CHUNK_SIZE) {
-				encryptChunk(plainBuf, false);
+				await encryptChunk(plainBuf, false);
 				plainFill = 0;
 			}
 		}
 		bytesPlaintext += bytes.byteLength;
-	}
-
-	function yieldToMain() {
-		return new Promise((resolve) => setTimeout(resolve, 0));
 	}
 
 	if (!wrap && files.length === 1) {
@@ -104,9 +101,8 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 			throwIfAborted();
 			const { done, value } = await reader.read();
 			if (done) break;
-			feedPlaintext(value);
+			await feedPlaintext(value);
 			onProgress?.(bytesPlaintext, totalBytes);
-			await yieldToMain();
 		}
 	} else {
 		await new Promise((resolve, reject) => {
@@ -140,11 +136,11 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 							entry.push(value, false);
 							bytesPlaintext += value.byteLength;
 							onProgress?.(bytesPlaintext, totalBytes);
+							await pending;
 						}
 
 						entry.push(new Uint8Array(0), true);
-
-						await yieldToMain();
+						await pending;
 					}
 
 					zip.end();
@@ -157,9 +153,9 @@ export async function runPipelineMain({ files, cekBytes, onProgress, onPart, isA
 		});
 	}
 
-	encryptChunk(plainFill ? plainBuf.subarray(0, plainFill) : new Uint8Array(0), true);
+	await encryptChunk(plainFill ? plainBuf.subarray(0, plainFill) : new Uint8Array(0), true);
 	if (partFill) {
-		flushPart(partBuf.subarray(0, partFill), true);
+		await flushPart(partBuf.subarray(0, partFill), true);
 	}
 
 	return { partCount: partNumber - 1, objectSize: totalCiphertextBytes };

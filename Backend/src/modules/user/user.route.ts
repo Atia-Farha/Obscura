@@ -79,7 +79,7 @@ registry.registerPath({
   tags: ["User Profile"],
   summary: "Delete User Account (verified with password)",
   description:
-    "Requires the user's current password as a confirmation step. On success, permanently purges all files from R2 storage and deletes the user account.",
+    "Requires the user's current password as a confirmation step. On success, permanently purges all files from S3-compatible object storage and deletes the user account.",
   security: cookieAuth,
   request: {
     body: {

@@ -1,514 +1,541 @@
-# Obscura
+<div align="center">
+  <h1>Obscura</h1>
 
-> Zero-Knowledge-Oriented Encrypted File Sharing via Secure Temporary Links.
+  <p>A zero-knowledge oriented encrypted file sharing platform via secure configurable links. Built for people who care about their data privacy.</p>
 
-Obscura lets a sender upload one or more files that are encrypted in the browser before they leave the device, share a single link that carries the decryption key in its URL fragment, and let a recipient open that link and decrypt the payload locally without ever creating an account. The backend only ever stores opaque ciphertext and metadata; the encryption key is generated client-side, never transmitted to the server, and lives only in the part of the URL that browsers refuse to send.
+  <a href="https://obscura-share.vercel.app">
+    <img src="https://img.shields.io/badge/Visit_Live_Site_%E2%9E%A4-f2ae70?style=for-the-badge"/>
+  </a>
+</div>
 
-This repository is a two-package workspace:
+<h2>Table of Contents</h2>
 
-- `client/` — Next.js 16 web application (App Router, React 19, client-side crypto pipeline)
-- `Backend/` — Express 5 + TypeScript REST API (Prisma, PostgreSQL, S3-compatible storage, Stripe, pg-boss)
+- [What It Does](#what-it-does)
+- [Problem \& Impact](#problem--impact)
+	- [What Problem Does the Project Solve?](#what-problem-does-the-project-solve)
+	- [Who Benefits?](#who-benefits)
+	- [What is the Potential Impact?](#what-is-the-potential-impact)
+- [How to Use](#how-to-use)
+- [Features](#features)
+	- [1. Client-Side Zero-Knowledge Encryption](#1-client-side-zero-knowledge-encryption)
+	- [2. Streaming Decryption in a Web Worker](#2-streaming-decryption-in-a-web-worker)
+	- [3. Direct-to-Storage Multipart Uploads](#3-direct-to-storage-multipart-uploads)
+	- [4. Link Expiry, Download Caps \& Revocation](#4-link-expiry-download-caps--revocation)
+	- [5. Subscription Tiers \& Stripe Billing](#5-subscription-tiers--stripe-billing)
+	- [6. Dashboard \& Interactive API Docs](#6-dashboard--interactive-api-docs)
+- [Architecture](#architecture)
+	- [1. System Overview](#1-system-overview)
+	- [2. Zero-Knowledge Upload \& Download Data Flow](#2-zero-knowledge-upload--download-data-flow)
+		- [2a. Upload Flow (Sender)](#2a-upload-flow-sender)
+		- [2b. Download Flow (Recipient — No Account Required)](#2b-download-flow-recipient--no-account-required)
+	- [3. Binary Container Format (`OBSC` v2)](#3-binary-container-format-obsc-v2)
+	- [4. Database Schema (ER Diagram)](#4-database-schema-er-diagram)
+	- [5. Share Lifecycle State Machine](#5-share-lifecycle-state-machine)
+- [API Surface](#api-surface)
+- [Accounts \& Access Control](#accounts--access-control)
+- [Security Model](#security-model)
+- [Tech Stack](#tech-stack)
+- [Requirements](#requirements)
+	- [Environment Variables](#environment-variables)
+- [Local Setup](#local-setup)
+- [Deployment](#deployment)
+- [Testing \& Linting](#testing--linting)
+- [Known Limitations](#known-limitations)
+- [Team](#team)
+- [Licence](#licence)
 
-## Table of Contents
 
-- [Obscura](#obscura)
-	- [Table of Contents](#table-of-contents)
-	- [1. Product Overview](#1-product-overview)
-	- [2. Repository Layout](#2-repository-layout)
-	- [3. Architecture at a Glance](#3-architecture-at-a-glance)
-	- [4. Tech Stack](#4-tech-stack)
-		- [Client (`client/`)](#client-client)
-		- [Backend (`Backend/`)](#backend-backend)
-	- [5. Zero-Knowledge Guarantee](#5-zero-knowledge-guarantee)
-	- [6. Backend — Express REST API](#6-backend--express-rest-api)
-		- [Bootstrap (`Backend/src/server.ts`)](#bootstrap-backendsrcserverts)
-		- [Middleware chain (`Backend/src/app.ts`)](#middleware-chain-backendsrcappts)
-		- [Modules](#modules)
-		- [Library modules](#library-modules)
-		- [Validation](#validation)
-		- [Error model](#error-model)
-	- [7. Client — Next.js Application](#7-client--nextjs-application)
-		- [Routes (`client/app/`)](#routes-clientapp)
-		- [Edge middleware (`client/proxy.js`)](#edge-middleware-clientproxyjs)
-		- [Components (`client/components/`)](#components-clientcomponents)
-		- [Pure utilities (`client/lib/`)](#pure-utilities-clientlib)
-		- [Design system (`client/app/globals.css`)](#design-system-clientappglobalscss)
-		- [Performance and bundle hygiene](#performance-and-bundle-hygiene)
-	- [8. Shared API Contract](#8-shared-api-contract)
-		- [Authentication (`/api/auth/*`)](#authentication-apiauth)
-		- [User profile (`/api/v1/user/*`)](#user-profile-apiv1user)
-		- [Shares (`/api/v1/shares/*`)](#shares-apiv1shares)
-		- [Public access (`/api/v1/public/*`)](#public-access-apiv1public)
-		- [Subscriptions (`/api/v1/subscriptions/*`)](#subscriptions-apiv1subscriptions)
-		- [Operational](#operational)
-	- [9. Data Model](#9-data-model)
-	- [10. Subscription Tiers](#10-subscription-tiers)
-	- [11. Environment Variables](#11-environment-variables)
-		- [Client (`client/.env.example`)](#client-clientenvexample)
-		- [Backend (`Backend/.env.example`)](#backend-backendenvexample)
-	- [12. Local Development](#12-local-development)
-		- [Prerequisites](#prerequisites)
-		- [Backend](#backend)
-		- [Client](#client)
-	- [13. Build and Deployment](#13-build-and-deployment)
-		- [Backend](#backend-1)
-		- [Client](#client-1)
-	- [14. Project Scripts](#14-project-scripts)
-		- [`client/package.json`](#clientpackagejson)
-		- [`Backend/package.json`](#backendpackagejson)
-	- [15. Documentation, Tooling, and Postman](#15-documentation-tooling-and-postman)
-	- [16. Operational Notes](#16-operational-notes)
-	- [17. Security and Trust Boundaries](#17-security-and-trust-boundaries)
-	- [18. License](#18-license)
+## What It Does
 
-## 1. Product Overview
+Obscura lets you send files without trusting the server or storage provider with your data.
 
-Obscura is built around three invariants:
+When you upload files, your browser packs them into a single archive, generates a random 256-bit encryption key, and encrypts everything locally before a single byte leaves your device. The encrypted payload goes straight to S3-compatible object storage, and the decryption key is placed in the URL fragment (`/s/{shareId}#<key>`). Because browsers never send the `#fragment` part of a URL to a server, Obscura's backend never sees your files, your filenames, or your decryption key.
 
-- The server cannot derive plaintext, file names, or the content encryption key from anything it holds.
-- File bytes are uploaded and downloaded directly between the browser and object storage using presigned URLs. The API never proxies file data.
-- Lifecycle controls (expiry, use limit, revocation) are enforced atomically in the database, and access is denied the moment any of them flips.
+Anyone with the link can decrypt and download the files in their browser—no account required. Meanwhile, registered senders can set expiration times, cap the number of downloads, and revoke active links from their dashboard at any time.
 
-A complete sender-to-recipient flow:
 
-1. The sender signs in, picks files, configures an expiry window and (optionally) a use limit, and clicks Encrypt and Upload.
-2. The client generates a 32-byte Content Encryption Key (CEK), encrypts the payload with XChaCha20-Poly1305 in `secretstream` mode, slices the ciphertext into 16 MiB parts, and uploads each part directly to storage via presigned PUT URLs.
-3. The client calls `POST /api/v1/shares/:id/complete` with the part list. The API finalizes the multipart upload, marks the share `ACTIVE`, and returns the share identifier.
-4. The client builds the share URL as `${APP_BASE_URL}/s/${shareId}#${base64url(CEK)}` and the sender copies it.
-5. The recipient opens the link. The fragment is read in JavaScript only — it never crosses the network. The recipient page requests metadata from `GET /api/v1/public/shares/:id` (no use consumed), then `POST /api/v1/public/shares/:id/download` to consume a use and obtain a presigned GET URL.
-6. A module Web Worker streams the ciphertext, validates the object header, runs `crypto_secretstream_xchacha20poly1305_pull` per chunk, accumulates the plaintext, and either emits a single file or unzips a multi-file archive with `fflate`.
-7. The recipient downloads the decrypted files. The original filenames are recovered from inside the ZIP (multi-file) or constructed from the share ID (single-file).
+## Problem & Impact
 
-The sender can revoke the share at any time, which flips the share status, deletes the storage object, and causes every subsequent public access to fail with `SHARE_REVOKED`.
+### What Problem Does the Project Solve?
+Most cloud file-sharing tools encrypt files *in transit* and *at rest*, yet still hold the encryption keys on their own servers. That means a server breach, misconfigured permission, or third-party data request can expose both your files and their filenames. On the other hand, encrypting archives manually with GPG or password-protected ZIPs requires extra tools and key-exchange steps that non-technical recipients struggle with.
 
-## 2. Repository Layout
+### Who Benefits?
+- **Privacy-Conscious Teams & Individuals:** Anyone sharing sensitive documents, credentials, or media who wants the server to hold only unreadable ciphertext.
+- **External Recipients:** Clients, reviewers, or collaborators who need to open and download encrypted files in a normal browser without installing software or signing up.
+- **Controlled Distribution Workflows:** Senders who need self-destructing links with strict time windows, download limits, and instant revocation.
 
-```
-Obscura/
-├── client/                  Next.js 16 frontend (App Router, React 19)
-│   ├── app/                 Routes (marketing, auth, dashboard, public share)
-│   ├── components/          UI primitives, feature components, layouts
-│   ├── lib/                 Pure utilities (api, crypto, pipeline, download, hooks)
-│   ├── public/              Static assets (icons, OG images, robots)
-│   ├── proxy.js             Edge middleware (auth gating)
-│   ├── next.config.js
-│   ├── eslint.config.mjs
-│   ├── postcss.config.mjs
-│   └── package.json
-│
-├── Backend/                 Express 5 + TypeScript REST API
-│   ├── src/
-│   │   ├── app.ts           Express app composition
-│   │   ├── server.ts        Bootstrap (Prisma, seed, pg-boss, listen)
-│   │   ├── config/          Environment configuration
-│   │   ├── lib/             Shared infrastructure (auth, prisma, r2, stripe, tiers, openapi, ...)
-│   │   ├── middleware/      Auth, validation, error, notFound
-│   │   ├── modules/         user, shares, access, subscriptions
-│   │   ├── jobs/            pg-boss scheduler and cleanup
-│   │   ├── templates/       Email HTML templates
-│   │   └── utils/           catchAsync, sendResponse, AppError, seed
-│   ├── api/index.ts         Vercel entrypoint (re-exports src/app)
-│   ├── prisma/
-│   │   ├── schema/          Split Prisma schema (one file per model)
-│   │   └── migrations/      SQL migrations + lock
-│   ├── generated/prisma/    Generated Prisma client (output target)
-│   ├── obscura_postman_collection.json
-│   ├── tsup.config.ts
-│   ├── prisma7.config.ts
-│   ├── vercel.json
-│   └── package.json
-│
-├── Obscura-Architecture-Design-Document.md  Stale design draft (do not trust)
-└── README.md                This file
-```
+### What is the Potential Impact?
+- **Zero-Knowledge Without the Friction:** Combines `XChaCha20-Poly1305` authenticated stream encryption with drag-and-drop uploads and one-click browser decryption.
+- **Automatic Data Minimization:** Expired, exhausted, and revoked shares are purged from object storage so encrypted blobs do not sit around indefinitely.
 
-## 3. Architecture at a Glance
+
+## How to Use
+
+> **An account is required to create and manage shares.** Opening a share link (`/s/{shareId}#<key>`) to decrypt and download files is public and needs no account.
+
+1. **Create an Account & Verify Email (`/signup`, `/verify-email`, `/login`):**
+   - Sign up with your name, email, and a strong password (at least 8 characters with uppercase, lowercase, a digit, and a special character).
+   - Click the verification link sent to your inbox, then sign in at `/login`.
+
+2. **Check Your Overview (`/dashboard`):**
+   - See your active plan (`FREE` or `PRO`), how many active shares you have against your quota, total stored ciphertext volume, total downloads, and your five most recent shares.
+
+3. **Create an Encrypted Share (`/dashboard/share`):**
+   - Drag and drop one or more files (checked client-side against your plan's size limit).
+   - Pick an expiration window (hours and minutes) and choose **Unlimited** or **Limited** (`1–9999`) downloads.
+   - Start the upload: your browser zips the files, encrypts them in 1 MiB chunks, uploads 16 MiB parts straight to object storage, and gives you the final `/s/{shareId}#<key>` link.
+   - Copy the link, share it via your device's native share sheet, or download a `.txt` summary before leaving the page.
+
+4. **Manage Active Links (`/dashboard/shared`):**
+   - Filter your shares by status (`ALL`, `ACTIVE`, `UPLOADING`, `EXPIRED`, `EXHAUSTED`, `REVOKED`, `FAILED`) and revoke any active link immediately.
+
+5. **Download as a Recipient (`/s/{shareId}#<key>`):**
+   - Open the link in a modern browser. The page checks that the `#key` fragment is present, loads the share metadata, and unlocks the **Decrypt** button.
+   - A background Web Worker streams the ciphertext from object storage, decrypts it locally, unpacks the files, and lets you save them individually or all at once.
+
+6. **Account & Billing Settings (`/dashboard/settings`):**
+   - Update your display name, email, or password, permanently delete your account (including all shares and stored objects), or upgrade and manage a **Pro** subscription through Stripe.
+
+
+## Features
+
+### 1. Client-Side Zero-Knowledge Encryption
+- **Random 256-bit Keys:** Every share gets a fresh 32-byte Content Encryption Key (CEK) generated in the browser via `libsodium` (`crypto_secretbox_keygen`). It is encoded as URL-safe Base64 and placed in the URL `#fragment`, so it is never sent in HTTP requests.
+- **Hidden Filenames:** Before encryption, selected files are packed into an uncompressed (`store` mode) ZIP using `fflate`. Original filenames and folder structures stay inside the encrypted payload—the server only ever sees `fileCount` and total ciphertext size.
+- **Authenticated Stream Cipher:** The ZIP stream is split into 1 MiB chunks and encrypted with `XChaCha20-Poly1305` (`secretstream`), adding a 17-byte authentication tag to every chunk so any tampering is detected immediately during decryption.
+
+### 2. Streaming Decryption in a Web Worker
+- **Off-Thread Processing:** Recipient decryption runs inside a dedicated module Web Worker so the page stays responsive.
+- **Header Validation & Unpacking:** The worker reads the `OBSC` container header from the download stream, verifies the format version, decrypts each chunk, and unpacks the ZIP via `fflate`. If a legacy/unwrapped single file is encountered, it falls back to magic-byte detection (`PDF`, `PNG`, `JPEG`, `GIF`, `WEBP`, `ZIP`, `7z`, `MP4`, `MP3`, `WebM`, `WAV`, `JSON`).
+
+### 3. Direct-to-Storage Multipart Uploads
+- **No Server Bottleneck for File Bytes:** Your browser asks the backend for an upload slot (`POST /api/v1/shares`), receives 1-hour presigned upload URLs for 16 MiB parts, and uploads ciphertext directly to S3-compatible object storage with automatic retries (up to 3 attempts with exponential backoff).
+- **Verified Activation:** Once all parts finish, the backend finalizes the multipart upload, verifies the object exists in storage via `HeadObject`, recalculates the expiration timestamp from the moment the upload completed, and marks the share `ACTIVE`.
+
+### 4. Link Expiry, Download Caps & Revocation
+- **Atomic Download Counting:** Every download request increments `usedCount` in a single atomic SQL update. When `usedCount` reaches `maxUses`, the share immediately flips to `EXHAUSTED` and records `exhaustedAt`.
+- **Resumable Download Grants:** A download request returns a 15-minute presigned download URL plus a 30-minute `grantToken` JWT, allowing an interrupted download to request a fresh storage URL without burning another use.
+- **Instant Kill Switch & Scheduled Purge:** Revoking a share aborts any in-progress multipart upload and deletes the stored object right away. On a persistent Node server, a `pg-boss` background job runs every 10 minutes to clean up expired shares and fail abandoned uploads older than 2 hours.
+
+### 5. Subscription Tiers & Stripe Billing
+Server-side quotas are defined in `Backend/src/lib/tiers.ts`:
+
+| Plan | Max Share Size | Max Expiry | Max Active Shares | Price |
+|---|---|---|---|---|
+| **FREE** | `250 MB` | `12 hours` | `3` | `$0` |
+| **PRO** | `2 GB` | `7 days` (`168 hours`) | `25` | `$12 / mo` |
+
+- Supports Stripe Checkout for upgrades, the Stripe Billing Portal, in-app auto-renewal toggling, and webhook syncing for subscription creation, updates, and cancellations.
+- *Note:* The landing page pricing table also displays an **Ultra** tier (`5 GB`, `30 days`, `75 active`, `$29/mo`) marked *Coming Soon*—it is not yet wired into backend limits or Stripe.
+
+### 6. Dashboard & Interactive API Docs
+- **Auth Experience:** The sign-in and sign-up pages include an interactive 3D WebGL globe (`cobe`) highlighting global encrypted transfer arcs.
+- **OpenAPI 3.1.0 & Swagger UI:** The backend generates an OpenAPI specification from Zod schemas and serves interactive documentation at `GET /docs` (and raw JSON at `GET /openapi.json`).
+
+
+## Architecture
+
+### 1. System Overview
 
 ```mermaid
-flowchart TB
-    subgraph Browser["Browser (Sender)"]
-        WW["Web Worker pipeline<br/>libsodium secretstream"]
+graph TD
+    subgraph Client["Frontend (Next.js 16 · React 19 · Tailwind v4)"]
+        UI["App Router Pages & Guards\n/ · /login · /signup · /dashboard/* · /s/[shareId]"]
+        Crypto["Client Crypto & Web Worker\nlibsodium (XChaCha20-Poly1305) · fflate ZIP"]
+        Proxy["Next.js Proxy (proxy.js + rewrites)\nSession check · /api/* -> Backend"]
     end
 
-    subgraph Client["Next.js client (App Router)"]
-        Next["React 19 UI<br/>SWR / axios"]
+    subgraph Backend["Backend (Express 5 · TypeScript · tsup)"]
+        Auth["Better Auth (/api/auth/*)\nEmail/Password · Bearer · Sessions"]
+        Modules["REST Modules (/api/v1/*)\nUser · Shares · Public Access · Subscriptions"]
+        Jobs["pg-boss Worker (Node server only)\nexpire-shares-job (every 10 min)"]
     end
 
-    subgraph Storage["Cloudflare R2 / S3 gateway<br/>objects/&#123;shareId&#125;"]
-        R2["Presigned PUT (multipart)<br/>Presigned GET (15 min)"]
+    subgraph Infra["Database, Object Storage & External APIs"]
+        DB[("PostgreSQL (Prisma 7)\nUsers · Shares · Access Logs · Billing")]
+        S3[("S3-Compatible Object Storage\nobjects/{shareId} ciphertext only")]
+        Stripe["Stripe API\nCheckout · Portal · Webhooks"]
+        SMTP["Gmail SMTP (Nodemailer)\nVerification & Password Reset"]
     end
 
-    subgraph API["Express API (Backend/)"]
-        Express["Better Auth &middot; Zod &middot; Prisma &middot; pg-boss<br/>S3 SDK &middot; Stripe SDK &middot; Nodemailer"]
+    UI --> Crypto
+    UI -->|"HTTPS /api/*"| Proxy
+    Crypto <-->|"Direct Presigned PUT / GET\n(ciphertext only, no keys)"| S3
+
+    Proxy --> Auth
+    Proxy --> Modules
+
+    Auth --> DB
+    Auth --> SMTP
+    Modules --> DB
+    Modules --> S3
+    Modules --> Stripe
+    Jobs --> DB
+    Jobs --> S3
+```
+
+### 2. Zero-Knowledge Upload & Download Data Flow
+
+#### 2a. Upload Flow (Sender)
+
+```mermaid
+sequenceDiagram
+    participant S as Sender Browser
+    participant API as Express Backend
+    participant DB as PostgreSQL
+    participant S3 as S3-Compatible Storage
+
+    S->>S: Generate 32-byte CEK (crypto_secretbox_keygen)
+    S->>S: Bundle files into ZIP (fflate, store mode)
+    S->>S: Encrypt 1 MiB chunks (XChaCha20-Poly1305)<br/>Prepend 32B OBSC v2 header & slice into 16 MiB parts
+
+    S->>API: POST /api/v1/shares (fileCount, expectedSize, expiryHours, maxUses)
+    API->>DB: Verify tier limits & insert Share (status = UPLOADING)
+    API->>S3: CreateMultipartUpload + GetPresignedPartUrls (1h TTL)
+    API-->>S: { shareId, partUrls[] }
+
+    loop Each 16 MiB ciphertext part
+        S->>S3: PUT presigned partUrl (ciphertext blob)
+        S3-->>S: ETag
     end
 
-    DB[("PostgreSQL<br/>(Neon in production)")]
-    Stripe["Stripe Billing<br/>(Checkout, Portal, Webhooks)"]
-
-    WW -- "presigned PUT (multipart)" --> R2
-    Next -- "presigned GET" --> R2
-    Next <-- "JSON over HTTPS<br/>(cross-origin, credentials)" --> Express
-    Express --> DB
-    Express --> Stripe
+    S->>API: POST /api/v1/shares/:id/complete (parts[], objectSize)
+    API->>S3: CompleteMultipartUpload + HeadObject verify
+    API->>DB: Set status = ACTIVE, activatedAt, fresh expiresAt
+    S->>S: Build link: /s/{shareId}#<base64url(CEK)>
 ```
 
-The browser is the trust boundary. The server is the policy boundary. Storage is a private bucket of opaque blobs.
+#### 2b. Download Flow (Recipient — No Account Required)
 
-## 4. Tech Stack
+```mermaid
+sequenceDiagram
+    participant R as Recipient Browser
+    participant W as Web Worker
+    participant API as Express Backend
+    participant DB as PostgreSQL
+    participant S3 as S3-Compatible Storage
 
-### Client (`client/`)
-- Next.js 16.3.5 (App Router), React 19.3.0
-- Tailwind CSS 4 (`@theme`), PostCSS via `@tailwindcss/postcss`
-- SWR 2.5.1, axios 1.20.0, react-hook-form 7.88.0
-- libsodium-wrappers-sumo 0.8.4, fflate 0.8.3
-- lucide-react, sonner 2, recharts 3, cobe 2
-- better-auth 1.7.5 (React client)
-- ESLint flat config + Prettier
+    Note over R: Opens /s/{shareId}#<CEK><br/>URL #fragment never leaves the browser
+    R->>API: GET /api/v1/public/shares/:id
+    API-->>R: { status, fileCount, objectSize, expiresAt, remainingUses }
 
-### Backend (`Backend/`)
-- Node.js, Express 5.2.1, TypeScript 6
-- Prisma 7 + `@prisma/adapter-pg` (PostgreSQL via `pg`)
-- better-auth 1.1.18 with Prisma adapter, Nodemailer (Gmail SMTP)
-- Stripe 22 SDK
-- AWS SDK for S3 (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`) for S3-compatible storage
-- pg-boss 12 for background jobs (shares expiry and stale upload reaping)
-- Helmet, CORS, cookie-parser, jsonwebtoken, bcrypt, zod 4, nanoid
-- `@asteasolutions/zod-to-openapi` for OpenAPI 3.1 generation
-- tsup for ESM/CJS bundling, tsx for development
+    R->>API: POST /api/v1/public/shares/:id/download
+    API->>DB: Atomic usedCount + 1 & log ShareAccess (AUTHORIZED)
+    API->>S3: Presign GetObject (15m TTL)
+    API-->>R: { downloadUrl, grantToken (30m JWT) }
 
-## 5. Zero-Knowledge Guarantee
-
-The architecture is designed so that the server can never derive plaintext or the content key from the data it stores:
-
-- The CEK is generated in the browser with `crypto_secretbox_keygen` and never leaves the device except inside the URL fragment of the share link.
-- URL fragments are not transmitted by browsers (not in the request line, not in `Referer`, not in server logs). They are read by JavaScript with `window.location.hash`.
-- File bytes are uploaded and downloaded directly between the browser and storage using presigned URLs. The API never sees ciphertext in flight.
-- The API stores no filename, no MIME type, no plaintext size, no sender IP, and no recipient IP. The only per-share metadata it persists is share identifier, owner, object key, multipart upload id, status, ciphertext size, file count, use counter, expiry, and timestamps.
-- XChaCha20-Poly1305 in `secretstream` mode is used for chunked authenticated encryption. Each 1 MiB plaintext chunk is encrypted to a 1 MiB + 17 bytes ciphertext chunk. The final chunk carries `TAG_FINAL`. Any tampering, reordering, duplication, or truncation fails `secretstream_pull` and the recipient aborts without surfacing partial output.
-- The recipient page reads the fragment in a client component and only after a `useIsClient` gate, so a server-rendered HTML never touches the key.
-
-A residual limitation inherent to all browser-delivered E2EE: because the client code is served by the platform itself, a malicious or compromised server could ship JavaScript that exfiltrates the fragment key. The Obscura stack mitigates this with strict Content Security Policy, no third-party scripts on `/s/*`, and a public security page that states the limitation plainly. Users should treat the share link as the secret.
-
-## 6. Backend — Express REST API
-
-### Bootstrap (`Backend/src/server.ts`)
-
-1. Load config (Zod-validated environment, see `Backend/src/config/index.ts`).
-2. Connect to the database with Prisma.
-3. Run `seedAll()` (admin, pro tester, free tester accounts) — idempotent.
-4. Start `pg-boss` and register cleanup jobs.
-5. `app.listen(PORT)`.
-
-`Backend/api/index.ts` is a one-line re-export of the Express app for Vercel's `@vercel/node` adapter.
-
-### Middleware chain (`Backend/src/app.ts`)
-
-The application applies (in order): `helmet` (CSP disabled, HSTS still on), CORS with explicit allowlist of dev and production origins plus wildcard on `*.vercel.app`, JSON body parser, cookie parser, Better Auth handler at `/api/auth/*`, module routers for `/api/v1/user`, `/api/v1/shares`, `/api/v1/public`, `/api/v1/subscriptions`, health and root endpoints, and finally `globalErrorHandler` and `notFound`.
-
-### Modules
-
-- `modules/user/` — profile read/update, account deletion (with password confirmation and cascade to shares, sessions, accounts, subscription, R2 object cleanup).
-- `modules/shares/` — `createShareController` (initiate multipart, return presigned PUT URLs), `completeShareController` (finalize multipart, flip status to `ACTIVE`), `getUserSharesController` (list with lazy expiry sweep), `revokeShareController` (mark `REVOKED` and delete object). Tier limits are checked against the caller's subscription in the service layer.
-- `modules/access/` — `getShareMetadataController` (no use consumed), `consumeShareAccessController` (atomic `usedCount + 1` with status, expiry, and use-limit predicates in a single `UPDATE ... RETURNING` statement, then issues a 15-minute presigned GET URL and a 30-minute JWT `grantToken`), `resumeDownloadController` (verifies the `grantToken` and re-issues a fresh presigned URL without consuming another use).
-- `modules/subscriptions/` — Stripe Checkout session creation, Customer Portal session creation, webhook receiver (signature-verified, idempotent on `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`).
-
-### Library modules
-
-- `lib/auth.ts` — Better Auth instance: bearer plugin, Prisma adapter, duplicate-email pre-hooks, Nodemailer Gmail transporter, Google OAuth (configurable), email verification and password reset hooks, custom `changeEmail` flow. Email links target the configured `APP_URL` so reset / verify tokens always land on the frontend.
-- `lib/prisma.ts` — Prisma 7 client with `@prisma/adapter-pg` driver adapter.
-- `lib/r2.ts` — S3 client configured for any S3-compatible endpoint (Cloudflare R2 in production, Storj gateway in development). Exports `createMultipartUpload`, `getPresignedPartUrl` (1 h TTL), `completeMultipartUpload`, `abortMultipartUpload`, `verifyObjectExists`, `getPresignedDownloadUrl` (15 min TTL), `deleteObjectFromR2`. Endpoint resolution accepts a full URL or constructs `https://<account>.r2.cloudflarestorage.com`.
-- `lib/stripe.ts` — Stripe SDK client (placeholder key fallback for boot).
-- `lib/tiers.ts` — Tier table (`FREE`: 250 MB / 12 h / 3 active shares; `PRO`: 2 GB / 7 d / 25 active shares). The architectural document references a future `ULTRA` tier (5 GB / 30 d / 75 shares); the implementation currently enforces `FREE` and `PRO` only.
-- `lib/errors.ts` — `AppError` (status, code, message, meta) and the canonical `ErrorCodes` enumeration used by the client error humanizer.
-- `lib/openapi-bootstrap.ts`, `lib/openapi-schemas.ts`, `lib/openapi.ts`, `lib/better-auth-openapi.ts`, `lib/swagger.ts` — OpenAPI 3.1 generation from Zod schemas, including a hand-maintained mirror of Better Auth's `/api/auth/*` routes. The result is served at `/docs` (Swagger UI) and `/openapi.json`.
-- `jobs/boss.ts` — pg-boss instance bound to the same Postgres database.
-- `jobs/cleanup.ts` — `expire-shares-job` runs every 10 minutes (`*/10 * * * *`), marks expired `ACTIVE` shares `EXPIRED` and deletes their objects; also marks `UPLOADING` shares older than 2 hours as `FAILED` and aborts the multipart uploads.
-
-### Validation
-
-Every request body, query, and param is validated by Zod (`middleware/validateRequest.ts`). The same schemas are decorated with `.openapi()` metadata and aggregated into the OpenAPI document, so the public spec is never out of sync with the runtime contract.
-
-### Error model
-
-All error responses share the shape `{ success, statusCode, name, message }`. In `development` the error name and stack are included; in production they are normalized to `Internal Server Error`. Prisma errors are translated to user-safe messages (`P2002` → duplicate key, `P2025` → record not found, `P1001` → database unreachable, and so on).
-
-## 7. Client — Next.js Application
-
-### Routes (`client/app/`)
-
-| Path | Type | Notes |
-| --- | --- | --- |
-| `/` | Public, App-Router group `(root)` | Marketing landing with banner, features, how-to-use, pricing, FAQ, footer. JSON-LD `WebApplication` injected from `landing-seo.js`. |
-| `/login` | Public, `GuestGuard` | Sign-in form with forgot-password modal. |
-| `/signup` | Public, `GuestGuard` | Registration with password strength meter and confirm field. |
-| `/reset-password` | Public, `GuestGuard` | Reads `?token=` and calls Better Auth's reset endpoint. |
-| `/verify-email` | Public | Auto-validates `?token=`, supports resend and sign-out. |
-| `/dashboard` | Authed, `AuthGuard` | KPI grid, capacity card, recent shares table, upgrade banner. |
-| `/dashboard/share` | Authed, `AuthGuard` | Hosts the lazy `ShareForm`. |
-| `/dashboard/shared` | Authed, `AuthGuard` | Lists past shares, supports optimistic revoke. |
-| `/dashboard/settings` | Authed, `AuthGuard` | Tabbed (general, subscription) via `?tab=`. |
-| `/s/[shareId]` | Public | Recipient decryption. Reads the `#<CEK>` fragment, fetches metadata, consumes a use, streams and decrypts in a Web Worker. |
-
-Per-route SEO files (`landing-seo.js`, `login-seo.js`, `signup-seo.js`) export a `metadata` object and a `structuredData` object. The `StructuredData.jsx` helper injects JSON-LD as escaped script children (no `dangerouslySetInnerHTML`). `sitemap.js` returns three entries (root, signup, login) with the production host. `robots.txt` (in `public/`) allows the entire site but disallows `/dashboard/*`, `/verify-email`, `/reset-password`, and `/s/`.
-
-### Edge middleware (`client/proxy.js`)
-
-A Next.js middleware that probes `${API_BASE_URL}/api/auth/get-session` with the incoming cookies, treats any non-2xx as anonymous, and redirects:
-- anonymous users away from `/dashboard/*` to `/login?redirectTo=<originalPath>`,
-- unverified signed-in users to `/verify-email`,
-- signed-in users away from `/login`, `/signup`, `/reset-password` to `/dashboard` (or `/verify-email` if unverified).
-- It explicitly bypasses `/api/auth` and `/api/v1` so it never doubles as an auth proxy.
-
-### Components (`client/components/`)
-
-- `auth/` — `AuthGuard`, `GuestGuard`. Both render `FullPageLoader` while SWR is pending to avoid a flash of unauthenticated content.
-- `dashboard/` — `DashboardShell`, `Sidebar`, `MobileNav`, `OverviewClient`, `SettingsClient`, `SharedClient`, `PaymentSuccessBanner`, `StatusBadge`.
-- `layouts/` — Marketing sections (`Banner`, `Features`, `HowToUse`, `Pricing`, `FAQ`, `Navbar`, `Footer`, `Container`, `AuthShell`, `LazyCobeGlobe`).
-- `providers/SWRProvider.jsx` — Single global SWR fetcher (`api.get(url).then(r => r.data)`), 10 s dedupe, 3 retries, focus revalidation, error retry.
-- `share/` — `FileDropzone`, `ShareForm`, `useEncryptShare` (the encryption + upload hook), `LazyShareForm`.
-- `ui/` — `Card`, `Modal`, `ConfirmDialog`, `PasswordInput`, `Spinner`, `Logo`, plus shared icon helpers.
-- `billing/` — Reserved directory for future billing surfaces (currently empty).
-
-### Pure utilities (`client/lib/`)
-
-- `api.js` — Two axios instances (`api` with credentials, `publicApi` without) sharing a response interceptor that unwraps `{ success, data }` envelopes and normalizes errors into real `Error` instances with `code` and `status`. The `putBlob` helper sets `Content-Type: application/octet-stream`, `maxRedirects: 0`, and a pass-through `transformRequest` so axios does not JSON-encode the binary.
-- `auth-client.js` — Better Auth React client (re-exports `signIn`, `signUp`, `signOut`, `useSession`, `resetPassword`).
-- `env.js` — Exposes `API_BASE_URL`, `APP_BASE_URL` (browser-only), and `SERVER_APP_URL` (server-only).
-- `crypto/keys.js`, `crypto/format.js`, `crypto/sodium.js` — Lazy libsodium loader, CEK encode/decode (base64url, no padding), and the on-wire container format constants (`OBSC` magic, `FORMAT_VERSION = 2`, `WRAPPED = 0x01` flag, `CHUNK_SIZE = 1 MiB`, `CRYPTO_ABYTES = 17`, `HEADER_SIZE = 32`).
-- `pipeline/main.js` — The single Web Worker that zips (`fflate`), chunks (1 MiB), encrypts (`secretstream_xchacha20poly1305_push`), and slices (16 MiB parts). The pipeline `yieldToMain` between iterations so the UI stays responsive and respects an `AbortSignal` at every chunk.
-- `pipeline/client.js`, `components/share/useEncryptShare.js` — Main-thread wrapper around the pipeline plus the presigned PUT loop with three-attempt exponential backoff (1 s, 3 s, 9 s) and a separate `useAbort` controller.
-- `download/worker.js` — Module Web Worker for the recipient. Validates the 32-byte object header, runs `secretstream_xchacha20poly1305_init_pull`, drains the stream with 100 ms-throttled progress, and either emits a single file (unwrapped) or unzips a multi-file share (`fflate` `unzipSync`).
-- `download/useDownloadShare.js`, `download/index.js` — Hook + REST helpers for the recipient flow.
-- `useIsClient.js`, `useTier.js`, `useEditableField.js` — Hydration flag, SWR-backed tier limits with FREE fallback, inline-edit toggle around `react-hook-form`.
-- `format.js`, `formatError.js`, `time.js`, `text.js`, `redirect.js`, `fieldClasses.js`, `passwordStrength.js`, `signOut.js`, `shares.js`, `subscriptions.js`, `user.js` — Small single-purpose helpers.
-
-### Design system (`client/app/globals.css`)
-
-A six-token CSS-variable palette:
-
-- `--primary: #ffffff` (headings and primary text)
-- `--secondary: #b9b7d0` (secondary text and dimmed labels)
-- `--tertiary: #f2ae70` (accent orange — CTAs, focus, highlights)
-- `--quaternary: #303047` (surfaces, borders, dividers)
-- `--background: #171625` (app background)
-- `--input-bg: #1d1b2c` (form fields, cards)
-
-Tailwind 4 reads the palette through `@theme`, so utilities like `bg-tertiary`, `text-secondary`, and `border-quaternary/60` work directly. Two component classes (`.btn-primary`, `.btn-secondary`) are defined under `@layer components`. Sonner toast colors are wired to the same tokens. Two Google fonts are loaded once at the root: `Bricolage_Grotesque` (headings, mapped to `--font-bricolage`) and `Instrument_Sans` (body, mapped to `--font-instrument`).
-
-### Performance and bundle hygiene
-
-- Three heavy surfaces are split with `next/dynamic` (`LazyCobeGlobe`, `LazyShareForm`, and the dynamic imports inside `useEncryptShare` for `crypto/keys.js`, `pipeline/client.js`, `shares.js`, `env.js`).
-- `experimental.optimizePackageImports` in `next.config.js` enables tree-shaking for `lucide-react`, `sonner`, `better-auth`.
-- `next/image` is configured for AVIF + WebP first, an explicit `deviceSizes` and `imageSizes` array, and a one-year `minimumCacheTTL`.
-- `/api/:path*` is rewritten to `API_PROXY_TARGET` so the client and the API can share a single origin in production.
-- `pnpm-workspace.yaml` opts out of `sharp` and `unrs-resolver` native builds to keep CI reproducible.
-
-## 8. Shared API Contract
-
-The client calls the API over JSON, cross-origin, with cookie-based sessions. All routes are documented in `Backend/lib/openapi.ts` and rendered at `/docs`.
-
-### Authentication (`/api/auth/*`)
-
-Better Auth owns these routes entirely. The relevant ones are: `POST /api/auth/sign-up/email`, `POST /api/auth/sign-in/email`, `POST /api/auth/sign-out`, `GET /api/auth/get-session`, `POST /api/auth/forget-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password`, `POST /api/auth/change-email`, `POST /api/auth/send-verification-email`, `GET /api/auth/verify-email`, `GET /api/auth/sign-in/social`, `GET /api/auth/callback/google`.
-
-### User profile (`/api/v1/user/*`)
-
-- `GET /api/v1/user/me` — current profile and subscription snapshot.
-- `PATCH /api/v1/user/me` — update display name.
-- `DELETE /api/v1/user/me` — request account deletion (password confirmation required; cascades to shares, sessions, accounts, subscription, R2 objects).
-- `GET /api/v1/user/delete-confirm` — confirm deletion via emailed link (302 to `/login?accountDeleted=true`).
-
-### Shares (`/api/v1/shares/*`)
-
-- `POST /api/v1/shares` — initiate a share. Body: `{ fileCount, expectedSize, expiryHours, maxUses|null }`. Returns `{ shareId, uploadId, partSize, partUrls[], expiresAt }`. Tier size, expiry, and active-share-count limits are enforced server-side.
-- `POST /api/v1/shares/:id/complete` — finalize multipart. Body: `{ parts: [{ PartNumber, ETag }], objectSize }`. Flips status to `ACTIVE`.
-- `GET /api/v1/shares` — list the caller's shares.
-- `POST /api/v1/shares/:id/revoke` — mark `REVOKED` and delete the object.
-
-### Public access (`/api/v1/public/*`)
-
-- `GET /api/v1/public/shares/:id` — return metadata (status, fileCount, objectSize, expiresAt, remainingUses, maxUses). Does not consume a use.
-- `POST /api/v1/public/shares/:id/download` — atomic consume-one-use + issue presigned GET URL + issue `grantToken` (30 min JWT).
-- `POST /api/v1/public/shares/:id/download-url` — exchange a `grantToken` for a fresh presigned GET URL without consuming another use. Used by the recipient when the original URL expires mid-download.
-
-### Subscriptions (`/api/v1/subscriptions/*`)
-
-- `GET /api/v1/subscriptions/tier` — current tier and limits.
-- `POST /api/v1/subscriptions/checkout` — create Stripe Checkout session (returns `{ sessionId, url }`).
-- `POST /api/v1/subscriptions/portal` — create Stripe Customer Portal session (supports `?flow=cancel` to deep-link subscription cancellation).
-- `POST /api/v1/subscriptions/webhook` — Stripe webhook receiver; raw body, signature verified.
-
-### Operational
-
-- `GET /` — welcome message.
-- `GET /health` — liveness probe (uptime, timestamp).
-- `GET /docs` — Swagger UI for the full OpenAPI document.
-- `GET /openapi.json` — OpenAPI 3.1 document.
-
-## 9. Data Model
-
-The Prisma schema is split across one file per model under `Backend/prisma/schema/`. The generator emits the typed client to `Backend/generated/prisma/`.
-
-- `User` (`user.prisma`) — `id` (uuid), `name`, `email` (unique), `password`, `emailVerified`, `image`, `role` (`USER` / `ADMIN`), `createdAt`, `updatedAt`. Relations: `sessions`, `accounts`, `subscription`, `shares`.
-- `Session` (`session.prisma`) — Better Auth session.
-- `Account` (`account.prisma`) — Better Auth account (provider credentials, OAuth).
-- `Verification` (`verification.prisma`) — Better Auth email/reset tokens, also used for delete-account confirmations.
-- `Subscription` (`subscription.prisma`) — `userId` (unique), `plan` (`FREE` / `PRO`), `status`, `stripeCustomerId`, `stripeSubscriptionId`, `periodEnd`, `createdAt`, `updatedAt`.
-- `Share` (`share.prisma`) — `id` (22-char nanoid, primary key), `userId`, `objectKey` (`objects/{id}`), `uploadId` (nulled on completion), `status` (`DRAFT | UPLOADING | ACTIVE | EXPIRED | EXHAUSTED | REVOKED | FAILED | CLEANUP_PENDING | DELETED`), `objectSize` (BigInt ciphertext bytes), `fileCount`, `maxUses` (nullable = unlimited), `usedCount` (default 0), `expiresAt`, `createdAt`, `activatedAt`, `revokedAt`, `cleanedAt`. Indexes: `idx_share_owner_status` (owner, status, createdAt desc), `idx_share_expiry_sweep` (expiresAt).
-- `ShareAccess` (`shareAccess.prisma`) — `id`, `shareId`, `outcome` (`AUTHORIZED | EXPIRED | EXHAUSTED | REVOKED | NOT_FOUND | RATE_LIMITED`), `createdAt`. Index `idx_access_share_time` (shareId, createdAt desc).
-- Enums (`enum.prisma`) — `ShareStatus`, `AccessOutcome`.
-
-The schema deliberately does not store filenames, MIME types, plaintext sizes, sender IPs, or recipient IPs.
-
-## 10. Subscription Tiers
-
-| Tier | Max share size | Max expiry | Max active shares | Price |
-| --- | --- | --- | --- | --- |
-| `FREE` | 250 MB | 12 hours | 3 | $0 |
-| `PRO` | 2 GB | 7 days | 25 | $12/month |
-
-(The `ULTRA` tier — 5 GB, 30 days, 75 shares, $29/month — is referenced in the public landing page JSON-LD but is not yet wired into the backend tier table or Stripe products. The implementation currently enforces only `FREE` and `PRO`.)
-
-Downgrade policy: existing shares remain valid until their natural lifecycle ends; new shares must satisfy the new tier limits; if the active-share count already exceeds the new limit, creation is blocked until the user releases shares.
-
-## 11. Environment Variables
-
-### Client (`client/.env.example`)
-
-```
-NEXT_PUBLIC_API_URL=http://localhost:3000
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-API_PROXY_TARGET=http://localhost:3000
+    R->>W: Transfer decoded CEK & downloadUrl
+    W->>S3: GET downloadUrl (ReadableStream)
+    W->>W: Validate 32B OBSC header & init secretstream_pull
+    W->>W: Decrypt 1 MiB + 17 B chunks & stream via fflate.Unzip
+    W-->>R: Stream decrypted file chunks -> Assemble Blob -> Save to disk
 ```
 
-In production the shipped `.env` points `NEXT_PUBLIC_API_URL` at the deployed Vercel backend. `API_PROXY_TARGET` is only used by the `/api/:path*` rewrite; the client and the API can either share a domain (set the proxy) or live on different origins (set the public API URL).
+### 3. Binary Container Format (`OBSC` v2)
 
-### Backend (`Backend/.env.example`)
+Every encrypted object starts with a 32-byte header followed by authenticated ciphertext chunks:
 
+| Offset | Length | Field | Value / Description |
+|---|---|---|---|
+| `0` | `4 B` | `MAGIC` | `0x4f 0x42 0x53 0x43` (`"OBSC"`) |
+| `4` | `1 B` | `version` | `0x02` (downloader also accepts `0x01`) |
+| `5` | `1 B` | `flags` | `0x01` (`FLAGS.WRAPPED` — payload is an `fflate` ZIP) |
+| `6` | `1 B` | `chunkSizeLog2` | `20` (`PLAINTEXT_CHUNK_SIZE = 1 MiB`) |
+| `7` | `1 B` | `reserved` | `0x00` |
+| `8` | `24 B` | `secretstreamHeader` | `libsodium` `crypto_secretstream_xchacha20poly1305` header |
+| `32` | `N × (≤ 1 MiB + 17 B)` | `ciphertextChunks` | Authenticated chunks (`TAG_MESSAGE`, ending with `TAG_FINAL`) |
+
+### 4. Database Schema (ER Diagram)
+
+Defined across `Backend/prisma/schema/*.prisma`:
+
+```mermaid
+erDiagram
+    User {
+        string id PK
+        string name
+        string email UK
+        string password
+        boolean emailVerified
+        string image
+        string role
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Session {
+        string id PK
+        datetime expiresAt
+        string token UK
+        string ipAddress
+        string userAgent
+        string userId FK
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Account {
+        string id PK
+        string accountId
+        string providerId
+        string userId FK
+        string accessToken
+        string refreshToken
+        string idToken
+        datetime accessTokenExpiresAt
+        datetime refreshTokenExpiresAt
+        string scope
+        string password
+        datetime expiresAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Verification {
+        string id PK
+        string identifier
+        string value
+        datetime expiresAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Subscription {
+        string id PK
+        string userId FK "UK"
+        string plan "FREE | PRO"
+        string status "active | canceling | canceled"
+        string stripeCustomerId
+        string stripeSubscriptionId
+        datetime periodEnd
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Share {
+        string id PK "22-char nanoid"
+        string userId FK
+        string objectKey "objects/{id}"
+        string uploadId
+        ShareStatus status
+        bigint objectSize
+        int fileCount
+        int maxUses
+        int usedCount
+        datetime expiresAt
+        datetime activatedAt
+        datetime exhaustedAt
+        datetime revokedAt
+        datetime cleanedAt
+        datetime createdAt
+    }
+
+    ShareAccess {
+        string id PK
+        string shareId FK
+        AccessOutcome outcome
+        datetime createdAt
+    }
+
+    User ||--o{ Session : "has"
+    User ||--o{ Account : "has"
+    User ||--o| Subscription : "has one"
+    User ||--o{ Share : "owns"
+    Share ||--o{ ShareAccess : "logs"
 ```
-PORT=4000
-NODE_ENV=development
-APP_URL=http://localhost:3000
-BCRYPT_SALT_ROUNDS=12
 
-DATABASE_URL=postgresql://...
+> **Enums:** `ShareStatus` = `DRAFT` · `UPLOADING` · `ACTIVE` · `EXPIRED` · `EXHAUSTED` · `REVOKED` · `FAILED` · `CLEANUP_PENDING` · `DELETED`. `AccessOutcome` = `AUTHORIZED` · `EXPIRED` · `EXHAUSTED` · `REVOKED` · `NOT_FOUND` · `RATE_LIMITED`.
 
-# S3-compatible storage (Cloudflare R2, Storj gateway, or any S3 API)
-R2_ENDPOINT=https://<account>.r2.cloudflarestorage.com
-R2_ACCOUNT_ID=<account-id>
-R2_ACCESS_KEY_ID=...
-R2_SECRET_ACCESS_KEY=...
-R2_BUCKET=obscura-objects
+### 5. Share Lifecycle State Machine
 
-# Stripe
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_PRO_PRICE_ID=price_...
+```mermaid
+stateDiagram-v2
+    [*] --> UPLOADING : Share created (POST /api/v1/shares)
+    UPLOADING --> ACTIVE : Upload completed (POST /shares/:id/complete)
+    UPLOADING --> FAILED : Stale > 2h (pg-boss cleanup)
+    UPLOADING --> REVOKED : Owner cancels (POST /shares/:id/revoke)
 
-# SMTP (Gmail example)
-SMTP_USER=<gmail-address>
-SMTP_PASS=<app-password>
+    ACTIVE --> EXPIRED : Time limit reached (lazy sweep or pg-boss)
+    ACTIVE --> EXHAUSTED : Max downloads reached (usedCount >= maxUses)
+    ACTIVE --> REVOKED : Owner revokes link (POST /shares/:id/revoke)
+
+    EXPIRED --> [*]
+    EXHAUSTED --> [*]
+    REVOKED --> [*]
+    FAILED --> [*]
 ```
 
-`Backend/src/config/index.ts` reads `process.env` and exposes a typed `config` object. Missing values cause runtime errors on first use; the config object is the single source of truth.
 
-## 12. Local Development
+## API Surface
 
-### Prerequisites
+All backend routes are served by Express and documented at `/docs`. Authenticated routes accept either a Better Auth session cookie or an `Authorization: Bearer <token>` header.
 
-- Node.js compatible with Next.js 16 and Express 5
-- pnpm 12.x
-- A PostgreSQL database (local Docker, Neon free tier, or any reachable instance)
-- An S3-compatible bucket (Cloudflare R2, MinIO, or the Storj gateway)
-- A Stripe account in test mode (only required for the billing flow)
-- A Gmail account with an app password, or any SMTP relay
+| Group | Method & Path | Auth | Purpose |
+|---|---|---|---|
+| **Health & Docs** | `GET /`, `GET /health` | Public | Service status and uptime check |
+| | `GET /docs`, `GET /openapi.json` | Public | Swagger UI and OpenAPI `3.1.0` JSON spec |
+| **Authentication** | `ALL /api/auth/*` | Public / Session | Better Auth endpoints (sign-up, sign-in, sign-out, verify email, reset password, change email, session) |
+| **User** | `GET /api/v1/user/me` | Session / Bearer | Get current user profile and subscription |
+| | `PATCH /api/v1/user/me` | Session / Bearer | Update display name |
+| | `DELETE /api/v1/user/me` | Session / Bearer | Verify password, delete stored objects, and delete account |
+| | `GET /api/v1/user/delete-confirm` | Token query | Confirm token-based account deletion |
+| **Shares** | `POST /api/v1/shares` | Session / Bearer | Check tier limits and start S3 multipart upload |
+| | `POST /api/v1/shares/:id/complete` | Session / Bearer | Finalize multipart upload and activate share |
+| | `GET /api/v1/shares` | Session / Bearer | List owner's shares (sweeps expired/exhausted links) |
+| | `POST /api/v1/shares/:id/revoke` | Session / Bearer | Revoke share, abort upload if pending, and delete stored object |
+| **Public Access** | `GET /api/v1/public/shares/:id` | Public | Read share metadata (`fileCount`, `objectSize`, `expiresAt`, `remainingUses`) |
+| | `POST /api/v1/public/shares/:id/download` | Public | Atomically consume 1 download, log access, return presigned URL + `grantToken` |
+| | `POST /api/v1/public/shares/:id/download-url` | `grantToken` JWT | Issue a fresh 15-minute presigned download URL for an active grant |
+| **Subscriptions** | `GET /api/v1/subscriptions/tier` | Session / Bearer | Get current plan, renewal state, and tier limits |
+| | `POST /api/v1/subscriptions/checkout` | Session / Bearer | Create a Stripe Checkout session for Pro |
+| | `POST /api/v1/subscriptions/portal` | Session / Bearer | Open the Stripe Billing Portal |
+| | `POST /api/v1/subscriptions/cancel` | Session / Bearer | Toggle `cancel_at_period_end` on the active subscription |
+| | `POST /api/v1/subscriptions/webhook` | Stripe | Sync Stripe subscription lifecycle events |
 
-### Backend
 
-```bash
-cd Backend
-cp .env.example .env       # fill in DATABASE_URL, R2_*, STRIPE_*, SMTP_*
-npm install                # or pnpm install
-npx prisma generate
-npm run dev                # tsx watch src/server.ts, http://localhost:4000
-```
+## Accounts & Access Control
 
-`postinstall` runs `prisma generate`. `npm run build` runs `prisma generate && tsup` and emits ESM + CJS bundles into `dist/` for Vercel.
+- **Authentication:** Managed by Better Auth (`emailAndPassword` with email verification required, 12-hour sessions, and `bearer()` token support). Verification and password-reset emails are sent via Gmail SMTP.
+- **Frontend Route Rules:** Enforced on the server by `client/proxy.js` and on the client by `AuthGuard` / `GuestGuard`:
+  - **Public:** `/`, `/s/[shareId]`, `/verify-email`, `/reset-password/[token]`.
+  - **Guest-only:** `/login`, `/signup`, `/reset-password` (signed-in users redirect to `/dashboard`, or `/verify-email` if unverified).
+  - **Protected:** `/dashboard` and all sub-routes (`/dashboard/share`, `/dashboard/shared`, `/dashboard/settings`). Unauthenticated visitors redirect to `/login?redirectTo=...`.
+- **Ownership:** Every share and profile endpoint scopes database queries to the authenticated user's ID, so users can only view or revoke their own shares.
 
-### Client
 
-```bash
-cd client
-cp .env.example .env       # adjust NEXT_PUBLIC_API_URL if backend runs elsewhere
-pnpm install
-pnpm dev                   # http://localhost:3000
-```
+## Security Model
 
-If the client and the API share an origin (production), set `API_PROXY_TARGET` to the backend origin and let the rewrite in `next.config.js` proxy `/api/*`. If they live on different origins (typical local dev), set `NEXT_PUBLIC_API_URL` directly and the axios client uses it as `baseURL`. CORS on the backend allowlists `http://localhost:3000` and `http://localhost:4000` plus `*.vercel.app` and the configured `APP_URL`.
+- **Zero-Knowledge Links:** Encryption and ZIP bundling run entirely in the browser. The 256-bit CEK lives only in the URL `#fragment`, which browsers never transmit to the server.
+- **Short-Lived Storage Access:** Presigned upload URLs expire after 1 hour, presigned download URLs expire after 15 minutes, and download-resume `grantToken` JWTs expire after 30 minutes.
+- **HTTP & Cookie Protections:** Express enables `helmet` (`contentSecurityPolicy: false`), `cookie-parser`, and `sameSite: "none"` / `secure: true` session cookies. Next.js disables the `X-Powered-By` header.
+- **Known Security Caveats in Current Code:**
+  - **Stripe Webhook Body Parsing:** `express.json()` is registered globally before the subscription router, so `express.raw()` on `/webhook` receives an already-parsed body; `subscription.controller.ts` falls back to accepting unverified `req.body` payloads when signature verification fails.
+  - **Permissive CORS Callback:** The `cors` origin handler in `Backend/src/app.ts` returns `callback(null, origin)` even for origins outside `allowedOrigins`.
+  - **Validation Error Status:** `validateRequest.ts` throws a plain `Error` without a status code, so invalid payloads return `500` instead of `400`.
+  - **JWT Fallback & Rate Limiting:** `JWT_SECRET` in `access.service.ts` falls back to a hardcoded string if unset, and no HTTP rate-limiting middleware is currently configured.
 
-## 13. Build and Deployment
 
-### Backend
+## Tech Stack
 
-- `npm run build` runs `prisma generate && tsup` and produces `dist/api/index.js` and `dist/server.js` in both ESM and CJS formats, with a `createRequire` shim banner for CJS interop.
-- `vercel.json` configures `@vercel/node` to serve `dist/api/index.js` and routes all paths to it. `vercel-build` reuses `npm run build`.
-- The Express app supports both serverless (Vercel) and long-running (Render, Fly, a VM) deployments. `pg-boss` is best-effort under serverless cold starts; the runtime predicates (`status = 'ACTIVE' AND expiresAt > now()`) are what actually block access.
+| Layer | Technology |
+|---|---|
+| **Frontend** | Next.js `16.4.5` (App Router), React `19.3.0`, Tailwind CSS v4, SWR `2.5.1`, Axios `1.21.1`, React Hook Form, Lucide Icons, Sonner, `cobe` |
+| **Client Cryptography** | `libsodium-wrappers-sumo` `0.8.4` (`XChaCha20-Poly1305` `secretstream`), `fflate` `0.8.3`, Web Workers |
+| **Backend** | Express `5.2.1`, TypeScript, `tsup` bundler, Zod `4.6.6`, `@asteasolutions/zod-to-openapi`, Swagger UI |
+| **Database & Queue** | PostgreSQL, Prisma `7.10.1` (`@prisma/adapter-pg`), `pg-boss` `12.35.0` |
+| **Object Storage** | S3-Compatible Object Storage via `@aws-sdk/client-s3` & `@aws-sdk/s3-request-presigner` |
+| **Auth, Billing & Email** | Better Auth `1.7.7`, Stripe `22.6.2`, Nodemailer `10.1.4` |
 
-### Client
 
-- `pnpm build` runs the standard Next.js production build.
-- `pnpm start` serves the built app.
-- The Vercel project uses `client/` as the project root and runs `pnpm install && pnpm build`.
-- `next.config.js` enables AVIF + WebP image optimization, locks the `X-Powered-By` header off, sets `reactStrictMode: true`, and defines the `/api/:path*` rewrite.
+## Requirements
 
-## 14. Project Scripts
+- **Node.js:** `>= 20`
+- **Package Manager:** `pnpm` (`pnpm@12.23.0` configured in `client/package.json`)
+- **Database:** PostgreSQL
+- **Object Storage:** S3-compatible object storage bucket with CORS allowing browser `PUT` and `GET` requests from your frontend origin (and exposing the `ETag` header)
+- **External Services:** Stripe account (for Pro billing) and Gmail SMTP credentials (for verification and password-reset emails)
+- **Browser:** Modern browser with `WebAssembly`, module `Web Workers`, `ReadableStream`, `crypto.randomUUID()`, `Blob`, and `URL.createObjectURL`
 
-### `client/package.json`
+### Environment Variables
 
-| Script | Purpose |
-| --- | --- |
-| `pnpm dev` | Start the Next.js dev server. |
-| `pnpm build` | Production build. |
-| `pnpm start` | Run the production build. |
-| `pnpm lint` | ESLint with the flat config (Next + Prettier). |
-| `pnpm format` | Prettier write across the repo. |
+**Backend (`Backend/.env`):**
 
-### `Backend/package.json`
+| Variable | Purpose |
+|---|---|
+| `PORT` | Express server port (default `4000`) |
+| `NODE_ENV` | `development` or `production` |
+| `APP_URL` | Frontend origin (e.g. `http://localhost:3000`) |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `BCRYPT_SALT_ROUNDS` | Salt rounds (default `12`) |
+| `R2_ENDPOINT` / `R2_REGION` / `R2_ACCOUNT_ID` | S3-compatible endpoint URL, region, and account/endpoint identifier |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | S3-compatible object storage credentials |
+| `R2_BUCKET` | Bucket name (default `obscura-objects`) |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRO_PRICE_ID` | Stripe API key, webhook signing secret, and Pro price ID |
+| `SMTP_USER` / `SMTP_PASS` | Gmail SMTP credentials for auth emails |
+| `BETTER_AUTH_URL` | Public auth base URL (defaults to `http://localhost:4000`) |
+| `JWT_SECRET` | Secret for signing download-resume `grantToken` JWTs |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Optional override for seeded admin account on Node startup |
 
-| Script | Purpose |
-| --- | --- |
-| `npm run dev` | `tsx watch src/server.ts` — hot-reload dev server. |
-| `npm run build` | `prisma generate && tsup` — produce bundles. |
-| `npm run vercel-build` | Same as `build`, used by Vercel. |
-| `npm start` | `node dist/server.js`. |
-| `npm test` | Placeholder (no test suite yet). |
+**Client (`client/.env.local`):**
 
-## 15. Documentation, Tooling, and Postman
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Backend base URL used by `proxy.js` and SSR (`http://localhost:4000` locally) |
+| `NEXT_PUBLIC_APP_URL` | Public frontend URL (`http://localhost:3000` locally) |
+| `API_PROXY_TARGET` | Destination for Next.js `/api/:path*` rewrites (`http://localhost:4000` locally) |
 
-- The OpenAPI document is generated from the Zod schemas in `Backend/src/lib/openapi*.ts` and `Backend/src/lib/better-auth-openapi.ts`. The Better Auth routes are re-declared by hand (the library does not expose its own Zod schemas).
-- Swagger UI is served at `Backend/src/app.ts` route `/docs`; the raw spec is at `/openapi.json`.
-- A complete Postman v2.1.0 collection covering health, auth, user, shares, public access, and subscriptions is provided at `Backend/obscura_postman_collection.json`.
-- `Backend/skills-lock.json` pins the Prisma CLI skill versions used to scaffold the project.
-- `client/AGENTS.md` and `client/CLAUDE.md` are framework-generated agent rule files; they are not project documentation and should be left untouched.
-- `Obscura-Architecture-Design-Document.md` at the repo root is a stale design draft and should not be treated as a source of truth. The current API surface and data model are documented in this README.
 
-## 16. Operational Notes
+## Local Setup
 
-- Atomic usage consumption: `Backend/src/modules/access/access.service.ts` increments `usedCount` in a single `UPDATE ... RETURNING` statement with the predicates `status = 'ACTIVE'`, `expiresAt > NOW()`, and `(maxUses IS NULL OR usedCount < maxUses)`. PostgreSQL's row-level locking makes the "limit 1, two simultaneous requests" case structurally impossible. Zero rows returned ⇒ denied, and the handler then reads the share to produce a precise error.
-- Stale multipart reaping: `Backend/src/jobs/cleanup.ts` runs every 10 minutes, marks expired `ACTIVE` shares `EXPIRED` and deletes their objects; it also marks `UPLOADING` shares older than 2 hours as `FAILED` and aborts the multipart uploads.
-- Presigned URL TTLs: PUT URLs 1 hour, GET URLs 15 minutes. The recipient's `grantToken` (30 min JWT) lets the page re-mint a GET URL mid-download without consuming a second use.
-- Background processing: pg-boss is in-process. It is best-effort under serverless cold starts. The runtime predicates are the source of truth, not the scheduler.
-- Database URL is required at boot; the Prisma client uses the `pg` driver adapter and expects a standard PostgreSQL connection string with `sslmode=require` for hosted databases like Neon.
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/Atia-Farha/Obscura.git
+   cd Obscura
+   ```
 
-## 17. Security and Trust Boundaries
+2. **Start the Backend:**
+   ```bash
+   cd Backend
+   pnpm install
+   cp .env.example .env
+   # Update .env with your PostgreSQL, S3-compatible storage, Stripe, SMTP, BETTER_AUTH_URL, and JWT_SECRET values
+   npx prisma generate
+   npx prisma migrate deploy
+   pnpm dev
+   ```
+   The API runs on **http://localhost:4000**, with Swagger docs at **http://localhost:4000/docs**.
 
-- The browser is the trust boundary. The server is the policy boundary. Storage is a private bucket of opaque blobs.
-- Session cookies are issued by Better Auth with the host-only `HttpOnly` + `Secure` + `SameSite=None` attributes appropriate for cross-origin deployments. CORS on the backend allowlists the configured `APP_URL` plus `*.vercel.app` and dev origins, with `credentials: true`.
-- `helmet` is enabled (CSP intentionally disabled at the API layer because there is no HTML to serve; the Next.js app sets its own CSP).
-- Logging prohibitions: no plaintext file bytes, no CEK, no presigned URLs, no full share links, no recipient IP addresses. The access log records only the share id and outcome.
-- Rate limiting: the architecture document calls for per-route limits on sign-in, sign-up, share creation, and public access. The implementation currently relies on the edge layer (Cloudflare WAF) and Better Auth's built-in protections; the application-level `express-rate-limit` middleware described in the design has not been wired in yet.
-- Open redirect defense: `client/lib/redirect.js` rejects `redirectTo` values that do not start with `/`, start with `//` (protocol-relative), or start with `/\` (backslash smuggling).
+3. **Start the Client (in a second terminal):**
+   ```bash
+   cd client
+   pnpm install
+   cp .env.example .env.local
+   # Set NEXT_PUBLIC_API_URL=http://localhost:4000, API_PROXY_TARGET=http://localhost:4000, NEXT_PUBLIC_APP_URL=http://localhost:3000
+   pnpm dev
+   ```
+   Open **http://localhost:3000**.
 
-## 18. License
 
-All rights reserved.
+## Deployment
+
+- **Backend (Vercel Serverless or Node Server):**
+  - `pnpm run build` (or `vercel-build`) generates the Prisma client and bundles both `src/server.ts` and `api/index.ts` into `dist/` with `tsup`.
+  - `Backend/vercel.json` routes all requests (`/(.*)`) to `dist/api/index.js`.
+  - *Note:* `api/index.ts` exports the Express app without starting `pg-boss` (`initJobs()`) or `seedAll()`. Scheduled 10-minute cleanup jobs only run when deployed as a persistent Node server (`pnpm start`).
+- **Frontend (Next.js / Vercel):**
+  - Build with `pnpm build` and run with `pnpm start`, or deploy `client/` to Vercel with `API_PROXY_TARGET`, `NEXT_PUBLIC_API_URL`, and `NEXT_PUBLIC_APP_URL` pointing to your deployed URLs.
+
+
+## Testing & Linting
+
+No automated unit or integration test suite is currently configured in either workspace:
+
+- **Backend:** `pnpm test` in `Backend/` exits with `"Error: no test specified"`.
+- **Client:** Run ESLint with:
+  ```bash
+  cd client
+  pnpm lint
+  ```
+
+
+## Known Limitations
+
+- **50-Part Upload Cap:** Share creation returns presigned URLs for at most 50 parts (`50 × 16 MiB = 800 MiB`), and there is no endpoint to request presigned URLs for parts beyond part 50.
+- **Serverless Cleanup:** On Vercel serverless deployments, `pg-boss` does not run, so expiry relies on lazy checks when shares are listed or accessed, and `setTimeout`-based object deletion on exhausted shares will not survive function termination.
+- **Incomplete or Mismatched Flows:**
+  - `resumeDownloadService` does not re-check whether a share was revoked or expired after the initial `grantToken` was issued.
+  - `Backend/src/utils/seed.ts` hashes seeded passwords with `bcrypt` on `User.password` rather than Better Auth's `scrypt` hash on `Account.password`.
+  - `better-auth-openapi.ts` documents Google OAuth routes that are not enabled in `Backend/src/lib/auth.ts`.
+
+
+## Team
+
+Built by the Obscura team:
+- [Mahir Ashhab](https://github.com/MAshhabDev)
+- [Atia Farha](https://github.com/Atia-Farha)
+- [Hamim Sardar](https://github.com/hamimsardardev)
+- [Mohammad Nazmul](https://github.com/nazmull139)
+
+## Licence
+
+Copyright (c) Obscura team. All rights reserved. See [LICENSE](LICENSE) for details.

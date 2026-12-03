@@ -1,8 +1,8 @@
 {
   "name": "Obscura Management",
   "version": "1.0.0",
-  "description": "Zero-Knowledge-Oriented Encrypted File Sharing REST API",
-  "license": "ISC",
+  "description": "Zero-Knowledge Oriented Encrypted File Sharing REST API",
+  "license": "SEE LICENSE IN ../LICENSE",
   "author": "",
   "type": "module",
   "main": "server.ts",

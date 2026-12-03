@@ -24,7 +24,7 @@ export const openApiDocument: OpenAPIObject = generator.generateDocument({
     title: "Obscura API Documentation",
     version: "1.0.0",
     description:
-      "Zero-Knowledge-Oriented Encrypted File Sharing REST API Specification for Obscura System",
+      "Zero-Knowledge Oriented Encrypted File Sharing REST API Specification for Obscura System",
   },
   servers: [
     {

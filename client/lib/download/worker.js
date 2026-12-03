@@ -1,4 +1,4 @@
-import { unzipSync, UnzipInflate, UnzipPassThrough } from 'fflate';
+import { Unzip, UnzipInflate, UnzipPassThrough } from 'fflate';
 import { getSodium } from '../crypto/sodium.js';
 import { MAGIC, FORMAT_VERSION, FLAGS, CHUNK_SIZE_LOG2, PLAINTEXT_CHUNK_SIZE, CRYPTO_ABYTES, SECRETSTREAM_HEADER_BYTES, OBJECT_HEADER_SIZE } from '../crypto/format.js';
 
@@ -22,7 +22,6 @@ self.onmessage = async (event) => {
 				url: payload.url,
 				cekBytes: payload.cekBytes,
 				fileName: payload.fileName,
-				fileCount: payload.fileCount,
 			});
 		} catch (err) {
 			if (aborted) return;
@@ -39,19 +38,14 @@ function emitProgress(bytesProcessed, totalBytes, phase) {
 	postMessage({ type: 'progress', payload: { bytesProcessed, totalBytes, phase } });
 }
 
-function concatAll(chunks) {
-	let total = 0;
-	for (const c of chunks) total += c.byteLength;
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.byteLength;
+function toTransferable(chunk) {
+	if (chunk.byteOffset === 0 && chunk.byteLength === chunk.buffer.byteLength) {
+		return chunk;
 	}
-	return out;
+	return new Uint8Array(chunk);
 }
 
-async function runDownload({ url, cekBytes, fileName: fallbackName, fileCount }) {
+async function runDownload({ url, cekBytes, fileName: fallbackName }) {
 	if (!(cekBytes instanceof Uint8Array) || cekBytes.byteLength !== 32) {
 		throw new Error('Invalid CEK: expected Uint8Array(32).');
 	}
@@ -123,7 +117,65 @@ async function runDownload({ url, cekBytes, fileName: fallbackName, fileCount })
 	lastEmittedAt = performance.now();
 	emitProgress(0, contentLength, isWrapped ? 'unzipping' : 'decrypting');
 
-	const plaintextChunks = [];
+	let streamError = null;
+	let unzip = null;
+	let rawStarted = false;
+	let rawName = fallbackName || 'file';
+	let rawSize = 0;
+
+	if (isWrapped) {
+		unzip = new Unzip((file) => {
+			if (aborted) return;
+			const name = file.name || fallbackName || 'file';
+			let fileSize = 0;
+			postMessage({ type: 'file', payload: { name, size: file.size ?? 0 } });
+
+			file.ondata = (err, chunk, final) => {
+				if (aborted) return;
+				if (err) {
+					streamError = err;
+					return;
+				}
+				if (chunk && chunk.byteLength > 0) {
+					fileSize += chunk.byteLength;
+					const out = toTransferable(chunk);
+					postMessage({ type: 'fileChunk', payload: { name, chunk: out, size: fileSize } }, [out.buffer]);
+				}
+				if (final) {
+					postMessage({ type: 'fileEnd', payload: { name, size: fileSize } });
+				}
+			};
+
+			file.start();
+		});
+		unzip.register(UnzipInflate);
+		unzip.register(UnzipPassThrough);
+	}
+
+	function handlePlaintextChunk(plainChunk) {
+		if (!plainChunk || plainChunk.byteLength === 0) return;
+
+		if (isWrapped) {
+			unzip.push(plainChunk, false);
+			if (streamError) {
+				throw new Error(`Could not parse encrypted container: ${streamError?.message ?? String(streamError)}`);
+			}
+			return;
+		}
+
+		if (!rawStarted) {
+			rawStarted = true;
+			if (!rawName.includes('.')) {
+				const ext = sniffExtension(plainChunk);
+				if (ext) rawName = `${rawName}.${ext}`;
+			}
+			postMessage({ type: 'file', payload: { name: rawName, size: 0 } });
+		}
+
+		rawSize += plainChunk.byteLength;
+		const out = toTransferable(plainChunk);
+		postMessage({ type: 'fileChunk', payload: { name: rawName, chunk: out, size: rawSize } }, [out.buffer]);
+	}
 
 	while (true) {
 		throwIfAborted();
@@ -136,9 +188,7 @@ async function runDownload({ url, cekBytes, fileName: fallbackName, fileCount })
 					if (!decryptedFinal || !decryptedFinal.message) {
 						throw new Error('Failed to decrypt final chunk: bad key or corrupted data.');
 					}
-					if (decryptedFinal.message.byteLength > 0) {
-						plaintextChunks.push(decryptedFinal.message);
-					}
+					handlePlaintextChunk(decryptedFinal.message);
 				}
 				break;
 			}
@@ -158,14 +208,12 @@ async function runDownload({ url, cekBytes, fileName: fallbackName, fileCount })
 				throw new Error('Failed to decrypt chunk: bad key or corrupted data.');
 			}
 
-			if (decrypted.message.byteLength > 0) {
-				plaintextChunks.push(decrypted.message);
+			handlePlaintextChunk(decrypted.message);
 
-				const now = performance.now();
-				if (now - lastEmittedAt >= PROGRESS_INTERVAL_MS) {
-					lastEmittedAt = now;
-					emitProgress(bytesReceived, contentLength, isWrapped ? 'unzipping' : 'decrypting');
-				}
+			const now = performance.now();
+			if (now - lastEmittedAt >= PROGRESS_INTERVAL_MS) {
+				lastEmittedAt = now;
+				emitProgress(bytesReceived, contentLength, isWrapped ? 'unzipping' : 'decrypting');
 			}
 
 			buffer = buffer.subarray(cipherChunkSize);
@@ -174,51 +222,19 @@ async function runDownload({ url, cekBytes, fileName: fallbackName, fileCount })
 
 	emitProgress(bytesReceived, contentLength, isWrapped ? 'unzipping' : 'decrypting');
 
-	const plaintext = concatAll(plaintextChunks);
-
 	if (isWrapped) {
-		emitZipEntries(plaintext, fileCount, fallbackName);
+		unzip.push(new Uint8Array(0), true);
+		if (streamError) {
+			throw new Error(`Could not parse encrypted container: ${streamError?.message ?? String(streamError)}`);
+		}
 	} else {
-		emitRawFile(plaintext, fallbackName);
+		if (!rawStarted) {
+			postMessage({ type: 'file', payload: { name: rawName, size: 0 } });
+		}
+		postMessage({ type: 'fileEnd', payload: { name: rawName, size: rawSize } });
 	}
 
 	postMessage({ type: 'done', payload: { bytesReceived } });
-}
-
-function emitZipEntries(plaintext, fileCount, fallbackName) {
-	if (aborted) return;
-
-	let entries;
-	try {
-		entries = unzipSync(plaintext, {
-			inflate: UnzipInflate,
-			passThrough: UnzipPassThrough,
-		});
-	} catch (err) {
-		if (fileCount === 1) {
-			emitRawFile(plaintext, fallbackName);
-			return;
-		}
-		postMessage({ type: 'error', payload: { message: `Could not parse encrypted container: ${err?.message ?? String(err)}` } });
-		return;
-	}
-
-	const names = Object.keys(entries);
-
-	if (fileCount === 1) {
-		const name = names[0] ?? fallbackName ?? 'file';
-		const bytes = entries[name];
-		postMessage({ type: 'file', payload: { name, size: bytes.byteLength } });
-		postMessage({ type: 'fileBytes', payload: { name, bytes } }, [bytes.buffer]);
-		return;
-	}
-
-	for (const name of names) {
-		if (aborted) return;
-		const bytes = entries[name];
-		postMessage({ type: 'file', payload: { name, size: bytes.byteLength } });
-		postMessage({ type: 'fileBytes', payload: { name, bytes } }, [bytes.buffer]);
-	}
 }
 
 function sniffExtension(bytes) {
@@ -253,17 +269,4 @@ function sniffExtension(bytes) {
 		} catch {}
 	}
 	return null;
-}
-
-function emitRawFile(plaintext, fallbackName) {
-	if (aborted) return;
-	let name = fallbackName || 'file';
-	if (!name.includes('.')) {
-		const ext = sniffExtension(plaintext);
-		if (ext) {
-			name = `${name}.${ext}`;
-		}
-	}
-	postMessage({ type: 'file', payload: { name, size: plaintext.byteLength } });
-	postMessage({ type: 'fileBytes', payload: { name, bytes: plaintext } }, [plaintext.buffer]);
 }

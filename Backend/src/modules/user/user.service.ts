@@ -109,7 +109,7 @@ export async function requestDeleteAccountService(
     }
   }
 
-  // Delete all user files from Cloudflare/Storj R2 storage
+  // Delete all user files from S3-compatible object storage
   const shares = await prisma.share.findMany({
     where: { userId },
     select: { objectKey: true },

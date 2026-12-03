@@ -1,7 +1,7 @@
 # 🛡️ Obscura Backend API
 
-> **Zero-Knowledge-Oriented Encrypted File Sharing REST API Service**  
-> Built with Node.js, Express, TypeScript, Better Auth, Prisma ORM, Neon PostgreSQL, Stripe Billing, Storj S3 Storage, and Vercel Serverless.
+> **Zero-Knowledge Oriented Encrypted File Sharing REST API Service**
+> Built with Node.js, Express, TypeScript, Better Auth, Prisma ORM, Neon PostgreSQL, Stripe Billing, S3-Compatible Object Storage, and Vercel Serverless.
 
 ---
 
@@ -9,7 +9,7 @@
 
 * **🔐 Zero-Knowledge File Sharing Architecture:** Client-side encryption keys remain private. Server only manages metadata, presigned upload URLs, atomic download counts, and resumption tokens.
 * **🔑 Better Auth Authentication:** Secure Email/Password registration, Email Verification links via Nodemailer SMTP, password reset flows, and Google OAuth 2.0 readiness.
-* **☁️ Storj S3 Cloud Storage Integration:** Fast, multi-part presigned `PUT` uploads and presigned `GET` downloads directly via Storj S3 decentralised storage.
+* **☁️ S3-Compatible Object Storage Integration:** Fast, multi-part presigned `PUT` uploads and presigned `GET` downloads directly via S3-compatible object storage.
 * **💳 Stripe Subscriptions & Live Webhooks:** Automated FREE vs PRO Tier management (250MB / 12h for Free, 2GB / 7 days for Pro) with Stripe Checkout sessions and Webhook processing.
 * **🛡️ Security & Tier Limit Enforcement:** Rate limiting, dynamic size/expiry enforcement, and instant share revocation (deleting files from Cloud storage).
 * **⚡ Vercel Serverless Ready:** Zero-config TypeScript bundling powered by `tsup` & `@vercel/node`.
@@ -22,7 +22,7 @@
 * **Bundler & Build Tool:** `tsup`, `tsx`, `@vercel/node`
 * **Database & ORM:** PostgreSQL (Neon DB), Prisma ORM 7
 * **Authentication:** Better Auth (Prisma Adapter) + Nodemailer SMTP
-* **Object Storage:** Storj S3 Gateway (`@aws-sdk/client-s3`)
+* **Object Storage:** S3-Compatible Object Storage (`@aws-sdk/client-s3`)
 * **Payments & Billing:** Stripe Node SDK & Stripe Webhooks
 * **Documentation & Testing:** OpenAPI / Swagger UI & Postman Collection
 
@@ -88,9 +88,9 @@ BCRYPT_SALT_ROUNDS=12
 # Database Connection (Neon PostgreSQL)
 DATABASE_URL="postgresql://user:password@neon.tech/neondb?sslmode=require"
 
-# Storj / S3 Cloud Storage
-R2_ENDPOINT=https://gateway.eu1.storjshare.io
-R2_ACCOUNT_ID=https://gateway.eu1.storjshare.io
+# S3-Compatible Object Storage
+R2_ENDPOINT=https://<your-s3-compatible-endpoint>
+R2_ACCOUNT_ID=<your-account-id-or-endpoint>
 R2_ACCESS_KEY_ID=your_access_key
 R2_SECRET_ACCESS_KEY=your_secret_key
 R2_BUCKET=obscura
@@ -158,4 +158,4 @@ Ensure the following Environment Variables are configured in **Vercel Project Se
 
 ## 📄 License
 
-This project is licensed under the [ISC License](LICENSE).
+Copyright (c) Obscura team. All rights reserved. See [LICENSE](../LICENSE) for details.

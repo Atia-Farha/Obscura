@@ -11,6 +11,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import { labelClass, fieldClass } from '../../lib/fieldClasses';
 import { formatBytes, formatDuration } from '../../lib/format';
 import { formatErrorMessage } from '../../lib/formatError';
+import { createCheckoutSession } from '../../lib/subscriptions';
 import { useTier } from '../../lib/useTier';
 
 const USE_MODES = [
@@ -112,6 +113,7 @@ export default function ShareForm() {
 		getValues,
 		useMode,
 		files,
+		maxShareSize: MAX_TOTAL_BYTES,
 		onStatus: handleStatus,
 	});
 
@@ -689,9 +691,24 @@ function MetaTile({ label, value, sub }) {
 }
 
 function UpgradeBanner({ variant, currentBytes, maxBytes }) {
+	const [loading, setLoading] = useState(false);
+
 	if (!variant) return null;
 
 	const isHard = variant === 'hard';
+
+	const handleUpgrade = async () => {
+		setLoading(true);
+		try {
+			const result = await createCheckoutSession();
+			if (result?.url) window.open(result.url, '_blank', 'noopener,noreferrer');
+			else toast.error('Could not start checkout. Please try again.');
+		} catch (err) {
+			toast.error(formatErrorMessage(err, 'Could not start checkout.'));
+		} finally {
+			setLoading(false);
+		}
+	};
 
 	return (
 		<div role="status" className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${isHard ? 'border-red-500/30 bg-red-500/8' : 'border-tertiary/30 bg-tertiary/8'}`}>
@@ -703,9 +720,9 @@ function UpgradeBanner({ variant, currentBytes, maxBytes }) {
 				<p className="mt-0.5 text-[11.5px] leading-relaxed text-secondary">{isHard ? `Currently ${formatBytes(currentBytes)} selected. PRO unlocks 2 GB per share, 7-day links, and 25 active shares.` : `Currently ${formatBytes(currentBytes)} of ${formatBytes(maxBytes)} used. PRO raises the cap to 2 GB.`}</p>
 			</div>
 
-			<button type="button" disabled title="Upgrade flow coming soon" className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-quaternary bg-quaternary/30 px-3 text-[11px] font-semibold text-secondary opacity-60">
-				<Crown size={11} strokeWidth={2} />
-				Upgrade
+			<button type="button" onClick={handleUpgrade} disabled={loading} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-tertiary px-3 text-[11px] font-semibold text-background shadow-[0_0_14px_rgba(242,174,112,0.25)] transition-all duration-300 hover:bg-tertiary/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60">
+				{loading ? <Loader2 size={11} className="animate-spin" /> : <Crown size={11} strokeWidth={2} />}
+				{loading ? 'Redirecting…' : 'Upgrade'}
 			</button>
 		</div>
 	);

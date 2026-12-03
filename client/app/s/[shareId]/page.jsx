@@ -92,9 +92,9 @@ export default function SharePage() {
 	};
 
 	const handleDownloadFile = (file) => {
-		if (!file?.bytes) return;
+		const blob = file?.blob ?? (file?.bytes ? new Blob([file.bytes], { type: 'application/octet-stream' }) : null);
+		if (!blob) return;
 
-		const blob = new Blob([file.bytes], { type: 'application/octet-stream' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;

@@ -102,14 +102,14 @@ graph TB
             direction TB
             LibNet["api + auth-client + shares + subscriptions + user"]
             LibCrypto["crypto/keys + crypto/format + crypto/sodium"]
-            LibPipe["pipeline/main + pipeline/client"]
+            LibPipe["pipeline/main + pipeline/client + pipeline/worker"]
             LibDnld["download/index + download/worker + download/useDownloadShare"]
             LibHooks["useIsClient + useTier + useEditableField"]
             LibUtil["format + formatError + time + text + redirect + signOut + fieldClasses + env + passwordStrength"]
         end
 
         subgraph Worker["Web Worker (module)"]
-            Worker1["lib/download/worker.js<br/>stream to libsodium to plaintext"]
+            Worker1["lib/download/worker.js<br/>stream to libsodium to fflate.Unzip"]
         end
     end
 
@@ -315,18 +315,16 @@ sequenceDiagram
         loop Per 1 MiB ciphertext chunk
             Worker->>Sod: _pull cipher null
             Sod-->>Worker: plaintext chunk
+            alt Wrapped container
+                Worker->>Zip: Unzip.push chunk
+                Zip-->>Worker: file.ondata chunks
+            end
+            Worker-->>Hook: file, fileChunk, fileEnd transferred
             Worker-->>Hook: progress throttled 100ms
             Hook-->>Page: bytesProcessed and totalBytes via rAF
         end
-        alt Wrapped multi-file
-            Worker->>Zip: unzipSync plaintext
-            Zip-->>Worker: name to bytes
-            loop Per file
-                Worker-->>Hook: file and fileBytes transferred
-            end
-        else Single-file
-            Worker-->>Hook: file and fileBytes transferred
-        end
+        Worker->>Zip: Unzip.push empty, final=true
+        Hook->>Hook: Assemble Blob per file on fileEnd
         Worker-->>Hook: done
         Hook->>Worker: terminate
         Hook-->>Page: status = ready, result is files
@@ -464,7 +462,7 @@ graph LR
         a0["env"]
         a1["api + auth-client + shares + subscriptions + user"]
         a2["crypto/keys + crypto/format + crypto/sodium"]
-        a3["pipeline/main + pipeline/client"]
+        a3["pipeline/main + pipeline/client + pipeline/worker"]
         a4["download/index + download/useDownloadShare"]
         a5["useIsClient + useTier + useEditableField"]
         a6["format + formatError + time + text + redirect + signOut + fieldClasses + passwordStrength"]
@@ -682,10 +680,9 @@ This section is the single source of truth for the "why" behind the codebase. It
 - **Cipher choice: XChaCha20-Poly1305 in `secretstream` mode.** XChaCha20's extended nonce removes nonce-reuse risk for a per-share key, Poly1305 provides AEAD on every chunk, and `secretstream` (vs one-shot `secretbox`) lets the pipeline stream plaintext through 1 MiB chunks without materializing the full file. Files: `lib/crypto/keys.js`, `lib/crypto/format.js`, `lib/pipeline/main.js`.
 - **Container format with a magic header and a version byte.** `OBSC` (4 bytes) + `version` (1 byte, currently `0x02`) + `flags` (1 byte, `WRAPPED = 0x01` indicates zip container) + `chunkSizeLog2` (1 byte) + reserved (1 byte) + 24-byte secretstream header. The download worker accepts legacy `0x01` (which was always wrapped) for backwards compatibility, but new uploads always write `0x02` with the `WRAPPED` flag. Files: `lib/crypto/format.js`, `lib/download/worker.js`.
 - **Two chunk sizes chosen for memory and network together.** Plaintext chunks are 1 MiB so the encryption pipeline never holds more than that in memory at a time. Parts are 16 MiB so each multipart PUT moves a meaningful payload without being rejected by storage providers. The 17-byte overhead per chunk (`CRYPTO_ABYTES`) is baked into the cipher chunk size. File: `lib/crypto/format.js`.
-- **Wrapped mode vs raw mode.** When there is exactly one file and `wrap` is false, the pipeline streams the file straight into the encryption buffer (no zip container). When there is more than one file (or `wrap` is true), the pipeline builds a streaming zip with `fflate`'s `Zip` and `ZipPassThrough`, interleaving each entry's read with the chunk encryption. The recipient worker also unzips, and falls back to raw emission if unzipping a single-file share ever fails. File: `lib/pipeline/main.js`, with the worker-side fallback in `lib/download/worker.js`.
-- **`yieldToMain` between iterations.** Both the raw-mode read loop and the wrapped-mode zip pipeline call `await new Promise(r => setTimeout(r, 0))` after each chunk so the main thread can render progress and process input. Without it, encrypting a large file would freeze the UI. File: `lib/pipeline/main.js`.
-- **Dynamic imports keep the crypto bundle off the critical path.** `useEncryptShare` only `import()`s `lib/crypto/keys.js`, `lib/pipeline/client.js` (the wrapper around `lib/pipeline/main.js`), `lib/shares.js`, and `lib/env.js` when the user clicks "Encrypt and Upload". libsodium-wrappers-sumo is the largest dependency in the project, so deferring it materially shortens initial load. Files: `components/share/useEncryptShare.js`, `lib/crypto/sodium.js`.
-- **Decryption runs in a module Web Worker.** `lib/download/worker.js` is spawned as `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })`, receives the CEK as a transferred `ArrayBuffer` (zero copy), and streams the response through libsodium. The main thread accumulates `file` and `fileBytes` messages and only holds plaintext after the worker posts it back. Files: `lib/download/useDownloadShare.js`, `lib/download/worker.js`.
+- **Wrapped mode vs raw mode.** When there is exactly one file and `wrap` is false, the pipeline streams the file straight into the encryption buffer (no zip container). When there is more than one file (or `wrap` is true), the pipeline builds a streaming zip with `fflate`'s `Zip` and `ZipPassThrough`, interleaving each entry's read with the chunk encryption. The recipient worker streams decrypted chunks directly into `fflate`'s streaming `Unzip` when the `WRAPPED` flag is set, or streams raw file chunks when unset. Files: `lib/pipeline/main.js`, `lib/download/worker.js`.
+- **Upload encryption and download decryption both run in module Web Workers.** `lib/pipeline/worker.js` and `lib/download/worker.js` are spawned as `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })` and receive the CEK as a transferred `ArrayBuffer` (zero copy). The upload worker streams 16 MiB parts to the main thread with `partAck` backpressure (`MAX_IN_FLIGHT_PARTS = 2`) so each part is uploaded and released immediately rather than buffered in memory. The download worker streams decrypted chunks into `fflate.Unzip` and posts `file`, `fileChunk`, and `fileEnd` messages so the main thread assembles a `Blob` per file without concatenating full plaintext buffers in JS heap. Files: `lib/pipeline/client.js`, `lib/pipeline/worker.js`, `lib/download/useDownloadShare.js`, `lib/download/worker.js`.
+- **Dynamic imports keep the crypto bundle off the critical path.** `useEncryptShare` only `import()`s `lib/crypto/keys.js`, `lib/pipeline/client.js` (the wrapper around `lib/pipeline/worker.js`), `lib/shares.js`, and `lib/env.js` when the user clicks "Encrypt and Upload". libsodium-wrappers-sumo is the largest dependency in the project, so deferring it materially shortens initial load. Files: `components/share/useEncryptShare.js`, `lib/crypto/sodium.js`.
 - **Progress throttling in the worker.** The worker emits `progress` no more than every 100 ms so the UI does not drown in postMessage traffic. The main thread additionally coalesces with `requestAnimationFrame` so the progress bar updates at most once per frame. Files: `lib/download/worker.js`, `components/share/useEncryptShare.js`.
 - **Abort is honored at every chunk boundary.** Both the encryption pipeline and the decryption worker check their abort flag at each chunk read, each zip callback, and each `crypto_secretstream_xchacha20poly1305_push`. The orchestrating hooks also abort the in-flight `fetch` via an `AbortController` so a mid-upload cancel propagates to multipart PUTs. Files: `lib/pipeline/main.js`, `lib/pipeline/client.js`, `lib/download/worker.js`, `components/share/useEncryptShare.js`, `lib/download/useDownloadShare.js`.
 - **The recipient page gates every render on `useIsClient` and a present CEK.** The page short-circuits to a "Missing decryption key" screen before any SWR fetch, so a user who pastes the URL without the fragment gets a clear error and never wastes a download-use. File: `app/s/[shareId]/page.jsx`.
@@ -757,9 +754,9 @@ The `signOut` action is centralized in `lib/signOut.js` so the verify-email, set
 
 1. The user picks files in `FileDropzone`. The dropzone enforces the per-plan total cap (`maxShareSize`) and rejects overflows with a toast.
 2. The user configures use-limit mode (unlimited or a fixed number of opens) and an expiration in hours and minutes, both bounded by `maxExpiryHours`.
-3. On submit, `useEncryptShare` dynamically imports the crypto and pipeline modules, generates a fresh 32-byte CEK with `crypto_secretbox_keygen`, and asks the backend to create a share via `POST /api/v1/shares`. The backend returns a `shareId` and an array of presigned multipart upload URLs.
-4. `lib/pipeline/main.js` streams the files through a libsodium `crypto_secretstream_xchacha20poly1305` push state. For multi-file shares the pipeline zips the entries with `fflate`'s `Zip` streaming compressor; for single-file shares it skips the zip wrapper. Plaintext is fed in 1 MiB chunks, encrypted in 1 MiB + 17 bytes ciphertext chunks, and sliced into 16 MiB parts.
-5. Each part is uploaded with `PUT` to its presigned URL. The pipeline retries up to 3 times with exponential backoff (1s, 3s, 9s) on transport failures, captures the returned `ETag` header, and posts the part list to `POST /api/v1/shares/<id>/complete`.
+3. On submit, `useEncryptShare` dynamically imports the crypto and pipeline modules, generates a fresh 32-byte CEK with `crypto_secretbox_keygen`, and calls `POST /api/v1/shares` upfront with the estimated encrypted size. The backend returns a `shareId` and an array of presigned multipart upload URLs.
+4. `lib/pipeline/worker.js` (via `lib/pipeline/main.js`) streams the files in a Web Worker through `fflate`'s `Zip` (with `ZipPassThrough`) and a libsodium `crypto_secretstream_xchacha20poly1305` push state, slicing 1 MiB + 17 B ciphertext chunks into 16 MiB parts and transferring each part to the main thread under `partAck` backpressure.
+5. Each 16 MiB part is immediately uploaded with `PUT` to its presigned URL as it is produced (retrying up to 3 times with exponential backoff: 1s, 3s, 9s), capturing the returned `ETag` header and releasing the part `Blob`. Once all parts finish, `useEncryptShare` posts the part list and final `objectSize` to `POST /api/v1/shares/<id>/complete`.
 6. The frontend builds the share URL as `${APP_BASE_URL}/s/${shareId}#${encodeCEK(cekBytes)}` where `encodeCEK` uses `URLSAFE_NO_PADDING` base64.
 7. The ready card shows the link once, encourages copy / native share / download-as-text, and uses a `beforeunload` warning to prevent accidental closure before the user has secured the link.
 
@@ -776,8 +773,8 @@ The encryption format is documented in `lib/crypto/format.js`:
 2. The page calls `GET /api/v1/public/shares/<id>` for share metadata (file count, total size, expiry, remaining uses).
 3. The user clicks "Decrypt". The page calls `POST /api/v1/public/shares/<id>/download` to obtain a short-lived signed download URL and consumes a use.
 4. The page hands the URL and a transferred copy of the CEK to a freshly-spawned module Web Worker (`lib/download/worker.js`).
-5. The worker streams the response body, validates the object header, runs `crypto_secretstream_xchacha20poly1305_pull` per chunk, accumulates the plaintext, and either posts it back as a single file (single-file share, not wrapped) or unzips it with `fflate` (wrapped share).
-6. The main thread receives `file` and `fileBytes` messages and lets the user download individual files or all of them. A "Refresh download link" button calls `POST /api/v1/public/shares/<id>/download-url` to re-mint the signed URL if it expired mid-flow.
+5. The worker streams the response body, validates the object header, runs `crypto_secretstream_xchacha20poly1305_pull` per chunk, and streams each plaintext chunk either directly (`fileChunk`) for unwrapped single-file shares or through `fflate`'s streaming `Unzip` for wrapped shares.
+6. The main thread receives `file`, `fileChunk`, and `fileEnd` messages, assembles a `Blob` per file, and lets the user download individual files or all of them. A "Refresh download link" button calls `POST /api/v1/public/shares/<id>/download-url` to re-mint the signed URL if it expired mid-flow.
 
 The worker emits `progress` messages no more than every 100 ms so the UI never drowns in postMessage traffic, and the main thread accumulates the most recent values via `requestAnimationFrame` for smooth progress bars.
 

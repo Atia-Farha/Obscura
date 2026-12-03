@@ -24,7 +24,7 @@ export const verificationEmailTemplate = (name: string, url: string) => `
     </div>
     <div class="content">
       <p>Hello <strong>${name || "User"}</strong>,</p>
-      <p>Welcome to <strong>Obscura</strong> — Zero-Knowledge-Oriented Encrypted File Sharing via Secure Temporary Links.</p>
+      <p>Welcome to <strong>Obscura</strong> — Zero-Knowledge Oriented Encrypted File Sharing via Secure Temporary Links.</p>
       <p>Please confirm your email address by clicking the button below to activate your account:</p>
       <div class="btn-container">
         <a href="${url}" class="btn">Verify Email Address</a>

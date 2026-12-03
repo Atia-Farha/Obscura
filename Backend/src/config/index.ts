@@ -17,7 +17,7 @@ export const config = {
   stripe_product_key: process.env.STRIPE_PRO_PRICE_ID!,
   stripe_webhook_secret: process.env.STRIPE_WEBHOOK_SECRET!,
 
-  // Cloudflare R2 Storage
+  // S3-Compatible Object Storage
   r2_account_id: process.env.R2_ACCOUNT_ID!,
   r2_access_key_id: process.env.R2_ACCESS_KEY_ID!,
   r2_secret_access_key: process.env.R2_SECRET_ACCESS_KEY!,

@@ -115,7 +115,7 @@ export async function getPresignedDownloadUrl(objectKey: string) {
   return await getSignedUrl(r2Client, command, { expiresIn: 900 });
 }
 
-// Delete Object from R2
+// Delete Object from S3-compatible storage
 export async function deleteObjectFromR2(objectKey: string) {
   const command = new DeleteObjectCommand({
     Bucket: BUCKET_NAME,
