@@ -82,7 +82,7 @@ PORT=4000
 NODE_ENV=development
 APP_URL=http://localhost:3000
 BETTER_AUTH_URL=http://localhost:4000
-BETTER_AUTH_SECRET="obscura_super_secret_auth_key_2026_random"
+BETTER_AUTH_SECRET=<your-better-auth-secret>
 BCRYPT_SALT_ROUNDS=12
 
 # Database Connection (Neon PostgreSQL)
